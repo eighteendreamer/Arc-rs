@@ -14,7 +14,7 @@ use gpui_kit::{
 
 use crate::stories::{
     StoryId, elastic_slider::ElasticSliderStory, p0_motion::P0MotionStory, switch::SwitchStory,
-    tabs::TabsStory,
+    tabs::TabsStory, toast_stack::ToastStackStory,
 };
 
 pub struct GalleryApp {
@@ -27,6 +27,7 @@ pub struct GalleryApp {
     pub switch_story: Entity<SwitchStory>,
     pub tabs_story: Entity<TabsStory>,
     pub elastic_slider_story: Entity<ElasticSliderStory>,
+    pub toast_stack_story: Entity<ToastStackStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -43,6 +44,7 @@ impl GalleryApp {
             switch_story: cx.new(|_| SwitchStory::new()),
             tabs_story: cx.new(|_| TabsStory::new()),
             elastic_slider_story: cx.new(|_| ElasticSliderStory::new()),
+            toast_stack_story: cx.new(ToastStackStory::new),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -264,6 +266,7 @@ impl Render for GalleryApp {
             StoryId::Switch => div().size_full().child(self.switch_story.clone()),
             StoryId::Tabs => div().size_full().child(self.tabs_story.clone()),
             StoryId::ElasticSlider => div().size_full().child(self.elastic_slider_story.clone()),
+            StoryId::ToastStack => div().size_full().child(self.toast_stack_story.clone()),
         };
 
         div()

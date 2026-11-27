@@ -16,8 +16,8 @@
 - [x] `switch` — Switch (`crates/arc-ui/src/inputs/switch.rs`)
 - [x] `tabs` — Tabs (`crates/arc-ui/src/disclosure/tabs.rs`)
 - [x] `elastic-slider` — Elastic slider (`crates/arc-ui/src/inputs/elastic_slider.rs`)
-- [ ] `toast-stack` — Toast stack (`crates/arc-ui/src/feedback/toast_stack.rs`)
-- [ ] P1 样板组件模板归档（`docs/porting/COMPONENT-TEMPLATE.md`）
+- [x] `toast-stack` — Toast stack (`crates/arc-ui/src/feedback/toast_stack.rs`)
+- [x] P1 样板组件模板归档（`docs/porting/COMPONENT-TEMPLATE.md`）
 
 ## P2–P7（待 P0 + P1 评审后按序推进）
 

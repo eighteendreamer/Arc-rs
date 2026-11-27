@@ -5,6 +5,7 @@ pub mod elastic_slider;
 pub mod p0_motion;
 pub mod switch;
 pub mod tabs;
+pub mod toast_stack;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum StoryId {
@@ -12,6 +13,7 @@ pub enum StoryId {
     Switch,
     Tabs,
     ElasticSlider,
+    ToastStack,
 }
 
 impl StoryId {
@@ -20,6 +22,7 @@ impl StoryId {
         StoryId::Switch,
         StoryId::Tabs,
         StoryId::ElasticSlider,
+        StoryId::ToastStack,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -28,6 +31,7 @@ impl StoryId {
             Self::Switch => "story-switch",
             Self::Tabs => "story-tabs",
             Self::ElasticSlider => "story-elastic-slider",
+            Self::ToastStack => "story-toast-stack",
         }
     }
 
@@ -37,6 +41,7 @@ impl StoryId {
             Self::Switch => "P1",
             Self::Tabs => "P1",
             Self::ElasticSlider => "P1",
+            Self::ToastStack => "P1",
         }
     }
 
@@ -46,6 +51,7 @@ impl StoryId {
             Self::Switch => "Switch",
             Self::Tabs => "Tabs",
             Self::ElasticSlider => "Elastic slider",
+            Self::ToastStack => "Toast stack",
         }
     }
 }
