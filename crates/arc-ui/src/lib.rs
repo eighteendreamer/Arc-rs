@@ -22,6 +22,9 @@ pub use actions::split_button::{SplitButton, SplitButtonAction, SplitButtonVaria
 pub use actions::theme_switch::{ThemeSwitch, ThemeSwitchVariant};
 pub use data::avatar::{Avatar, AvatarSize, AvatarStatus, initials_for};
 pub use data::avatar_group::{AvatarGroup, AvatarGroupMember};
+pub use disclosure::accordion::{
+    Accordion, AccordionItem, AccordionSize, accordion_content_sample,
+};
 pub use disclosure::breadcrumb::{Breadcrumb, BreadcrumbItem};
 pub use disclosure::pagination::{Pagination, window_start};
 pub use disclosure::tabs::{TabItem, Tabs};

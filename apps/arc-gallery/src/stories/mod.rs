@@ -3,6 +3,7 @@
 
 use arc_tokens::Locale;
 
+pub mod accordion;
 pub mod action_button;
 pub mod action_swap;
 pub mod alert;
@@ -96,6 +97,7 @@ pub enum StoryId {
     Dialog,
     Drawer,
     BottomSheet,
+    Accordion,
 }
 
 impl StoryId {
@@ -145,6 +147,7 @@ impl StoryId {
         StoryId::Dialog,
         StoryId::Drawer,
         StoryId::BottomSheet,
+        StoryId::Accordion,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -194,6 +197,7 @@ impl StoryId {
             Self::Dialog => "story-dialog",
             Self::Drawer => "story-drawer",
             Self::BottomSheet => "story-bottom-sheet",
+            Self::Accordion => "story-accordion",
         }
     }
 
@@ -244,6 +248,7 @@ impl StoryId {
             Self::Dialog => "P3",
             Self::Drawer => "P3",
             Self::BottomSheet => "P3",
+            Self::Accordion => "P3",
         }
     }
 
@@ -296,6 +301,7 @@ impl StoryId {
             Self::Dialog => locale.text("对话框 Dialog", "Dialog"),
             Self::Drawer => locale.text("抽屉面板 Drawer", "Drawer"),
             Self::BottomSheet => locale.text("底部多挡面板 Bottom sheet", "Bottom sheet"),
+            Self::Accordion => locale.text("手风琴折叠面板 Accordion", "Accordion"),
         }
     }
 
@@ -480,6 +486,10 @@ impl StoryId {
             Self::BottomSheet => locale.text(
                 "底部多挡面板：多挡位高度吸附、位置派生连续遮罩与 120px 渐近橡胶越界拉伸。",
                 "Bottom sheet: multi-detent snap stops, position-driven dim, and 120px asymptotic rubber stretch.",
+            ),
+            Self::Accordion => locale.text(
+                "手风琴折叠面板：零过冲高度弹簧、-6px 焦点拉升落位与 180° 尖角旋转。",
+                "Accordion: zero-overshoot height spring, -6px focus-pull answer settle, and 180° chevron rotation.",
             ),
         }
     }
