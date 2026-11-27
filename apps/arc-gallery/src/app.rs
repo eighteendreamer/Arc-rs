@@ -17,10 +17,10 @@ use gpui_kit::{
 use crate::stories::{
     StoryId, action_button::ActionButtonStory, action_swap::ActionSwapStory, button::ButtonStory,
     button_group::ButtonGroupStory, checkbox::CheckboxStory, copy_button::CopyButtonStory,
-    elastic_slider::ElasticSliderStory, icon_morph::IconMorphStory, p0_motion::P0MotionStory,
-    radio_cards::RadioCardsStory, radio_group::RadioGroupStory, split_button::SplitButtonStory,
-    switch::SwitchStory, tabs::TabsStory, theme_switch::ThemeSwitchStory,
-    toast_stack::ToastStackStory,
+    elastic_slider::ElasticSliderStory, icon_morph::IconMorphStory, input::InputStory,
+    p0_motion::P0MotionStory, radio_cards::RadioCardsStory, radio_group::RadioGroupStory,
+    split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory,
+    theme_switch::ThemeSwitchStory, toast_stack::ToastStackStory,
 };
 
 pub struct GalleryApp {
@@ -46,12 +46,13 @@ pub struct GalleryApp {
     pub checkbox_story: Entity<CheckboxStory>,
     pub radio_group_story: Entity<RadioGroupStory>,
     pub radio_cards_story: Entity<RadioCardsStory>,
+    pub input_story: Entity<InputStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
 
 impl GalleryApp {
-    pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self {
             active_story: StoryId::Switch,
             mode: ThemeMode::Light,
@@ -75,6 +76,7 @@ impl GalleryApp {
             checkbox_story: cx.new(|_| CheckboxStory::new()),
             radio_group_story: cx.new(|_| RadioGroupStory::new()),
             radio_cards_story: cx.new(|_| RadioCardsStory::new()),
+            input_story: cx.new(|cx| InputStory::new(window, cx)),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -460,6 +462,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.radio_cards_story.clone()),
+            StoryId::Input => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.input_story.clone()),
         };
 
         let toc_items = [

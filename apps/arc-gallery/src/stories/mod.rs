@@ -11,6 +11,7 @@ pub mod checkbox;
 pub mod copy_button;
 pub mod elastic_slider;
 pub mod icon_morph;
+pub mod input;
 pub mod p0_motion;
 pub mod radio_cards;
 pub mod radio_group;
@@ -38,6 +39,7 @@ pub enum StoryId {
     Checkbox,
     RadioGroup,
     RadioCards,
+    Input,
 }
 
 impl StoryId {
@@ -58,6 +60,7 @@ impl StoryId {
         StoryId::Checkbox,
         StoryId::RadioGroup,
         StoryId::RadioCards,
+        StoryId::Input,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -78,6 +81,7 @@ impl StoryId {
             Self::Checkbox => "story-checkbox",
             Self::RadioGroup => "story-radio-group",
             Self::RadioCards => "story-radio-cards",
+            Self::Input => "story-input",
         }
     }
 
@@ -99,6 +103,7 @@ impl StoryId {
             Self::Checkbox => "P2",
             Self::RadioGroup => "P2",
             Self::RadioCards => "P2",
+            Self::Input => "P2",
         }
     }
 
@@ -120,6 +125,7 @@ impl StoryId {
             Self::Checkbox => locale.text("复选框 Checkbox", "Checkbox"),
             Self::RadioGroup => locale.text("单选框组 Radio group", "Radio group"),
             Self::RadioCards => locale.text("单选卡片 Radio cards", "Radio cards"),
+            Self::Input => locale.text("单行输入框 Input", "Input"),
         }
     }
 
@@ -188,6 +194,10 @@ impl StoryId {
             Self::RadioCards => locale.text(
                 "网格/列表单选卡片：1.5px 选中环沿 physical(0.42, 0) 跨卡片平滑滑行。",
                 "Grid/list option cards with a travelling 1.5px selection ring and snappy indicator dot.",
+            ),
+            Self::Input => locale.text(
+                "单行输入框：基于 GPUI Kit InputState，零抖动聚焦描边与弹簧展开错误提示。",
+                "Single-line text input with border focus response and spring-animated helper/error copy.",
             ),
         }
     }
