@@ -19,6 +19,7 @@ pub use actions::icon_morph::{ChevronPointing, IconMorph, IconMorphName};
 pub use actions::split_button::{SplitButton, SplitButtonAction, SplitButtonVariant};
 pub use actions::theme_switch::{ThemeSwitch, ThemeSwitchVariant};
 pub use data::avatar::{Avatar, AvatarSize, AvatarStatus, initials_for};
+pub use data::avatar_group::{AvatarGroup, AvatarGroupMember};
 pub use disclosure::tabs::{TabItem, Tabs};
 pub use feedback::badge::{Badge, BadgeColor, BadgeSize, BadgeTone};
 pub use feedback::toast_stack::{

@@ -2,3 +2,4 @@
 //! Data display components (`avatar`, `avatar-group`, etc.).
 
 pub mod avatar;
+pub mod avatar_group;

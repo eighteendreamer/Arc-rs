@@ -6,6 +6,7 @@ use arc_tokens::Locale;
 pub mod action_button;
 pub mod action_swap;
 pub mod avatar;
+pub mod avatar_group;
 pub mod badge;
 pub mod button;
 pub mod button_group;
@@ -54,6 +55,7 @@ pub enum StoryId {
     ToggleGroup,
     Badge,
     Avatar,
+    AvatarGroup,
 }
 
 impl StoryId {
@@ -82,6 +84,7 @@ impl StoryId {
         StoryId::ToggleGroup,
         StoryId::Badge,
         StoryId::Avatar,
+        StoryId::AvatarGroup,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -110,6 +113,7 @@ impl StoryId {
             Self::ToggleGroup => "story-toggle-group",
             Self::Badge => "story-badge",
             Self::Avatar => "story-avatar",
+            Self::AvatarGroup => "story-avatar-group",
         }
     }
 
@@ -139,6 +143,7 @@ impl StoryId {
             Self::ToggleGroup => "P2",
             Self::Badge => "P2",
             Self::Avatar => "P2",
+            Self::AvatarGroup => "P2",
         }
     }
 
@@ -170,6 +175,7 @@ impl StoryId {
             Self::ToggleGroup => locale.text("切换按钮组 Toggle group", "Toggle group"),
             Self::Badge => locale.text("徽章 Badge", "Badge"),
             Self::Avatar => locale.text("头像 Avatar", "Avatar"),
+            Self::AvatarGroup => locale.text("头像组 Avatar group", "Avatar group"),
         }
     }
 
@@ -270,6 +276,10 @@ impl StoryId {
             Self::Avatar => locale.text(
                 "头像：四档尺寸、图片与首字母回退、弹簧在线状态点。",
                 "Circular avatar with initials fallback, image support, and spring status dot.",
+            ),
+            Self::AvatarGroup => locale.text(
+                "头像组：-6px 叠放团队栈、零位移悬停姓名胶囊与方向性 +N 溢出计数。",
+                "Overlapping avatar stack with hover tooltips and directional +N overflow count.",
             ),
         }
     }
