@@ -47,6 +47,9 @@ pub use inputs::toggle_group::{ToggleGroup, ToggleGroupItem, ToggleGroupSize, To
 pub use text::animated_counter::{
     AnimatedCounter, CounterPart, counter_parts, counter_text, glyph_alpha, wheel_offset,
 };
+pub use text::in_view_title::{
+    InViewTitle, InViewTitleLevel, InViewTitleVariant, TitleTracks, track_progress, word_step,
+};
 pub use text::slot_text::{SlotAlign, SlotText, SlotValue, group_en_us, reel_keys, strip_for};
 pub use text::text_morph::{TextMorph, estimated_width, glyph_keys, glyph_positions};
 pub use text::text_reveal::{RevealSample, TextReveal, TextRevealLevel, stagger_step, word_delay};

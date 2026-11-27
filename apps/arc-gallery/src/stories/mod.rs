@@ -17,6 +17,7 @@ pub mod checkbox;
 pub mod copy_button;
 pub mod elastic_slider;
 pub mod icon_morph;
+pub mod in_view_title;
 pub mod input;
 pub mod p0_motion;
 pub mod pagination;
@@ -76,6 +77,7 @@ pub enum StoryId {
     TextReveal,
     TextShimmer,
     TextMorph,
+    InViewTitle,
 }
 
 impl StoryId {
@@ -115,6 +117,7 @@ impl StoryId {
         StoryId::TextReveal,
         StoryId::TextShimmer,
         StoryId::TextMorph,
+        StoryId::InViewTitle,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -154,6 +157,7 @@ impl StoryId {
             Self::TextReveal => "story-text-reveal",
             Self::TextShimmer => "story-text-shimmer",
             Self::TextMorph => "story-text-morph",
+            Self::InViewTitle => "story-in-view-title",
         }
     }
 
@@ -194,6 +198,7 @@ impl StoryId {
             Self::TextReveal => "P2",
             Self::TextShimmer => "P2",
             Self::TextMorph => "P2",
+            Self::InViewTitle => "P2",
         }
     }
 
@@ -236,6 +241,7 @@ impl StoryId {
             Self::TextReveal => locale.text("文字揭示 Text reveal", "Text reveal"),
             Self::TextShimmer => locale.text("状态扫光 Text shimmer", "Text shimmer"),
             Self::TextMorph => locale.text("文字形变 Text morph", "Text morph"),
+            Self::InViewTitle => locale.text("入场标题 In-view title", "In-view title"),
         }
     }
 
@@ -380,6 +386,10 @@ impl StoryId {
             Self::TextMorph => locale.text(
                 "文字形变：共有字母留场、新字母依次变清晰、消失字母模糊淡出。",
                 "Text morph: shared letters stay, new letters sharpen in, removed letters blur away.",
+            ),
+            Self::InViewTitle => locale.text(
+                "入场标题：滚动到 45% 可见时按 5 种方式揭示一次。",
+                "In-view title: reveals once at 45% visibility in five styles.",
             ),
         }
     }

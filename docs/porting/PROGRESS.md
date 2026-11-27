@@ -19,7 +19,7 @@
 - [x] `toast-stack` — Toast stack (`crates/arc-ui/src/feedback/toast_stack.rs`)
 - [x] P1 样板组件模板归档（`docs/porting/COMPONENT-TEMPLATE.md`）
 
-## P2 基础动作与轻量输入（进行中：33 / 34）
+## P2 基础动作与轻量输入（已完成：34 / 34）
 
 - [x] `button` — Button (`crates/arc-ui/src/actions/button.rs`)
 - [x] `action-button` — Action button (`crates/arc-ui/src/actions/action_button.rs`)
@@ -54,10 +54,12 @@
 - [x] `text-reveal` — Text reveal (`crates/arc-ui/src/text/text_reveal.rs`)
 - [x] `text-shimmer` — Text shimmer (`crates/arc-ui/src/text/text_shimmer.rs`)
 - [x] `text-morph` — Text morph (`crates/arc-ui/src/text/text_morph.rs`)
+- [x] `in-view-title` — In-view title (`crates/arc-ui/src/text/in_view_title.rs`)
+- [x] P2 全部 34 个组件完成（`text/` 目录新增 6 个文本动效组件）
 
 ## P3–P7（按序推进）
 
-- P3 浮层与展开（17 个）：待启动
+- P3 浮层与展开（17 个）：待启动（P2 已于 2026-11-27 完成）
 - P4 复杂输入（28 个）：待启动
 - P5 手势与反馈（10 个）：待启动
 - P6 数据展示与图表（28 个）：待启动
