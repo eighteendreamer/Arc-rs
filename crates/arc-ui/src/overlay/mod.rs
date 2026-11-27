@@ -6,6 +6,7 @@
 //! [`install`]. Triggers look it up through the window root, so any component can request a float
 //! without owning one.
 
+pub mod bottom_sheet;
 pub mod context_menu;
 pub mod dialog;
 pub mod drawer;
@@ -15,6 +16,11 @@ pub mod popover;
 pub mod tooltip;
 pub mod user_menu;
 
+pub use bottom_sheet::{
+    BottomSheet, SHEET_CLOSED_GAP, SHEET_EXTENSION, SHEET_FLICK_VELOCITY, SHEET_LOW_DIM,
+    SHEET_MAX_WIDTH, SHEET_PROJECTION_SECS, SHEET_STRETCH_LIMIT, SheetStop, normalize_detents,
+    resolve_sheet_release, sheet_backdrop_dim, sheet_rubber, sheet_stop_offset, sheet_unrubber,
+};
 pub use context_menu::{ContextMenu, ContextMenuItem};
 pub use dialog::{
     ArcDialog, DIALOG_MAX_WIDTH, DIALOG_VIEWPORT_MARGIN, dialog_card_y_offset, swap_text_sample,

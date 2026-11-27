@@ -17,10 +17,10 @@ use gpui_kit::{
 use crate::stories::{
     StoryId, action_button::ActionButtonStory, action_swap::ActionSwapStory, alert::AlertStory,
     animated_counter::AnimatedCounterStory, avatar::AvatarStory, avatar_group::AvatarGroupStory,
-    badge::BadgeStory, breadcrumb::BreadcrumbStory, button::ButtonStory,
-    button_group::ButtonGroupStory, checkbox::CheckboxStory, context_menu::ContextMenuStory,
-    copy_button::CopyButtonStory, dialog::DialogStory, drawer::DrawerStory,
-    dropdown_menu::DropdownMenuStory, elastic_slider::ElasticSliderStory,
+    badge::BadgeStory, bottom_sheet::BottomSheetStory, breadcrumb::BreadcrumbStory,
+    button::ButtonStory, button_group::ButtonGroupStory, checkbox::CheckboxStory,
+    context_menu::ContextMenuStory, copy_button::CopyButtonStory, dialog::DialogStory,
+    drawer::DrawerStory, dropdown_menu::DropdownMenuStory, elastic_slider::ElasticSliderStory,
     hover_card::HoverCardStory, icon_morph::IconMorphStory, in_view_title::InViewTitleStory,
     input::InputStory, p0_motion::P0MotionStory, pagination::PaginationStory,
     password_field::PasswordFieldStory, popover::PopoverStory, progress::ProgressStory,
@@ -83,6 +83,7 @@ pub struct GalleryApp {
     pub user_menu_story: Entity<UserMenuStory>,
     pub dialog_story: Entity<DialogStory>,
     pub drawer_story: Entity<DrawerStory>,
+    pub bottom_sheet_story: Entity<BottomSheetStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -140,6 +141,7 @@ impl GalleryApp {
             user_menu_story: cx.new(|_| UserMenuStory::new()),
             dialog_story: cx.new(|_| DialogStory::new()),
             drawer_story: cx.new(|_| DrawerStory::new()),
+            bottom_sheet_story: cx.new(|_| BottomSheetStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -700,6 +702,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.drawer_story.clone()),
+            StoryId::BottomSheet => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.bottom_sheet_story.clone()),
         };
 
         let toc_items = [

@@ -45,6 +45,11 @@ pub use inputs::segmented_control::{Segment, SegmentedControl};
 pub use inputs::switch::Switch;
 pub use inputs::textarea::Textarea;
 pub use inputs::toggle_group::{ToggleGroup, ToggleGroupItem, ToggleGroupSize, ToggleGroupType};
+pub use overlay::bottom_sheet::{
+    BottomSheet, SHEET_CLOSED_GAP, SHEET_EXTENSION, SHEET_FLICK_VELOCITY, SHEET_LOW_DIM,
+    SHEET_MAX_WIDTH, SHEET_PROJECTION_SECS, SHEET_STRETCH_LIMIT, SheetStop, normalize_detents,
+    resolve_sheet_release, sheet_backdrop_dim, sheet_rubber, sheet_stop_offset, sheet_unrubber,
+};
 pub use overlay::context_menu::{ContextMenu, ContextMenuItem};
 pub use overlay::dialog::{
     ArcDialog, DIALOG_MAX_WIDTH, DIALOG_VIEWPORT_MARGIN, dialog_card_y_offset, swap_text_sample,

@@ -10,6 +10,7 @@ pub mod animated_counter;
 pub mod avatar;
 pub mod avatar_group;
 pub mod badge;
+pub mod bottom_sheet;
 pub mod breadcrumb;
 pub mod button;
 pub mod button_group;
@@ -94,6 +95,7 @@ pub enum StoryId {
     UserMenu,
     Dialog,
     Drawer,
+    BottomSheet,
 }
 
 impl StoryId {
@@ -142,6 +144,7 @@ impl StoryId {
         StoryId::UserMenu,
         StoryId::Dialog,
         StoryId::Drawer,
+        StoryId::BottomSheet,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -190,6 +193,7 @@ impl StoryId {
             Self::UserMenu => "story-user-menu",
             Self::Dialog => "story-dialog",
             Self::Drawer => "story-drawer",
+            Self::BottomSheet => "story-bottom-sheet",
         }
     }
 
@@ -239,6 +243,7 @@ impl StoryId {
             Self::UserMenu => "P3",
             Self::Dialog => "P3",
             Self::Drawer => "P3",
+            Self::BottomSheet => "P3",
         }
     }
 
@@ -290,6 +295,7 @@ impl StoryId {
             Self::UserMenu => locale.text("用户菜单 User menu", "User menu"),
             Self::Dialog => locale.text("对话框 Dialog", "Dialog"),
             Self::Drawer => locale.text("抽屉面板 Drawer", "Drawer"),
+            Self::BottomSheet => locale.text("底部多挡面板 Bottom sheet", "Bottom sheet"),
         }
     }
 
@@ -470,6 +476,10 @@ impl StoryId {
             Self::Drawer => locale.text(
                 "抽屉面板：四边临界阻尼滑入、头部拖拽橡胶阻尼与退场 65% 延迟阴影淡出。",
                 "Drawer: 4-side edge slide, header drag with rubber-band, and late 65% shadow fade.",
+            ),
+            Self::BottomSheet => locale.text(
+                "底部多挡面板：多挡位高度吸附、位置派生连续遮罩与 120px 渐近橡胶越界拉伸。",
+                "Bottom sheet: multi-detent snap stops, position-driven dim, and 120px asymptotic rubber stretch.",
             ),
         }
     }
