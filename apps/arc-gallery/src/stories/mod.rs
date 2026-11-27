@@ -23,6 +23,7 @@ pub mod drawer;
 pub mod dropdown_menu;
 pub mod elastic_slider;
 pub mod expandable_card;
+pub mod expandable_text;
 pub mod hover_card;
 pub mod icon_morph;
 pub mod in_view_title;
@@ -100,6 +101,7 @@ pub enum StoryId {
     BottomSheet,
     Accordion,
     ExpandableCard,
+    ExpandableText,
 }
 
 impl StoryId {
@@ -151,6 +153,7 @@ impl StoryId {
         StoryId::BottomSheet,
         StoryId::Accordion,
         StoryId::ExpandableCard,
+        StoryId::ExpandableText,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -202,6 +205,7 @@ impl StoryId {
             Self::BottomSheet => "story-bottom-sheet",
             Self::Accordion => "story-accordion",
             Self::ExpandableCard => "story-expandable-card",
+            Self::ExpandableText => "story-expandable-text",
         }
     }
 
@@ -254,6 +258,7 @@ impl StoryId {
             Self::BottomSheet => "P3",
             Self::Accordion => "P3",
             Self::ExpandableCard => "P3",
+            Self::ExpandableText => "P3",
         }
     }
 
@@ -309,6 +314,9 @@ impl StoryId {
             Self::Accordion => locale.text("手风琴折叠面板 Accordion", "Accordion"),
             Self::ExpandableCard => {
                 locale.text("可展开形变卡片 Expandable card", "Expandable card")
+            }
+            Self::ExpandableText => {
+                locale.text("可展开段落文本 Expandable text", "Expandable text")
             }
         }
     }
@@ -502,6 +510,10 @@ impl StoryId {
             Self::ExpandableCard => locale.text(
                 "可展开形变卡片：宽高双轴真实尺寸弹簧、60ms 收起保持与固定内宽防重排。",
                 "Expandable card: 2-axis pixel width+height spring, 60ms close hold, and fixed inner layout.",
+            ),
+            Self::ExpandableText => locale.text(
+                "可展开段落文本：多行截断柔和渐隐、距离自适应缓动与等宽双标签交叉切换。",
+                "Expandable text: line-clamped soft fade, distance-scaled ease, and fixed-slot label crossfade.",
             ),
         }
     }

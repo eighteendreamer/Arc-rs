@@ -4,5 +4,6 @@
 pub mod accordion;
 pub mod breadcrumb;
 pub mod expandable_card;
+pub mod expandable_text;
 pub mod pagination;
 pub mod tabs;

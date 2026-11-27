@@ -30,6 +30,11 @@ pub use disclosure::expandable_card::{
     CARD_CLOSE_HOLD_SECS, CARD_OPEN_CONTENT_DELAY_SECS, CARD_SETTLE_TIME_SECS, ExpandableCard,
     expandable_card_box_target, expandable_card_content_opacity,
 };
+pub use disclosure::expandable_text::{
+    EXPANDABLE_TEXT_LINE_HEIGHT, ExpandableText, expandable_text_close_duration,
+    expandable_text_ease, expandable_text_fade_strength, expandable_text_label_sample,
+    expandable_text_open_duration,
+};
 pub use disclosure::pagination::{Pagination, window_start};
 pub use disclosure::tabs::{TabItem, Tabs};
 pub use feedback::alert::{Alert, AlertTone};
