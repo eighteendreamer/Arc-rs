@@ -156,8 +156,6 @@ struct CounterShared {
     bootstrapped: Cell<bool>,
     in_view: RefCell<InViewTracker>,
     armed: Cell<bool>,
-    /// Set once the counter has been painted at least once.
-    measured: Cell<bool>,
 }
 
 impl Default for CounterShared {
@@ -172,7 +170,6 @@ impl Default for CounterShared {
                 once: true,
             })),
             armed: Cell::new(true),
-            measured: Cell::new(false),
         }
     }
 }
@@ -432,7 +429,7 @@ impl RenderOnce for AnimatedCounter {
             div()
                 .mb(arc_tokens::Spacing::S2)
                 .text_size(Typography::TEXT_XS)
-                .font_family(Typography::FONT_BODY)
+                .font_family(Typography::body_family())
                 .text_color(colors.text_muted)
                 .opacity(rise)
                 .mt(px((1.0 - rise) * 0.3 * f32::from(Typography::TEXT_XS)))
@@ -450,12 +447,12 @@ impl RenderOnce for AnimatedCounter {
                         Bounds::new(gpui_kit::point(px(0.0), px(0.0)), window.viewport_size());
                     let state = shared.in_view.borrow_mut().evaluate(rect, viewport);
                     let should_arm = !state.in_view;
-                    if shared.measured.get() && shared.armed.get() != should_arm {
+                    // A flip on the first measurement also needs a follow-up frame, otherwise the
+                    // wheels stay at zero until something else repaints the window.
+                    if shared.armed.get() != should_arm {
                         shared.armed.set(should_arm);
                         window.request_animation_frame();
                     }
-                    shared.armed.set(should_arm);
-                    shared.measured.set(true);
                 },
                 |_, _, _, _| {},
             )
@@ -472,7 +469,7 @@ impl RenderOnce for AnimatedCounter {
             .flex_col()
             .text_color(colors.foreground)
             .text_size(self.text_size)
-            .font_family(Typography::FONT_DISPLAY)
+            .font_family(Typography::display_family())
             .font_medium()
             .line_height(self.text_size * 1.1)
             .aria_label(accessible)

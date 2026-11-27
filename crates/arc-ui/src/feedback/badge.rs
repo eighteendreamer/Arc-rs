@@ -16,8 +16,9 @@ use std::{cell::RefCell, rc::Rc};
 use arc_motion::{BlurFallback, arc_spring, arc_transition, is_reduced_motion};
 use arc_tokens::{ActiveArcTheme as _, Radii, Typography, oklab_mix};
 use gpui_kit::{
-    App, ElementId, Hsla, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window,
-    assets::IconName, base::StyledExt as _, canvas, component::Icon, div, prelude::*, px,
+    App, ElementId, Hsla, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
+    TestSupportExt as _, Window, assets::IconName, base::StyledExt as _, canvas, component::Icon,
+    div, prelude::*, px,
 };
 
 /// Semantic status tone for [`Badge`].
@@ -238,24 +239,85 @@ impl RenderOnce for Badge {
             None
         };
 
+        // Natural content width is measured on a hidden, out-of-flow copy of the content so the
+        // animated width never feeds back into its own target (which used to shrink the badge to a
+        // circle and clip the label).
         let width_ref = snap.measured_width.clone();
-        let probe = canvas(
-            move |rect, _, _| {
-                let w = f32::from(rect.size.width);
-                if w > 1.0 {
-                    *width_ref.borrow_mut() = Some(w);
-                }
-            },
-            |_, _, _, _| {},
-        )
-        .absolute()
-        .inset_0();
+        let measure_canvas = {
+            let width_ref = width_ref.clone();
+            canvas(
+                move |rect, _, _| {
+                    let w = f32::from(rect.size.width);
+                    if w > 1.0 {
+                        *width_ref.borrow_mut() = Some(w);
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .inset_0()
+        };
+
+        let content_row = |enter: f32| {
+            let mut row = div()
+                .flex()
+                .flex_row()
+                .flex_none()
+                .items_center()
+                .gap(px(gap));
+            if self.icon.is_none() && self.dot {
+                row = row.child(
+                    div()
+                        .w(px(dot_sz))
+                        .h(px(dot_sz))
+                        .rounded(Radii::PILL)
+                        .bg(mark_color)
+                        .flex_none(),
+                );
+            }
+            if let Some(icon) = self.icon {
+                row = row.child(
+                    Icon::new(icon)
+                        .text_size(px(icon_sz))
+                        .text_color(mark_color),
+                );
+            }
+            row.child(
+                div()
+                    .whitespace_nowrap()
+                    .opacity((enter * blur.opacity_multiplier).clamp(0.0, 1.0))
+                    .child(self.label.clone()),
+            )
+        };
+
+        // Sizer mirrors the badge's padding and 1px border so its outer width is the badge's
+        // target border-box width.
+        let sizer = div()
+            .id(ElementId::NamedChild(
+                self.id.clone().into(),
+                "sizer".into(),
+            ))
+            .test_support()
+            .absolute()
+            .left(px(0.0))
+            .top(px(0.0))
+            .opacity(0.0)
+            .border_1()
+            .border_color(Hsla::transparent_black())
+            .pl(px(pl))
+            .pr(px(pad))
+            .py(px(0.0))
+            .text_size(font_sz)
+            .font_medium()
+            .child(measure_canvas)
+            .child(content_row(1.0));
 
         div()
             .id(self.id)
+            .test_support()
             .relative()
             .min_h(px(height))
-            .when_some(animated_w, |this, w| this.w(px(w)))
+            .when_some(animated_w, |this, w| this.w(px(w.max(height))))
             .pl(px(pl))
             .pr(px(pad))
             .rounded(radius)
@@ -266,30 +328,12 @@ impl RenderOnce for Badge {
             .flex()
             .flex_row()
             .items_center()
-            .justify_center()
             .gap(px(gap))
             .text_size(font_sz)
             .font_medium()
             .text_color(fg)
-            .child(probe)
-            .when(self.icon.is_none() && self.dot, |this| {
-                this.child(
-                    div()
-                        .w(px(dot_sz))
-                        .h(px(dot_sz))
-                        .rounded(Radii::PILL)
-                        .bg(mark_color)
-                        .flex_none(),
-                )
-            })
-            .when_some(self.icon, |this, ic| {
-                this.child(Icon::new(ic).text_size(px(icon_sz)).text_color(mark_color))
-            })
-            .child(
-                div()
-                    .opacity((enter_p * blur.opacity_multiplier).clamp(0.0, 1.0))
-                    .child(self.label),
-            )
+            .child(sizer)
+            .child(content_row(enter_p))
     }
 }
 
@@ -325,6 +369,54 @@ mod tests {
                         .pill(true),
                 )
         }
+    }
+
+    #[gpui_kit::test]
+    fn badge_grows_to_fit_a_longer_label_without_clipping(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| BadgeHost {
+            label: "已部署".into(),
+            tone: BadgeTone::Success,
+        });
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+        });
+        view.update(cx, |host, cx| {
+            host.label = "构建中 · 82%".into();
+            cx.notify();
+        });
+        // The spring starts on the next frame after the label change; the headless clock is
+        // deterministic, so advance it instead of sleeping.
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+        });
+        for _ in 0..4 {
+            cx.executor()
+                .advance_clock(std::time::Duration::from_millis(200));
+            cx.update(|window, cx| {
+                window.render_frame(cx);
+                window.render_frame(cx);
+            });
+        }
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let root: std::sync::Arc<ElementId> = ElementId::from("status-badge").into();
+            let sizer = window.find(ElementId::NamedChild(root.clone(), "sizer".into()));
+            let badge = window.find(ElementId::from("status-badge"));
+            let sizer_w = f32::from(sizer.bounds().size.width);
+            let badge_w = f32::from(badge.bounds().size.width);
+            assert!(sizer_w > 0.0, "sizer must report the natural label width");
+            assert!(
+                badge_w + 1.0 >= sizer_w,
+                "badge {badge_w} must grow to the natural content width {sizer_w}"
+            );
+        });
     }
 
     #[gpui_kit::test]

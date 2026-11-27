@@ -12,8 +12,8 @@
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use arc_motion::{
-    LayoutSnapshot, TransformOrigin, arc_spring, is_reduced_motion, layout::layout_scope_key,
-    sample_shared_layout, scaled_bounds,
+    LayoutSnapshot, TransformOrigin, arc_spring, arc_transition, is_reduced_motion,
+    layout::layout_scope_key, sample_shared_layout, scaled_bounds,
 };
 use arc_tokens::{ActiveArcTheme as _, Radii, Typography, oklab_mix};
 use gpui_kit::{
@@ -288,6 +288,26 @@ impl RenderOnce for RadioCards {
             };
             let dot_color = colors.control_glyph;
 
+            // Arc transitions the card surface over `duration.fast`: the click reads instantly
+            // while the selection ring glides, instead of waiting for the ring to arrive.
+            let surface_p = arc_transition(
+                (self.id.clone(), format!("surface-{opt_val}")),
+                if checked && !off { 1.0 } else { 0.0 },
+                if reduced {
+                    std::time::Duration::ZERO
+                } else {
+                    motion.duration.fast
+                },
+                motion.ease.standard,
+                window,
+                cx,
+            );
+            let card_bg = if off {
+                colors.surface_muted
+            } else {
+                oklab_mix(colors.surface, checked_bg, surface_p.clamp(0.0, 1.0))
+            };
+
             let indicator = canvas(
                 |_, _, _| {},
                 move |rect, _, window, _| {
@@ -414,13 +434,7 @@ impl RenderOnce for RadioCards {
             .rounded(card_radius)
             .border_1()
             .border_color(colors.border)
-            .bg(if off {
-                colors.surface_muted
-            } else if checked {
-                checked_bg
-            } else {
-                colors.surface
-            })
+            .bg(card_bg)
             .when(!off && !checked, |this| {
                 this.cursor_pointer()
                     .hover(move |s| s.border_color(hover_border))

@@ -13,9 +13,8 @@ use std::time::Duration;
 use arc_motion::{arc_spring, arc_transition, is_reduced_motion};
 use arc_tokens::{ActiveArcTheme as _, Radii, Typography, oklab_mix};
 use gpui_kit::{
-    App, BorderStyle, Corners, Edges, ElementId, Hsla, IntoElement, ParentElement, RenderOnce,
-    SharedString, Styled, Window, assets::IconName, bounds, canvas, component::Icon, div,
-    prelude::*, px, quad, size,
+    App, ElementId, Hsla, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
+    TestSupportExt as _, Window, assets::IconName, component::Icon, div, prelude::*, px, relative,
 };
 
 /// Clamped integer percentage of `value / max` (`max <= 0` falls back to 100).
@@ -101,29 +100,26 @@ impl RenderOnce for Progress {
             cx,
         );
         let fill_color: Hsla = oklab_mix(colors.success, colors.accent, done_mix);
-        let frac = shown / 100.0;
+        let frac = (shown / 100.0).clamp(0.0, 1.0);
 
-        let fill = canvas(
-            |_, _, _| {},
-            move |rect, _, window, _| {
-                let w = f32::from(rect.size.width) * frac;
-                if w <= 0.5 {
-                    return;
-                }
-                window.paint_quad(quad(
-                    bounds(rect.origin, size(px(w), rect.size.height)),
-                    Corners::all(Radii::PILL),
-                    fill_color,
-                    Edges::default(),
-                    Hsla::transparent_black(),
-                    BorderStyle::Solid,
-                ));
-            },
-        )
-        .absolute()
-        .inset_0();
+        // The fill is a layout child with a relative width (not a canvas quad): `Radii::PILL`
+        // (9999px) on a 5px-tall quad degenerates in the rounded-rect tessellator and paints
+        // nothing, and a layout child also clips correctly inside the track's rounded corners.
+        let fill = div()
+            .id(ElementId::NamedChild(self.id.clone().into(), "fill".into()))
+            .test_support()
+            .h_full()
+            .w(relative(frac))
+            .min_w(px(0.0))
+            .rounded(Radii::PILL)
+            .bg(fill_color);
 
         let track = div()
+            .id(ElementId::NamedChild(
+                self.id.clone().into(),
+                "track".into(),
+            ))
+            .test_support()
             .relative()
             .w_full()
             .h(px(7.0))
@@ -203,6 +199,28 @@ mod tests {
         assert_eq!(progress_percentage(250.0, 100.0), 100.0);
         assert_eq!(progress_percentage(5.0, 10.0), 50.0);
         assert_eq!(progress_percentage(50.0, 0.0), 50.0);
+    }
+
+    #[gpui_kit::test]
+    fn progress_fill_covers_the_requested_fraction(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+        });
+        let (_view, cx) = cx.add_window_view(|_, _| ProgressHost { value: 50.0 });
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let root: std::sync::Arc<ElementId> = ElementId::from("upload").into();
+            let track = window.find(ElementId::NamedChild(root.clone(), "track".into()));
+            let fill = window.find(ElementId::NamedChild(root, "fill".into()));
+            let track_w = f32::from(track.bounds().size.width) - 2.0;
+            let fill_w = f32::from(fill.bounds().size.width);
+            assert!(
+                (fill_w - track_w * 0.5).abs() < 1.5,
+                "fill {fill_w} should be half of track {track_w}"
+            );
+        });
     }
 
     #[gpui_kit::test]

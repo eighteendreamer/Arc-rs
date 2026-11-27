@@ -128,16 +128,31 @@ ThemeSwitch::new("app-theme")
 };
 
 pub struct ThemeSwitchStory {
-    local_mode: ThemeMode,
+    /// One independent demo state per variant, so clicking a pill only flips that pill instead of
+    /// switching every variant in the row at once.
+    modes: [ThemeMode; 4],
     last_variant: ThemeSwitchVariant,
 }
 
 impl ThemeSwitchStory {
     pub fn new() -> Self {
         Self {
-            local_mode: ThemeMode::Light,
+            modes: [ThemeMode::Light; 4],
             last_variant: ThemeSwitchVariant::Reveal,
         }
+    }
+
+    fn mode_of(&self, variant: ThemeSwitchVariant) -> ThemeMode {
+        self.modes[variant_index(variant)]
+    }
+}
+
+fn variant_index(variant: ThemeSwitchVariant) -> usize {
+    match variant {
+        ThemeSwitchVariant::Reveal => 0,
+        ThemeSwitchVariant::Eclipse => 1,
+        ThemeSwitchVariant::Split => 2,
+        ThemeSwitchVariant::Rise => 3,
     }
 }
 
@@ -169,12 +184,12 @@ impl Render for ThemeSwitchStory {
                             ThemeSwitchVariant::Rise => locale.text("升幕 Rise", "Rise"),
                         };
                         ThemeSwitch::new(format!("story-ts-{}", variant.registry_id()))
-                            .theme(self.local_mode)
+                            .theme(self.mode_of(variant))
                             .variant(variant)
                             .label(label)
                             .on_theme_change(cx.listener(
                                 |this, (next, var): &(ThemeMode, ThemeSwitchVariant), _, cx| {
-                                    this.local_mode = *next;
+                                    this.modes[variant_index(*var)] = *next;
                                     this.last_variant = *var;
                                     cx.notify();
                                 },
@@ -189,12 +204,12 @@ impl Render for ThemeSwitchStory {
                     .gap(Spacing::S3)
                     .child(
                         ThemeSwitch::new("story-ts-icon-only")
-                            .theme(self.local_mode)
+                            .theme(self.mode_of(self.last_variant))
                             .variant(self.last_variant)
                             .icon_only(true)
                             .on_theme_change(cx.listener(
                                 |this, (next, var): &(ThemeMode, ThemeSwitchVariant), _, cx| {
-                                    this.local_mode = *next;
+                                    this.modes[variant_index(*var)] = *next;
                                     this.last_variant = *var;
                                     cx.notify();
                                 },
@@ -207,7 +222,7 @@ impl Render for ThemeSwitchStory {
                             .child(format!(
                                 "{}: {:?} · {}",
                                 locale.text("演示态 / 变体", "Demo Mode / Variant"),
-                                self.local_mode,
+                                self.mode_of(self.last_variant),
                                 self.last_variant.registry_id()
                             )),
                     ),

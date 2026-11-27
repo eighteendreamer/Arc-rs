@@ -116,7 +116,6 @@ impl TitleTracks {
 
 struct TitleState {
     visible: Cell<bool>,
-    measured: Cell<bool>,
     revealed_at: Cell<f64>,
     tracker: Rc<RefCell<InViewTracker>>,
 }
@@ -187,7 +186,6 @@ impl RenderOnce for InViewTitle {
         let state_id = ElementId::NamedChild(self.id.clone().into(), "__arc-in-view-title".into());
         let state = window.use_keyed_state(state_id, cx, |_, _| TitleState {
             visible: Cell::new(false),
-            measured: Cell::new(false),
             revealed_at: Cell::new(0.0),
             tracker: Rc::new(RefCell::new(InViewTracker::new(InViewConfig {
                 amount: 0.45,
@@ -205,7 +203,6 @@ impl RenderOnce for InViewTitle {
         // (scrolled past) as visible so it never stays hidden.
         let probe = {
             let visible = state.read(cx).visible.clone();
-            let measured = state.read(cx).measured.clone();
             let revealed_at = state.read(cx).revealed_at.clone();
             let tracker = state.read(cx).tracker.clone();
             gpui_kit::canvas(
@@ -215,16 +212,15 @@ impl RenderOnce for InViewTitle {
                     // A title that has scrolled past the top counts as visible.
                     let passed = f32::from(rect.origin.y) < f32::from(viewport.origin.y);
                     let next = evaluated.in_view || passed;
-                    if !measured.get() || visible.get() != next {
+                    // Any flip — including the very first measurement — must schedule one more
+                    // frame, otherwise a title that is already on screen stays hidden forever.
+                    if visible.get() != next {
                         visible.set(next);
                         if next {
                             revealed_at.set(now);
                         }
-                        if measured.get() {
-                            window.request_animation_frame();
-                        }
+                        window.request_animation_frame();
                     }
-                    measured.set(true);
                 },
                 |_, _, _, _| {},
             )
