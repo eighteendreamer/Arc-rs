@@ -5,6 +5,7 @@ use arc_tokens::Locale;
 
 pub mod action_button;
 pub mod action_swap;
+pub mod avatar;
 pub mod badge;
 pub mod button;
 pub mod button_group;
@@ -52,6 +53,7 @@ pub enum StoryId {
     SegmentedControl,
     ToggleGroup,
     Badge,
+    Avatar,
 }
 
 impl StoryId {
@@ -79,6 +81,7 @@ impl StoryId {
         StoryId::SegmentedControl,
         StoryId::ToggleGroup,
         StoryId::Badge,
+        StoryId::Avatar,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -106,6 +109,7 @@ impl StoryId {
             Self::SegmentedControl => "story-segmented-control",
             Self::ToggleGroup => "story-toggle-group",
             Self::Badge => "story-badge",
+            Self::Avatar => "story-avatar",
         }
     }
 
@@ -134,6 +138,7 @@ impl StoryId {
             Self::SegmentedControl => "P2",
             Self::ToggleGroup => "P2",
             Self::Badge => "P2",
+            Self::Avatar => "P2",
         }
     }
 
@@ -164,6 +169,7 @@ impl StoryId {
             }
             Self::ToggleGroup => locale.text("切换按钮组 Toggle group", "Toggle group"),
             Self::Badge => locale.text("徽章 Badge", "Badge"),
+            Self::Avatar => locale.text("头像 Avatar", "Avatar"),
         }
     }
 
@@ -260,6 +266,10 @@ impl StoryId {
             Self::Badge => locale.text(
                 "徽章：统一 Oklab 混色公式、6 分类色、状态圆点与动态宽度变形。",
                 "Oklab-tinted semantic & categorical badge with spring width morphing.",
+            ),
+            Self::Avatar => locale.text(
+                "头像：四档尺寸、图片与首字母回退、弹簧在线状态点。",
+                "Circular avatar with initials fallback, image support, and spring status dot.",
             ),
         }
     }

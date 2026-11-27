@@ -15,14 +15,14 @@ use gpui_kit::{
 };
 
 use crate::stories::{
-    StoryId, action_button::ActionButtonStory, action_swap::ActionSwapStory, badge::BadgeStory,
-    button::ButtonStory, button_group::ButtonGroupStory, checkbox::CheckboxStory,
-    copy_button::CopyButtonStory, elastic_slider::ElasticSliderStory, icon_morph::IconMorphStory,
-    input::InputStory, p0_motion::P0MotionStory, password_field::PasswordFieldStory,
-    radio_cards::RadioCardsStory, radio_group::RadioGroupStory, search_field::SearchFieldStory,
-    segmented_control::SegmentedControlStory, split_button::SplitButtonStory, switch::SwitchStory,
-    tabs::TabsStory, textarea::TextareaStory, theme_switch::ThemeSwitchStory,
-    toast_stack::ToastStackStory, toggle_group::ToggleGroupStory,
+    StoryId, action_button::ActionButtonStory, action_swap::ActionSwapStory, avatar::AvatarStory,
+    badge::BadgeStory, button::ButtonStory, button_group::ButtonGroupStory,
+    checkbox::CheckboxStory, copy_button::CopyButtonStory, elastic_slider::ElasticSliderStory,
+    icon_morph::IconMorphStory, input::InputStory, p0_motion::P0MotionStory,
+    password_field::PasswordFieldStory, radio_cards::RadioCardsStory, radio_group::RadioGroupStory,
+    search_field::SearchFieldStory, segmented_control::SegmentedControlStory,
+    split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory, textarea::TextareaStory,
+    theme_switch::ThemeSwitchStory, toast_stack::ToastStackStory, toggle_group::ToggleGroupStory,
 };
 
 pub struct GalleryApp {
@@ -55,6 +55,7 @@ pub struct GalleryApp {
     pub segmented_control_story: Entity<SegmentedControlStory>,
     pub toggle_group_story: Entity<ToggleGroupStory>,
     pub badge_story: Entity<BadgeStory>,
+    pub avatar_story: Entity<AvatarStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -91,6 +92,7 @@ impl GalleryApp {
             segmented_control_story: cx.new(|_| SegmentedControlStory::new()),
             toggle_group_story: cx.new(|_| ToggleGroupStory::new()),
             badge_story: cx.new(|_| BadgeStory::new()),
+            avatar_story: cx.new(|_| AvatarStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -518,6 +520,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.badge_story.clone()),
+            StoryId::Avatar => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.avatar_story.clone()),
         };
 
         let toc_items = [
