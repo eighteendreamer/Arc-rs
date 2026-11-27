@@ -3,4 +3,5 @@
 
 pub mod badge;
 pub mod progress;
+pub mod skeleton;
 pub mod toast_stack;

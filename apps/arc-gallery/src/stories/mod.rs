@@ -22,6 +22,7 @@ pub mod radio_cards;
 pub mod radio_group;
 pub mod search_field;
 pub mod segmented_control;
+pub mod skeleton;
 pub mod split_button;
 pub mod switch;
 pub mod tabs;
@@ -58,6 +59,7 @@ pub enum StoryId {
     Avatar,
     AvatarGroup,
     Progress,
+    Skeleton,
 }
 
 impl StoryId {
@@ -88,6 +90,7 @@ impl StoryId {
         StoryId::Avatar,
         StoryId::AvatarGroup,
         StoryId::Progress,
+        StoryId::Skeleton,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -118,6 +121,7 @@ impl StoryId {
             Self::Avatar => "story-avatar",
             Self::AvatarGroup => "story-avatar-group",
             Self::Progress => "story-progress",
+            Self::Skeleton => "story-skeleton",
         }
     }
 
@@ -149,6 +153,7 @@ impl StoryId {
             Self::Avatar => "P2",
             Self::AvatarGroup => "P2",
             Self::Progress => "P2",
+            Self::Skeleton => "P2",
         }
     }
 
@@ -182,6 +187,7 @@ impl StoryId {
             Self::Avatar => locale.text("头像 Avatar", "Avatar"),
             Self::AvatarGroup => locale.text("头像组 Avatar group", "Avatar group"),
             Self::Progress => locale.text("进度条 Progress", "Progress"),
+            Self::Skeleton => locale.text("骨架屏 Skeleton", "Skeleton"),
         }
     }
 
@@ -290,6 +296,10 @@ impl StoryId {
             Self::Progress => locale.text(
                 "进度条：单弹簧同时驱动填充与计数，完成时渐变为成功色并落下对勾。",
                 "Progress bar: one spring drives fill and count; turns success-green with a check on completion.",
+            ),
+            Self::Skeleton => locale.text(
+                "骨架屏：逐块错开 90ms 的有限呼吸占位，加载结束淡入真实内容。",
+                "Skeleton: finite staggered pulse placeholder that crossfades into real content.",
             ),
         }
     }
