@@ -22,6 +22,7 @@ pub mod input;
 pub mod p0_motion;
 pub mod pagination;
 pub mod password_field;
+pub mod popover;
 pub mod progress;
 pub mod radio_cards;
 pub mod radio_group;
@@ -80,6 +81,7 @@ pub enum StoryId {
     TextMorph,
     InViewTitle,
     Tooltip,
+    Popover,
 }
 
 impl StoryId {
@@ -121,6 +123,7 @@ impl StoryId {
         StoryId::TextMorph,
         StoryId::InViewTitle,
         StoryId::Tooltip,
+        StoryId::Popover,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -162,6 +165,7 @@ impl StoryId {
             Self::TextMorph => "story-text-morph",
             Self::InViewTitle => "story-in-view-title",
             Self::Tooltip => "story-tooltip",
+            Self::Popover => "story-popover",
         }
     }
 
@@ -204,6 +208,7 @@ impl StoryId {
             Self::TextMorph => "P2",
             Self::InViewTitle => "P2",
             Self::Tooltip => "P3",
+            Self::Popover => "P3",
         }
     }
 
@@ -248,6 +253,7 @@ impl StoryId {
             Self::TextMorph => locale.text("文字形变 Text morph", "Text morph"),
             Self::InViewTitle => locale.text("入场标题 In-view title", "In-view title"),
             Self::Tooltip => locale.text("工具提示 Tooltip", "Tooltip"),
+            Self::Popover => locale.text("弹出面板 Popover", "Popover"),
         }
     }
 
@@ -400,6 +406,10 @@ impl StoryId {
             Self::Tooltip => locale.text(
                 "工具提示：悬停 250ms 浮起，相邻触发器共享 300ms 预热窗口。",
                 "Tooltip: lifts after a 250ms hover; neighbours share a 300ms warm window.",
+            ),
+            Self::Popover => locale.text(
+                "弹出面板：点击展开可交互面板，外部按下或 Esc 关闭。",
+                "Popover: a click-anchored interactive panel dismissed by an outside press or Escape.",
             ),
         }
     }

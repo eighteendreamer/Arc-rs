@@ -21,13 +21,13 @@ use crate::stories::{
     button_group::ButtonGroupStory, checkbox::CheckboxStory, copy_button::CopyButtonStory,
     elastic_slider::ElasticSliderStory, icon_morph::IconMorphStory,
     in_view_title::InViewTitleStory, input::InputStory, p0_motion::P0MotionStory,
-    pagination::PaginationStory, password_field::PasswordFieldStory, progress::ProgressStory,
-    radio_cards::RadioCardsStory, radio_group::RadioGroupStory, search_field::SearchFieldStory,
-    segmented_control::SegmentedControlStory, skeleton::SkeletonStory, slot_text::SlotTextStory,
-    split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory,
-    text_morph::TextMorphStory, text_reveal::TextRevealStory, text_shimmer::TextShimmerStory,
-    textarea::TextareaStory, theme_switch::ThemeSwitchStory, toast_stack::ToastStackStory,
-    toggle_group::ToggleGroupStory, tooltip::TooltipStory,
+    pagination::PaginationStory, password_field::PasswordFieldStory, popover::PopoverStory,
+    progress::ProgressStory, radio_cards::RadioCardsStory, radio_group::RadioGroupStory,
+    search_field::SearchFieldStory, segmented_control::SegmentedControlStory,
+    skeleton::SkeletonStory, slot_text::SlotTextStory, split_button::SplitButtonStory,
+    switch::SwitchStory, tabs::TabsStory, text_morph::TextMorphStory, text_reveal::TextRevealStory,
+    text_shimmer::TextShimmerStory, textarea::TextareaStory, theme_switch::ThemeSwitchStory,
+    toast_stack::ToastStackStory, toggle_group::ToggleGroupStory, tooltip::TooltipStory,
 };
 
 pub struct GalleryApp {
@@ -74,6 +74,7 @@ pub struct GalleryApp {
     pub text_morph_story: Entity<TextMorphStory>,
     pub in_view_title_story: Entity<InViewTitleStory>,
     pub tooltip_story: Entity<TooltipStory>,
+    pub popover_story: Entity<PopoverStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -124,6 +125,7 @@ impl GalleryApp {
             text_morph_story: cx.new(|_| TextMorphStory::new()),
             in_view_title_story: cx.new(|_| InViewTitleStory::new()),
             tooltip_story: cx.new(|_| TooltipStory::new()),
+            popover_story: cx.new(|_| PopoverStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -642,6 +644,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.tooltip_story.clone()),
+            StoryId::Popover => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.popover_story.clone()),
         };
 
         let toc_items = [

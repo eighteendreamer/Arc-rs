@@ -6,8 +6,10 @@
 //! [`install`]. Triggers look it up through the window root, so any component can request a float
 //! without owning one.
 
+pub mod popover;
 pub mod tooltip;
 
+pub use popover::{ArcPopover, PopoverSide};
 pub use tooltip::{ArcOverlay, ArcTooltip, TooltipMachine, TooltipSide, TooltipVisual};
 
 use gpui_kit::{App, Context, Window, base::Root};
