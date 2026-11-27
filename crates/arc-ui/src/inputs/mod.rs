@@ -9,5 +9,6 @@ pub mod password_field;
 pub mod radio_cards;
 pub mod radio_group;
 pub mod search_field;
+pub mod segmented_control;
 pub mod switch;
 pub mod textarea;

@@ -17,6 +17,7 @@ pub mod password_field;
 pub mod radio_cards;
 pub mod radio_group;
 pub mod search_field;
+pub mod segmented_control;
 pub mod split_button;
 pub mod switch;
 pub mod tabs;
@@ -46,6 +47,7 @@ pub enum StoryId {
     Textarea,
     PasswordField,
     SearchField,
+    SegmentedControl,
 }
 
 impl StoryId {
@@ -70,6 +72,7 @@ impl StoryId {
         StoryId::Textarea,
         StoryId::PasswordField,
         StoryId::SearchField,
+        StoryId::SegmentedControl,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -94,6 +97,7 @@ impl StoryId {
             Self::Textarea => "story-textarea",
             Self::PasswordField => "story-password-field",
             Self::SearchField => "story-search-field",
+            Self::SegmentedControl => "story-segmented-control",
         }
     }
 
@@ -119,6 +123,7 @@ impl StoryId {
             Self::Textarea => "P2",
             Self::PasswordField => "P2",
             Self::SearchField => "P2",
+            Self::SegmentedControl => "P2",
         }
     }
 
@@ -144,6 +149,9 @@ impl StoryId {
             Self::Textarea => locale.text("多行文本框 Textarea", "Textarea"),
             Self::PasswordField => locale.text("密码输入框 Password field", "Password field"),
             Self::SearchField => locale.text("搜索框 Search field", "Search field"),
+            Self::SegmentedControl => {
+                locale.text("分段控制器 Segmented control", "Segmented control")
+            }
         }
     }
 
@@ -228,6 +236,10 @@ impl StoryId {
             Self::SearchField => locale.text(
                 "搜索框：前置高对比放大镜与预留 24px 槽位的弹簧清空按钮。",
                 "Search input with adaptive magnifier icon and spring-animated clear slot.",
+            ),
+            Self::SegmentedControl => locale.text(
+                "分段控制器：沉降轨道上的 FLIP 抬升高亮胶囊、悬停预加载与边缘渐隐。",
+                "Segmented control with FLIP gliding pill, hover intent preloading, and overflow fade.",
             ),
         }
     }

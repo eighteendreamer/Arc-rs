@@ -19,8 +19,9 @@ use crate::stories::{
     button_group::ButtonGroupStory, checkbox::CheckboxStory, copy_button::CopyButtonStory,
     elastic_slider::ElasticSliderStory, icon_morph::IconMorphStory, input::InputStory,
     p0_motion::P0MotionStory, password_field::PasswordFieldStory, radio_cards::RadioCardsStory,
-    radio_group::RadioGroupStory, search_field::SearchFieldStory, split_button::SplitButtonStory,
-    switch::SwitchStory, tabs::TabsStory, textarea::TextareaStory, theme_switch::ThemeSwitchStory,
+    radio_group::RadioGroupStory, search_field::SearchFieldStory,
+    segmented_control::SegmentedControlStory, split_button::SplitButtonStory, switch::SwitchStory,
+    tabs::TabsStory, textarea::TextareaStory, theme_switch::ThemeSwitchStory,
     toast_stack::ToastStackStory,
 };
 
@@ -51,6 +52,7 @@ pub struct GalleryApp {
     pub textarea_story: Entity<TextareaStory>,
     pub password_field_story: Entity<PasswordFieldStory>,
     pub search_field_story: Entity<SearchFieldStory>,
+    pub segmented_control_story: Entity<SegmentedControlStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -84,6 +86,7 @@ impl GalleryApp {
             textarea_story: cx.new(|cx| TextareaStory::new(window, cx)),
             password_field_story: cx.new(|cx| PasswordFieldStory::new(window, cx)),
             search_field_story: cx.new(|cx| SearchFieldStory::new(window, cx)),
+            segmented_control_story: cx.new(|_| SegmentedControlStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -493,6 +496,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.search_field_story.clone()),
+            StoryId::SegmentedControl => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.segmented_control_story.clone()),
         };
 
         let toc_items = [
