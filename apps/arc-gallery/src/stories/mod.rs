@@ -5,6 +5,7 @@ use arc_tokens::Locale;
 
 pub mod action_button;
 pub mod action_swap;
+pub mod badge;
 pub mod button;
 pub mod button_group;
 pub mod checkbox;
@@ -50,6 +51,7 @@ pub enum StoryId {
     SearchField,
     SegmentedControl,
     ToggleGroup,
+    Badge,
 }
 
 impl StoryId {
@@ -76,6 +78,7 @@ impl StoryId {
         StoryId::SearchField,
         StoryId::SegmentedControl,
         StoryId::ToggleGroup,
+        StoryId::Badge,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -102,6 +105,7 @@ impl StoryId {
             Self::SearchField => "story-search-field",
             Self::SegmentedControl => "story-segmented-control",
             Self::ToggleGroup => "story-toggle-group",
+            Self::Badge => "story-badge",
         }
     }
 
@@ -129,6 +133,7 @@ impl StoryId {
             Self::SearchField => "P2",
             Self::SegmentedControl => "P2",
             Self::ToggleGroup => "P2",
+            Self::Badge => "P2",
         }
     }
 
@@ -158,6 +163,7 @@ impl StoryId {
                 locale.text("分段控制器 Segmented control", "Segmented control")
             }
             Self::ToggleGroup => locale.text("切换按钮组 Toggle group", "Toggle group"),
+            Self::Badge => locale.text("徽章 Badge", "Badge"),
         }
     }
 
@@ -250,6 +256,10 @@ impl StoryId {
             Self::ToggleGroup => locale.text(
                 "切换按钮组：单选滑行填充与多选相邻连体融合。",
                 "Toggle group with gliding single fill or neighbor-joining multiple fills.",
+            ),
+            Self::Badge => locale.text(
+                "徽章：统一 Oklab 混色公式、6 分类色、状态圆点与动态宽度变形。",
+                "Oklab-tinted semantic & categorical badge with spring width morphing.",
             ),
         }
     }

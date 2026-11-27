@@ -18,6 +18,7 @@ pub use actions::icon_morph::{ChevronPointing, IconMorph, IconMorphName};
 pub use actions::split_button::{SplitButton, SplitButtonAction, SplitButtonVariant};
 pub use actions::theme_switch::{ThemeSwitch, ThemeSwitchVariant};
 pub use disclosure::tabs::{TabItem, Tabs};
+pub use feedback::badge::{Badge, BadgeColor, BadgeSize, BadgeTone};
 pub use feedback::toast_stack::{
     ToastAction, ToastOptions, ToastPatch, ToastPosition, ToastRecord, ToastStack, ToastStackStore,
     ToastType,
