@@ -22,7 +22,7 @@ use crate::stories::{
     radio_group::RadioGroupStory, search_field::SearchFieldStory,
     segmented_control::SegmentedControlStory, split_button::SplitButtonStory, switch::SwitchStory,
     tabs::TabsStory, textarea::TextareaStory, theme_switch::ThemeSwitchStory,
-    toast_stack::ToastStackStory,
+    toast_stack::ToastStackStory, toggle_group::ToggleGroupStory,
 };
 
 pub struct GalleryApp {
@@ -53,6 +53,7 @@ pub struct GalleryApp {
     pub password_field_story: Entity<PasswordFieldStory>,
     pub search_field_story: Entity<SearchFieldStory>,
     pub segmented_control_story: Entity<SegmentedControlStory>,
+    pub toggle_group_story: Entity<ToggleGroupStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -87,6 +88,7 @@ impl GalleryApp {
             password_field_story: cx.new(|cx| PasswordFieldStory::new(window, cx)),
             search_field_story: cx.new(|cx| SearchFieldStory::new(window, cx)),
             segmented_control_story: cx.new(|_| SegmentedControlStory::new()),
+            toggle_group_story: cx.new(|_| ToggleGroupStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -502,6 +504,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.segmented_control_story.clone()),
+            StoryId::ToggleGroup => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.toggle_group_story.clone()),
         };
 
         let toc_items = [
@@ -720,8 +728,15 @@ mod tests {
             window.click("doc-copy-preview-switch", cx);
             window.click("doc-tab-preview-switch", cx);
 
+            // Click a visible sidebar item to verify sidebar interaction, then switch through every
+            // story (including items scrolled below the fold) to verify none panic on render.
+            window.click(StoryId::Button.id(), cx);
             for story in StoryId::ALL {
-                window.click(story.id(), cx);
+                view.update(cx, |app, cx| {
+                    app.active_story = *story;
+                    cx.notify();
+                });
+                window.render_frame(cx);
             }
             // Navigate back to ToastStack story, push Info + Undo toast and click Undo action.
             window.click(StoryId::ToastStack.id(), cx);

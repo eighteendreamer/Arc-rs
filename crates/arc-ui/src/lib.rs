@@ -33,3 +33,4 @@ pub use inputs::search_field::SearchField;
 pub use inputs::segmented_control::{Segment, SegmentedControl};
 pub use inputs::switch::Switch;
 pub use inputs::textarea::Textarea;
+pub use inputs::toggle_group::{ToggleGroup, ToggleGroupItem, ToggleGroupSize, ToggleGroupType};

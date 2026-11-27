@@ -12,3 +12,4 @@ pub mod search_field;
 pub mod segmented_control;
 pub mod switch;
 pub mod textarea;
+pub mod toggle_group;

@@ -24,6 +24,7 @@ pub mod tabs;
 pub mod textarea;
 pub mod theme_switch;
 pub mod toast_stack;
+pub mod toggle_group;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum StoryId {
@@ -48,6 +49,7 @@ pub enum StoryId {
     PasswordField,
     SearchField,
     SegmentedControl,
+    ToggleGroup,
 }
 
 impl StoryId {
@@ -73,6 +75,7 @@ impl StoryId {
         StoryId::PasswordField,
         StoryId::SearchField,
         StoryId::SegmentedControl,
+        StoryId::ToggleGroup,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -98,6 +101,7 @@ impl StoryId {
             Self::PasswordField => "story-password-field",
             Self::SearchField => "story-search-field",
             Self::SegmentedControl => "story-segmented-control",
+            Self::ToggleGroup => "story-toggle-group",
         }
     }
 
@@ -124,6 +128,7 @@ impl StoryId {
             Self::PasswordField => "P2",
             Self::SearchField => "P2",
             Self::SegmentedControl => "P2",
+            Self::ToggleGroup => "P2",
         }
     }
 
@@ -152,6 +157,7 @@ impl StoryId {
             Self::SegmentedControl => {
                 locale.text("分段控制器 Segmented control", "Segmented control")
             }
+            Self::ToggleGroup => locale.text("切换按钮组 Toggle group", "Toggle group"),
         }
     }
 
@@ -240,6 +246,10 @@ impl StoryId {
             Self::SegmentedControl => locale.text(
                 "分段控制器：沉降轨道上的 FLIP 抬升高亮胶囊、悬停预加载与边缘渐隐。",
                 "Segmented control with FLIP gliding pill, hover intent preloading, and overflow fade.",
+            ),
+            Self::ToggleGroup => locale.text(
+                "切换按钮组：单选滑行填充与多选相邻连体融合。",
+                "Toggle group with gliding single fill or neighbor-joining multiple fills.",
             ),
         }
     }
