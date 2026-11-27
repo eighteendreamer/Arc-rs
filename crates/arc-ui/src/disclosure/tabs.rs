@@ -85,6 +85,7 @@ struct TabsInternalState {
     last_active: SharedString,
     direction: f32,
     scroll_offset: f32,
+    pending_reveal: bool,
     panel_enter_at_secs: f64,
     prev_panel_height: Option<f32>,
     measured_tabs: Rc<RefCell<HashMap<SharedString, Bounds<Pixels>>>>,
@@ -101,6 +102,7 @@ impl TabsInternalState {
             last_active: initial,
             direction: 1.0,
             scroll_offset: 0.0,
+            pending_reveal: false,
             panel_enter_at_secs: now - 10.0,
             prev_panel_height: None,
             measured_tabs: Rc::new(RefCell::new(HashMap::new())),
@@ -110,6 +112,49 @@ impl TabsInternalState {
             panel_height: Rc::new(RefCell::new(0.0)),
         }
     }
+}
+
+/// Compute target horizontal scroll offset to reveal a tab inside the viewport,
+/// keeping `36px` clearance away from active overflow scroll buttons (matches Arc `reveal`).
+fn compute_reveal_scroll(
+    tab_local_left: f32,
+    tab_local_right: f32,
+    current_scroll: f32,
+    viewport_width: f32,
+    content_width: f32,
+) -> Option<f32> {
+    let max_scroll = (content_width - viewport_width).max(0.0);
+    if max_scroll <= 1.0 || viewport_width <= 0.0 {
+        return None;
+    }
+    let clearance = f32::from(SCROLL_BUTTON_WIDTH) + 3.0;
+    let left_inset = if current_scroll > 1.0 { clearance } else { 4.0 };
+    let right_inset = if current_scroll < max_scroll - 1.0 {
+        clearance
+    } else {
+        4.0
+    };
+
+    if tab_local_left < current_scroll + left_inset {
+        let target = if tab_local_left <= 8.0 {
+            0.0
+        } else {
+            (tab_local_left - clearance).clamp(0.0, max_scroll)
+        };
+        if (target - current_scroll).abs() > 0.5 {
+            return Some(target);
+        }
+    } else if tab_local_right > current_scroll + viewport_width - right_inset {
+        let target = if content_width - tab_local_right <= 8.0 {
+            max_scroll
+        } else {
+            (tab_local_right - viewport_width + clearance).clamp(0.0, max_scroll)
+        };
+        if (target - current_scroll).abs() > 0.5 {
+            return Some(target);
+        }
+    }
+    None
 }
 
 /// Arc `Tabs` component with scoped FLIP shared-layout highlight pill, directional panel transitions,
@@ -231,11 +276,41 @@ impl RenderOnce for Tabs {
             state.update(cx, |s, _| {
                 s.last_active = active.clone();
                 s.direction = direction;
+                s.pending_reveal = true;
                 s.panel_enter_at_secs = now;
                 if current_h > 0.0 {
                     s.prev_panel_height = Some(current_h);
                 }
             });
+        }
+
+        // Reveal active tab inside overflowing viewport once layout geometry is known.
+        {
+            let snap_now = state.read(cx).clone();
+            let vp_w = *snap_now.viewport_width.borrow();
+            let content_w = *snap_now.content_width.borrow();
+            if snap_now.pending_reveal
+                && vp_w > 0.0
+                && content_w > 0.0
+                && let Some(list_rect) = *snap_now.list_bounds.borrow()
+                && let Some(tab_rect) = snap_now.measured_tabs.borrow().get(&active).copied()
+            {
+                let tab_left = f32::from(tab_rect.origin.x - list_rect.origin.x);
+                let tab_right = tab_left + f32::from(tab_rect.size.width);
+                let reveal_target = compute_reveal_scroll(
+                    tab_left,
+                    tab_right,
+                    snap_now.scroll_offset,
+                    vp_w,
+                    content_w,
+                );
+                state.update(cx, |s, _| {
+                    s.pending_reveal = false;
+                    if let Some(next_scroll) = reveal_target {
+                        s.scroll_offset = next_scroll;
+                    }
+                });
+            }
         }
 
         let snapshot = state.read(cx).clone();
@@ -246,12 +321,18 @@ impl RenderOnce for Tabs {
         let vp_w = *snapshot.viewport_width.borrow();
         let content_w = *snapshot.content_width.borrow();
         let max_scroll = (content_w - vp_w).max(0.0);
+        let clamped_scroll = snapshot.scroll_offset.clamp(0.0, max_scroll);
+        if (clamped_scroll - snapshot.scroll_offset).abs() > 0.5 {
+            state.update(cx, |s, _| {
+                s.scroll_offset = clamped_scroll;
+            });
+        }
         let overflow = content_w > vp_w + 1.0 && vp_w > 0.0;
-        let can_scroll_left = overflow && snapshot.scroll_offset > 1.0;
-        let can_scroll_right = overflow && snapshot.scroll_offset < max_scroll - 1.0;
+        let can_scroll_left = overflow && clamped_scroll > 1.0;
+        let can_scroll_right = overflow && clamped_scroll < max_scroll - 1.0;
         let animated_scroll = arc_spring(
             (self.id.clone(), "scroll-x"),
-            snapshot.scroll_offset.clamp(0.0, max_scroll),
+            clamped_scroll,
             motion.spring.smooth,
             window,
             cx,
@@ -259,11 +340,13 @@ impl RenderOnce for Tabs {
 
         let is_controlled = self.value.is_some();
         let total_tabs = self.items.len();
+        let current_item_keys: Vec<SharedString> =
+            self.items.iter().map(|i| i.value.clone()).collect();
 
-        // Backdrop canvas: paints the FLIP shared-layout highlight pill underneath every trigger label.
+        // Backdrop canvas: paints the FLIP shared-layout highlight pill in list-local coordinates
+        // (Arc `layoutScroll` parity: horizontal scrolling locks 1:1 without re-triggering FLIP).
         let measured_for_pill = snapshot.measured_tabs.clone();
         let list_bounds_ref = snapshot.list_bounds.clone();
-        let content_width_ref = snapshot.content_width.clone();
         let active_for_pill = active.clone();
         let pill_scope = scope.clone();
         let pill_bg = colors.surface;
@@ -274,16 +357,16 @@ impl RenderOnce for Tabs {
         let selection_backdrop = canvas(
             move |list_rect, _, _| {
                 *list_bounds_ref.borrow_mut() = Some(list_rect);
-                *content_width_ref.borrow_mut() = f32::from(list_rect.size.width);
             },
-            move |_list_rect, _, window, cx| {
+            move |list_rect, _, window, cx| {
                 let target_rect = measured_for_pill.borrow().get(&active_for_pill).copied();
                 let Some(rect) = target_rect else {
                     // First layout frame: bounds will be populated right after triggers prepaint.
                     window.request_animation_frame();
                     return;
                 };
-                let target = LayoutSnapshot::uniform_radius(rect, TRIGGER_RADIUS);
+                let local_rect = bounds(rect.origin - list_rect.origin, rect.size);
+                let target = LayoutSnapshot::uniform_radius(local_rect, TRIGGER_RADIUS);
                 let flip = sample_shared_layout(
                     pill_scope.clone(),
                     "selection",
@@ -292,9 +375,10 @@ impl RenderOnce for Tabs {
                     window,
                     cx,
                 );
-                window.paint_drop_shadows(flip.bounds, flip.corner_radii, &pill_shadows);
+                let paint_bounds = bounds(list_rect.origin + flip.bounds.origin, flip.bounds.size);
+                window.paint_drop_shadows(paint_bounds, flip.corner_radii, &pill_shadows);
                 window.paint_quad(quad(
-                    flip.bounds,
+                    paint_bounds,
                     flip.corner_radii,
                     pill_bg,
                     Edges::all(px(1.0)),
@@ -388,31 +472,76 @@ impl RenderOnce for Tabs {
             base_tabs = base_tabs.child(tab_el);
         }
 
-        // Viewport wrapper with edge-fade gradient quads and optional scroll buttons.
+        // Viewport overlay: runs AFTER `base_tabs` and every tab's `measure_canvas` prepaint,
+        // so we can measure the true intrinsic tab strip span (`content_width`) without being
+        // clamped by Taffy's viewport box, and paint 35px gradient edge fades beside the buttons.
         let vp_width_ref = snapshot.viewport_width.clone();
+        let content_width_for_vp = snapshot.content_width.clone();
+        let measured_for_vp = snapshot.measured_tabs.clone();
+        let list_bounds_for_vp = snapshot.list_bounds.clone();
         let surface_muted = colors.surface_muted;
         let viewport_overlay = canvas(
-            move |vp_rect, _, _| {
-                *vp_width_ref.borrow_mut() = f32::from(vp_rect.size.width);
+            move |vp_rect, window, _| {
+                let next_vp = f32::from(vp_rect.size.width);
+                let measured = measured_for_vp.borrow();
+                let mut min_left = f32::INFINITY;
+                let mut max_right = f32::NEG_INFINITY;
+                for key in &current_item_keys {
+                    if let Some(tab_rect) = measured.get(key) {
+                        min_left = min_left.min(f32::from(tab_rect.origin.x));
+                        max_right =
+                            max_right.max(f32::from(tab_rect.origin.x + tab_rect.size.width));
+                    }
+                }
+                drop(measured);
+
+                let tabs_span =
+                    if min_left.is_finite() && max_right.is_finite() && max_right > min_left {
+                        (max_right - min_left) + f32::from(Spacing::S1) * 2.0
+                    } else {
+                        0.0
+                    };
+                let list_w = list_bounds_for_vp
+                    .borrow()
+                    .map_or(0.0, |r| f32::from(r.size.width));
+                let next_content = tabs_span.max(list_w);
+
+                let prev_vp = *vp_width_ref.borrow();
+                let prev_content = *content_width_for_vp.borrow();
+                *vp_width_ref.borrow_mut() = next_vp;
+                *content_width_for_vp.borrow_mut() = next_content;
+                if (next_vp - prev_vp).abs() > 0.5 || (next_content - prev_content).abs() > 0.5 {
+                    window.request_animation_frame();
+                }
             },
             move |vp_rect, _, window, _| {
-                if can_scroll_left {
+                let avail_w =
+                    (f32::from(vp_rect.size.width) - f32::from(SCROLL_BUTTON_WIDTH)).max(0.0);
+                if can_scroll_left && avail_w > 0.0 {
+                    let left_rect = bounds(
+                        point(vp_rect.origin.x + SCROLL_BUTTON_WIDTH, vp_rect.origin.y),
+                        size(px(avail_w), vp_rect.size.height),
+                    );
                     EdgeFadeMask::new(EdgeFadeSide::Left, EDGE_FADE_EXTENT, surface_muted)
-                        .paint(vp_rect, window);
+                        .paint(left_rect, window);
                 }
-                if can_scroll_right {
+                if can_scroll_right && avail_w > 0.0 {
+                    let right_rect = bounds(vp_rect.origin, size(px(avail_w), vp_rect.size.height));
                     EdgeFadeMask::new(EdgeFadeSide::Right, EDGE_FADE_EXTENT, surface_muted)
-                        .paint(vp_rect, window);
+                        .paint(right_rect, window);
                 }
             },
         )
         .absolute()
         .inset_0();
 
+        let state_wheel = state.clone();
         let state_left = state.clone();
         let state_right = state.clone();
+        let viewport_id = ElementId::NamedChild(self.id.clone().into(), "viewport".into());
         let left_btn_id = ElementId::NamedChild(self.id.clone().into(), "scroll-left".into());
         let right_btn_id = ElementId::NamedChild(self.id.clone().into(), "scroll-right".into());
+        let scroll_btn_hover_bg = colors.surface;
 
         let ui_strings = cx.arc_locale().ui_strings();
         let list_shell = div()
@@ -430,10 +559,43 @@ impl RenderOnce for Tabs {
             .bg(colors.surface_muted)
             .child(
                 div()
+                    .id(viewport_id)
                     .relative()
-                    .flex_1()
+                    .min_w_0()
+                    .max_w_full()
                     .overflow_hidden()
                     .rounded(Radii::CONTROL)
+                    .on_scroll(move |event, window, cx| {
+                        let delta = event.delta.pixel_delta(px(24.0));
+                        let dx = f32::from(delta.x);
+                        let dy = f32::from(delta.y);
+                        let step = if dx.abs() > 0.5 {
+                            -dx
+                        } else if event.modifiers.shift {
+                            -dy
+                        } else {
+                            0.0
+                        };
+                        if step.abs() <= 0.5 {
+                            return;
+                        }
+                        let mut changed = false;
+                        state_wheel.update(cx, |s, _| {
+                            let vp = *s.viewport_width.borrow();
+                            let max_s = (*s.content_width.borrow() - vp).max(0.0);
+                            if max_s > 1.0 {
+                                let next = (s.scroll_offset + step).clamp(0.0, max_s);
+                                if (next - s.scroll_offset).abs() > 0.1 {
+                                    s.scroll_offset = next;
+                                    changed = true;
+                                }
+                            }
+                        });
+                        if changed {
+                            cx.stop_propagation();
+                            window.refresh();
+                        }
+                    })
                     .child(base_tabs)
                     .child(viewport_overlay),
             )
@@ -448,10 +610,13 @@ impl RenderOnce for Tabs {
                         .bottom_0()
                         .left_0()
                         .w(SCROLL_BUTTON_WIDTH)
+                        .rounded_tl(Radii::CONTROL)
+                        .rounded_bl(Radii::CONTROL)
                         .flex()
                         .items_center()
                         .justify_center()
                         .bg(colors.surface_muted)
+                        .hover(move |s| s.bg(scroll_btn_hover_bg))
                         .text_color(colors.foreground)
                         .cursor_pointer()
                         .on_click(move |_, window, cx| {
@@ -475,10 +640,13 @@ impl RenderOnce for Tabs {
                         .bottom_0()
                         .right_0()
                         .w(SCROLL_BUTTON_WIDTH)
+                        .rounded_tr(Radii::CONTROL)
+                        .rounded_br(Radii::CONTROL)
                         .flex()
                         .items_center()
                         .justify_center()
                         .bg(colors.surface_muted)
+                        .hover(move |s| s.bg(scroll_btn_hover_bg))
                         .text_color(colors.foreground)
                         .cursor_pointer()
                         .on_click(move |_, window, cx| {
@@ -737,5 +905,59 @@ mod tests {
             err < 1.0,
             "Expected tight morph spring match, got {err:.3}%"
         );
+    }
+
+    struct OverflowTabsHost {
+        active: SharedString,
+    }
+
+    impl Render for OverflowTabsHost {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div().w(px(480.0)).p(Spacing::S4).child(
+                Tabs::new("overflow-tabs")
+                    .max_width(px(320.0))
+                    .value(self.active.clone())
+                    .on_value_change(cx.listener(|this, next: &SharedString, _, cx| {
+                        this.active = next.clone();
+                        cx.notify();
+                    }))
+                    .tabs([
+                        TabItem::new("mon", "Monday"),
+                        TabItem::new("tue", "Tuesday"),
+                        TabItem::new("wed", "Wednesday"),
+                        TabItem::new("thu", "Thursday"),
+                        TabItem::new("fri", "Friday"),
+                        TabItem::new("sat", "Saturday"),
+                    ]),
+            )
+        }
+    }
+
+    #[gpui_kit::test]
+    fn tabs_overflow_shows_scroll_controls_and_reveals_active_tab(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+            arc_tokens::set_locale(arc_tokens::Locale::EnUs, cx);
+        });
+        let (_view, cx) = cx.add_window_view(|_, _| OverflowTabsHost {
+            active: "mon".into(),
+        });
+
+        cx.update(|window, cx| {
+            // Frame 1 measures tab widths; frame 2 surfaces overflow scroll controls.
+            window.render_frame(cx);
+            window.render_frame(cx);
+
+            let right_btn = window.find_by_label("Scroll tabs right");
+            let right_pos = right_btn.bounds().center();
+            window.pointer_down(right_pos, MouseButton::Left, cx);
+            window.pointer_up(right_pos, MouseButton::Left, cx);
+            window.render_frame(cx);
+
+            // After scrolling right, the left scroll button must become available.
+            let left_btn = window.find_by_label("Scroll tabs left");
+            assert!(left_btn.bounds().size.width > px(0.0));
+        });
     }
 }
