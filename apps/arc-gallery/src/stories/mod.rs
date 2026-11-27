@@ -31,6 +31,7 @@ pub mod slot_text;
 pub mod split_button;
 pub mod switch;
 pub mod tabs;
+pub mod text_morph;
 pub mod text_reveal;
 pub mod text_shimmer;
 pub mod textarea;
@@ -74,6 +75,7 @@ pub enum StoryId {
     SlotText,
     TextReveal,
     TextShimmer,
+    TextMorph,
 }
 
 impl StoryId {
@@ -112,6 +114,7 @@ impl StoryId {
         StoryId::SlotText,
         StoryId::TextReveal,
         StoryId::TextShimmer,
+        StoryId::TextMorph,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -150,6 +153,7 @@ impl StoryId {
             Self::SlotText => "story-slot-text",
             Self::TextReveal => "story-text-reveal",
             Self::TextShimmer => "story-text-shimmer",
+            Self::TextMorph => "story-text-morph",
         }
     }
 
@@ -189,6 +193,7 @@ impl StoryId {
             Self::SlotText => "P2",
             Self::TextReveal => "P2",
             Self::TextShimmer => "P2",
+            Self::TextMorph => "P2",
         }
     }
 
@@ -230,6 +235,7 @@ impl StoryId {
             Self::SlotText => locale.text("老虎机文字 Slot text", "Slot text"),
             Self::TextReveal => locale.text("文字揭示 Text reveal", "Text reveal"),
             Self::TextShimmer => locale.text("状态扫光 Text shimmer", "Text shimmer"),
+            Self::TextMorph => locale.text("文字形变 Text morph", "Text morph"),
         }
     }
 
@@ -370,6 +376,10 @@ impl StoryId {
             Self::TextShimmer => locale.text(
                 "状态扫光：光带扫过状态行，结束后落回实色。",
                 "Text shimmer: a calm band sweeps the status line, then settles to solid.",
+            ),
+            Self::TextMorph => locale.text(
+                "文字形变：共有字母留场、新字母依次变清晰、消失字母模糊淡出。",
+                "Text morph: shared letters stay, new letters sharpen in, removed letters blur away.",
             ),
         }
     }
