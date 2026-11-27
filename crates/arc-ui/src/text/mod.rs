@@ -1,0 +1,4 @@
+//! Ported from Arc (MIT) © 2026 Elia Kuratli
+//! Text animation components (`animated-counter`, `slot-text`, `text-*`, `in-view-title`).
+
+pub mod animated_counter;

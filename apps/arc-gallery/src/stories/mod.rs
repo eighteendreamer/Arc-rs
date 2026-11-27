@@ -6,6 +6,7 @@ use arc_tokens::Locale;
 pub mod action_button;
 pub mod action_swap;
 pub mod alert;
+pub mod animated_counter;
 pub mod avatar;
 pub mod avatar_group;
 pub mod badge;
@@ -66,6 +67,7 @@ pub enum StoryId {
     Alert,
     Breadcrumb,
     Pagination,
+    AnimatedCounter,
 }
 
 impl StoryId {
@@ -100,6 +102,7 @@ impl StoryId {
         StoryId::Alert,
         StoryId::Breadcrumb,
         StoryId::Pagination,
+        StoryId::AnimatedCounter,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -134,6 +137,7 @@ impl StoryId {
             Self::Alert => "story-alert",
             Self::Breadcrumb => "story-breadcrumb",
             Self::Pagination => "story-pagination",
+            Self::AnimatedCounter => "story-animated-counter",
         }
     }
 
@@ -169,6 +173,7 @@ impl StoryId {
             Self::Alert => "P2",
             Self::Breadcrumb => "P2",
             Self::Pagination => "P2",
+            Self::AnimatedCounter => "P2",
         }
     }
 
@@ -206,6 +211,7 @@ impl StoryId {
             Self::Alert => locale.text("提示条 Alert", "Alert"),
             Self::Breadcrumb => locale.text("面包屑 Breadcrumb", "Breadcrumb"),
             Self::Pagination => locale.text("分页 Pagination", "Pagination"),
+            Self::AnimatedCounter => locale.text("数字滚动 Animated counter", "Animated counter"),
         }
     }
 
@@ -330,6 +336,10 @@ impl StoryId {
             Self::Pagination => locale.text(
                 "分页：五页窗口跟随当前页，共享标记以 spring.morph 在页码间滑行。",
                 "Pagination: a five-page window follows the current page while one mark glides between slots.",
+            ),
+            Self::AnimatedCounter => locale.text(
+                "数字滚动：里程表式数字轮，按变化方向转动并在首位滚起。",
+                "Animated counter: odometer digit wheels that turn in the direction the number moved.",
             ),
         }
     }
