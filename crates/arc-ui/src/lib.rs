@@ -45,6 +45,7 @@ pub use inputs::segmented_control::{Segment, SegmentedControl};
 pub use inputs::switch::Switch;
 pub use inputs::textarea::Textarea;
 pub use inputs::toggle_group::{ToggleGroup, ToggleGroupItem, ToggleGroupSize, ToggleGroupType};
+pub use overlay::dropdown_menu::{DropdownItem, DropdownMenu};
 pub use overlay::hover_card::{
     ArcHoverCard, HoverCardAlign, HoverCardProfile, HoverCardSide, HoverCardStat,
 };

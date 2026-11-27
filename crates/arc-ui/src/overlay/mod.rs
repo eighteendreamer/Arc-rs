@@ -6,10 +6,12 @@
 //! [`install`]. Triggers look it up through the window root, so any component can request a float
 //! without owning one.
 
+pub mod dropdown_menu;
 pub mod hover_card;
 pub mod popover;
 pub mod tooltip;
 
+pub use dropdown_menu::{DropdownItem, DropdownMenu};
 pub use hover_card::{
     ArcHoverCard, HoverCardAlign, HoverCardProfile, HoverCardSide, HoverCardStat,
 };

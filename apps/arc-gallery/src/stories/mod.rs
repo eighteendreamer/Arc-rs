@@ -15,6 +15,7 @@ pub mod button;
 pub mod button_group;
 pub mod checkbox;
 pub mod copy_button;
+pub mod dropdown_menu;
 pub mod elastic_slider;
 pub mod hover_card;
 pub mod icon_morph;
@@ -84,6 +85,7 @@ pub enum StoryId {
     Tooltip,
     Popover,
     HoverCard,
+    DropdownMenu,
 }
 
 impl StoryId {
@@ -127,6 +129,7 @@ impl StoryId {
         StoryId::Tooltip,
         StoryId::Popover,
         StoryId::HoverCard,
+        StoryId::DropdownMenu,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -170,6 +173,7 @@ impl StoryId {
             Self::Tooltip => "story-tooltip",
             Self::Popover => "story-popover",
             Self::HoverCard => "story-hover-card",
+            Self::DropdownMenu => "story-dropdown-menu",
         }
     }
 
@@ -214,6 +218,7 @@ impl StoryId {
             Self::Tooltip => "P3",
             Self::Popover => "P3",
             Self::HoverCard => "P3",
+            Self::DropdownMenu => "P3",
         }
     }
 
@@ -260,6 +265,7 @@ impl StoryId {
             Self::Tooltip => locale.text("工具提示 Tooltip", "Tooltip"),
             Self::Popover => locale.text("弹出面板 Popover", "Popover"),
             Self::HoverCard => locale.text("悬停卡片 Hover card", "Hover card"),
+            Self::DropdownMenu => locale.text("下拉菜单 Dropdown menu", "Dropdown menu"),
         }
     }
 
@@ -420,6 +426,10 @@ impl StoryId {
             Self::HoverCard => locale.text(
                 "悬停卡片：悬停 500ms 展开人物/链接预览，4 行 40ms 错层入场。",
                 "Hover card: rich preview after a 500ms hover with a 40ms four-row stagger.",
+            ),
+            Self::DropdownMenu => locale.text(
+                "下拉菜单：触发器宽度弹簧、180° 尖角旋转与指针滑行高亮胶囊。",
+                "Dropdown menu: morphing trigger label, 180° chevron, and gliding highlight pill.",
             ),
         }
     }
