@@ -12,7 +12,10 @@ use gpui_kit::{
     prelude::*, px,
 };
 
-use crate::stories::{StoryId, p0_motion::P0MotionStory, switch::SwitchStory, tabs::TabsStory};
+use crate::stories::{
+    StoryId, elastic_slider::ElasticSliderStory, p0_motion::P0MotionStory, switch::SwitchStory,
+    tabs::TabsStory,
+};
 
 pub struct GalleryApp {
     pub active_story: StoryId,
@@ -23,6 +26,7 @@ pub struct GalleryApp {
     pub p0_motion: Entity<P0MotionStory>,
     pub switch_story: Entity<SwitchStory>,
     pub tabs_story: Entity<TabsStory>,
+    pub elastic_slider_story: Entity<ElasticSliderStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -38,6 +42,7 @@ impl GalleryApp {
             p0_motion: cx.new(|_| P0MotionStory::new()),
             switch_story: cx.new(|_| SwitchStory::new()),
             tabs_story: cx.new(|_| TabsStory::new()),
+            elastic_slider_story: cx.new(|_| ElasticSliderStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -258,6 +263,7 @@ impl Render for GalleryApp {
             StoryId::P0Motion => div().size_full().child(self.p0_motion.clone()),
             StoryId::Switch => div().size_full().child(self.switch_story.clone()),
             StoryId::Tabs => div().size_full().child(self.tabs_story.clone()),
+            StoryId::ElasticSlider => div().size_full().child(self.elastic_slider_story.clone()),
         };
 
         div()
