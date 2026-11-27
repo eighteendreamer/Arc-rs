@@ -3,3 +3,4 @@
 
 pub mod animated_counter;
 pub mod slot_text;
+pub mod text_reveal;

@@ -31,6 +31,7 @@ pub mod slot_text;
 pub mod split_button;
 pub mod switch;
 pub mod tabs;
+pub mod text_reveal;
 pub mod textarea;
 pub mod theme_switch;
 pub mod toast_stack;
@@ -70,6 +71,7 @@ pub enum StoryId {
     Pagination,
     AnimatedCounter,
     SlotText,
+    TextReveal,
 }
 
 impl StoryId {
@@ -106,6 +108,7 @@ impl StoryId {
         StoryId::Pagination,
         StoryId::AnimatedCounter,
         StoryId::SlotText,
+        StoryId::TextReveal,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -142,6 +145,7 @@ impl StoryId {
             Self::Pagination => "story-pagination",
             Self::AnimatedCounter => "story-animated-counter",
             Self::SlotText => "story-slot-text",
+            Self::TextReveal => "story-text-reveal",
         }
     }
 
@@ -179,6 +183,7 @@ impl StoryId {
             Self::Pagination => "P2",
             Self::AnimatedCounter => "P2",
             Self::SlotText => "P2",
+            Self::TextReveal => "P2",
         }
     }
 
@@ -218,6 +223,7 @@ impl StoryId {
             Self::Pagination => locale.text("分页 Pagination", "Pagination"),
             Self::AnimatedCounter => locale.text("数字滚动 Animated counter", "Animated counter"),
             Self::SlotText => locale.text("老虎机文字 Slot text", "Slot text"),
+            Self::TextReveal => locale.text("文字揭示 Text reveal", "Text reveal"),
         }
     }
 
@@ -350,6 +356,10 @@ impl StoryId {
             Self::SlotText => locale.text(
                 "老虎机文字：逐字符滚轮，数字循环、字母洗牌，从左到右依次停稳。",
                 "Slot text: per-character reels that count, shuffle letters, and land left to right.",
+            ),
+            Self::TextReveal => locale.text(
+                "文字揭示：逐词从裁剪框升起、淡入并变清晰，一次性入场。",
+                "Text reveal: words rise out of their clips, fade in and sharpen once on mount.",
             ),
         }
     }
