@@ -29,6 +29,7 @@ use crate::stories::{
     switch::SwitchStory, tabs::TabsStory, text_morph::TextMorphStory, text_reveal::TextRevealStory,
     text_shimmer::TextShimmerStory, textarea::TextareaStory, theme_switch::ThemeSwitchStory,
     toast_stack::ToastStackStory, toggle_group::ToggleGroupStory, tooltip::TooltipStory,
+    user_menu::UserMenuStory,
 };
 
 pub struct GalleryApp {
@@ -79,6 +80,7 @@ pub struct GalleryApp {
     pub hover_card_story: Entity<HoverCardStory>,
     pub dropdown_menu_story: Entity<DropdownMenuStory>,
     pub context_menu_story: Entity<ContextMenuStory>,
+    pub user_menu_story: Entity<UserMenuStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -133,6 +135,7 @@ impl GalleryApp {
             hover_card_story: cx.new(|_| HoverCardStory::new()),
             dropdown_menu_story: cx.new(|_| DropdownMenuStory::new()),
             context_menu_story: cx.new(|_| ContextMenuStory::new()),
+            user_menu_story: cx.new(|_| UserMenuStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -675,6 +678,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.context_menu_story.clone()),
+            StoryId::UserMenu => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.user_menu_story.clone()),
         };
 
         let toc_items = [

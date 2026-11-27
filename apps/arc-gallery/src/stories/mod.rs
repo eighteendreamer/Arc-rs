@@ -44,6 +44,7 @@ pub mod theme_switch;
 pub mod toast_stack;
 pub mod toggle_group;
 pub mod tooltip;
+pub mod user_menu;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum StoryId {
@@ -88,6 +89,7 @@ pub enum StoryId {
     HoverCard,
     DropdownMenu,
     ContextMenu,
+    UserMenu,
 }
 
 impl StoryId {
@@ -133,6 +135,7 @@ impl StoryId {
         StoryId::HoverCard,
         StoryId::DropdownMenu,
         StoryId::ContextMenu,
+        StoryId::UserMenu,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -178,6 +181,7 @@ impl StoryId {
             Self::HoverCard => "story-hover-card",
             Self::DropdownMenu => "story-dropdown-menu",
             Self::ContextMenu => "story-context-menu",
+            Self::UserMenu => "story-user-menu",
         }
     }
 
@@ -224,6 +228,7 @@ impl StoryId {
             Self::HoverCard => "P3",
             Self::DropdownMenu => "P3",
             Self::ContextMenu => "P3",
+            Self::UserMenu => "P3",
         }
     }
 
@@ -272,6 +277,7 @@ impl StoryId {
             Self::HoverCard => locale.text("悬停卡片 Hover card", "Hover card"),
             Self::DropdownMenu => locale.text("下拉菜单 Dropdown menu", "Dropdown menu"),
             Self::ContextMenu => locale.text("上下文菜单 Context menu", "Context menu"),
+            Self::UserMenu => locale.text("用户菜单 User menu", "User menu"),
         }
     }
 
@@ -440,6 +446,10 @@ impl StoryId {
             Self::ContextMenu => locale.text(
                 "上下文菜单：右键指针处展开、视口 8px 夹取与 34px 错层行。",
                 "Context menu: opens at the pointer, clamped 8px inside the viewport with staggered rows.",
+            ),
+            Self::UserMenu => locale.text(
+                "用户菜单：颜色+形状变形状态点、内联状态/主题三段切换与退出登录状态。",
+                "User menu: shape+colour presence dot, inline status/theme switches, and sign-out loader.",
             ),
         }
     }

@@ -11,6 +11,7 @@ pub mod dropdown_menu;
 pub mod hover_card;
 pub mod popover;
 pub mod tooltip;
+pub mod user_menu;
 
 pub use context_menu::{ContextMenu, ContextMenuItem};
 pub use dropdown_menu::{DropdownItem, DropdownMenu};
@@ -19,6 +20,9 @@ pub use hover_card::{
 };
 pub use popover::{ArcPopover, PopoverSide};
 pub use tooltip::{ArcOverlay, ArcTooltip, TooltipMachine, TooltipSide, TooltipVisual};
+pub use user_menu::{
+    ThemePreference, UserMenu, UserMenuAlign, UserMenuItem, UserMenuUser, UserStatus,
+};
 
 use gpui_kit::{App, Context, Window, base::Root};
 

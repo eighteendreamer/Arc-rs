@@ -53,6 +53,9 @@ pub use overlay::hover_card::{
 pub use overlay::install as install_overlay_layer;
 pub use overlay::popover::{ArcPopover, PopoverSide};
 pub use overlay::tooltip::{ArcOverlay, ArcTooltip, TooltipMachine, TooltipSide, TooltipVisual};
+pub use overlay::user_menu::{
+    ThemePreference, UserMenu, UserMenuAlign, UserMenuItem, UserMenuUser, UserStatus,
+};
 pub use text::animated_counter::{
     AnimatedCounter, CounterPart, counter_parts, counter_text, glyph_alpha, wheel_offset,
 };
