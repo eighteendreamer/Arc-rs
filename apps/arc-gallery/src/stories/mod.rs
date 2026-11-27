@@ -14,6 +14,7 @@ pub mod breadcrumb;
 pub mod button;
 pub mod button_group;
 pub mod checkbox;
+pub mod context_menu;
 pub mod copy_button;
 pub mod dropdown_menu;
 pub mod elastic_slider;
@@ -86,6 +87,7 @@ pub enum StoryId {
     Popover,
     HoverCard,
     DropdownMenu,
+    ContextMenu,
 }
 
 impl StoryId {
@@ -130,6 +132,7 @@ impl StoryId {
         StoryId::Popover,
         StoryId::HoverCard,
         StoryId::DropdownMenu,
+        StoryId::ContextMenu,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -174,6 +177,7 @@ impl StoryId {
             Self::Popover => "story-popover",
             Self::HoverCard => "story-hover-card",
             Self::DropdownMenu => "story-dropdown-menu",
+            Self::ContextMenu => "story-context-menu",
         }
     }
 
@@ -219,6 +223,7 @@ impl StoryId {
             Self::Popover => "P3",
             Self::HoverCard => "P3",
             Self::DropdownMenu => "P3",
+            Self::ContextMenu => "P3",
         }
     }
 
@@ -266,6 +271,7 @@ impl StoryId {
             Self::Popover => locale.text("弹出面板 Popover", "Popover"),
             Self::HoverCard => locale.text("悬停卡片 Hover card", "Hover card"),
             Self::DropdownMenu => locale.text("下拉菜单 Dropdown menu", "Dropdown menu"),
+            Self::ContextMenu => locale.text("上下文菜单 Context menu", "Context menu"),
         }
     }
 
@@ -430,6 +436,10 @@ impl StoryId {
             Self::DropdownMenu => locale.text(
                 "下拉菜单：触发器宽度弹簧、180° 尖角旋转与指针滑行高亮胶囊。",
                 "Dropdown menu: morphing trigger label, 180° chevron, and gliding highlight pill.",
+            ),
+            Self::ContextMenu => locale.text(
+                "上下文菜单：右键指针处展开、视口 8px 夹取与 34px 错层行。",
+                "Context menu: opens at the pointer, clamped 8px inside the viewport with staggered rows.",
             ),
         }
     }
