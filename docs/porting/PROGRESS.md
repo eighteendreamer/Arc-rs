@@ -57,7 +57,7 @@
 - [x] `in-view-title` — In-view title (`crates/arc-ui/src/text/in_view_title.rs`)
 - [x] P2 全部 34 个组件完成（`text/` 目录新增 6 个文本动效组件）
 
-## P3 浮层与展开（进行中：16 / 17）
+## P3 浮层与展开（已完成：17 / 17）
 
 - [x] `tooltip` — Tooltip (`crates/arc-ui/src/overlay/tooltip.rs`)
 - [x] `popover` — Popover (`crates/arc-ui/src/overlay/popover.rs`)
@@ -75,7 +75,8 @@
 - [x] `resizable-panels` — Resizable panels (`crates/arc-ui/src/disclosure/resizable_panels.rs`)
 - [x] `floating-button-group` — Floating button group (`crates/arc-ui/src/actions/floating_button_group.rs`)
 - [x] `expanding-button-group` — Expanding button group (`crates/arc-ui/src/actions/expanding_button_group.rs`)
-- [ ] 其余 1 个（`toast`）
+- [x] `toast` — Toast (`crates/arc-ui/src/feedback/toast.rs`)
+- [x] P3 全部 17 个浮层与展开组件完成
 
 ### P3 基建
 

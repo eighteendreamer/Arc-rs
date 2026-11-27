@@ -51,6 +51,7 @@ pub mod text_reveal;
 pub mod text_shimmer;
 pub mod textarea;
 pub mod theme_switch;
+pub mod toast;
 pub mod toast_stack;
 pub mod toggle_group;
 pub mod tooltip;
@@ -110,6 +111,7 @@ pub enum StoryId {
     ResizablePanels,
     FloatingButtonGroup,
     ExpandingButtonGroup,
+    Toast,
 }
 
 impl StoryId {
@@ -166,6 +168,7 @@ impl StoryId {
         StoryId::ResizablePanels,
         StoryId::FloatingButtonGroup,
         StoryId::ExpandingButtonGroup,
+        StoryId::Toast,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -222,6 +225,7 @@ impl StoryId {
             Self::ResizablePanels => "story-resizable-panels",
             Self::FloatingButtonGroup => "story-floating-button-group",
             Self::ExpandingButtonGroup => "story-expanding-button-group",
+            Self::Toast => "story-toast",
         }
     }
 
@@ -279,6 +283,7 @@ impl StoryId {
             Self::ResizablePanels => "P3",
             Self::FloatingButtonGroup => "P3",
             Self::ExpandingButtonGroup => "P3",
+            Self::Toast => "P3",
         }
     }
 
@@ -349,6 +354,7 @@ impl StoryId {
                 "可展开按钮组 Expanding button group",
                 "Expanding button group",
             ),
+            Self::Toast => locale.text("独立通知卡片 Toast", "Toast"),
         }
     }
 
@@ -561,6 +567,10 @@ impl StoryId {
             Self::ExpandingButtonGroup => locale.text(
                 "可展开按钮组：常驻单枚展开胶囊、悬停 spring.morph 宽度交替与原地手绘对勾确认。",
                 "Expanding button group: one action always expanded, hover width morphing, and inline drawn-check confirmation.",
+            ),
+            Self::Toast => locale.text(
+                "独立通知卡片：120ms 手绘对勾徽章、HeightFrame 高度弹簧变形与双向滑动抛掷关闭。",
+                "Standalone toast: 120ms drawn-check badge, HeightFrame smooth height morph, and bidirectional swipe-to-throw dismissal.",
             ),
         }
     }

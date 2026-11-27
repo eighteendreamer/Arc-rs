@@ -61,6 +61,10 @@ pub use feedback::alert::{Alert, AlertTone};
 pub use feedback::badge::{Badge, BadgeColor, BadgeSize, BadgeTone};
 pub use feedback::progress::{Progress, progress_percentage};
 pub use feedback::skeleton::{Skeleton, pulse_opacity};
+pub use feedback::toast::{
+    TOAST_DEFAULT_DURATION_SECS, TOAST_MAX_WIDTH, TOAST_SWIPE_DISTANCE, TOAST_SWIPE_VELOCITY,
+    Toast, resolve_toast_swipe_release, toast_copy_target_height,
+};
 pub use feedback::toast_stack::{
     ToastAction, ToastOptions, ToastPatch, ToastPosition, ToastRecord, ToastStack, ToastStackStore,
     ToastType,
