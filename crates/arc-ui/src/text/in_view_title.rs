@@ -114,9 +114,23 @@ impl TitleTracks {
     }
 }
 
+#[cfg(test)]
+pub(crate) static PROBE_RUNS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+#[cfg(test)]
+pub(crate) static FLIPS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+#[cfg(test)]
+pub(crate) static STATE_CREATIONS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+#[cfg(test)]
+pub(crate) static LAST_TRANSFORM: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(0);
+
 struct TitleState {
-    visible: Cell<bool>,
-    revealed_at: Cell<f64>,
+    // `Cell` is `Copy`, so these must be `Rc`-shared with the paint closure: cloning a bare
+    // `Cell<bool>` would give the probe its own copy and the reveal could never stick.
+    visible: Rc<Cell<bool>>,
+    revealed_at: Rc<Cell<f64>>,
     tracker: Rc<RefCell<InViewTracker>>,
 }
 
@@ -184,13 +198,17 @@ impl RenderOnce for InViewTitle {
         let em = f32::from(size);
 
         let state_id = ElementId::NamedChild(self.id.clone().into(), "__arc-in-view-title".into());
-        let state = window.use_keyed_state(state_id, cx, |_, _| TitleState {
-            visible: Cell::new(false),
-            revealed_at: Cell::new(0.0),
-            tracker: Rc::new(RefCell::new(InViewTracker::new(InViewConfig {
-                amount: 0.45,
-                once: true,
-            }))),
+        let state = window.use_keyed_state(state_id, cx, |_, _| {
+            #[cfg(test)]
+            STATE_CREATIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            TitleState {
+                visible: Rc::new(Cell::new(false)),
+                revealed_at: Rc::new(Cell::new(0.0)),
+                tracker: Rc::new(RefCell::new(InViewTracker::new(InViewConfig {
+                    amount: 0.45,
+                    once: true,
+                }))),
+            }
         });
         if !self.once {
             *state.read(cx).tracker.borrow_mut() = InViewTracker::new(InViewConfig {
@@ -207,14 +225,16 @@ impl RenderOnce for InViewTitle {
             let tracker = state.read(cx).tracker.clone();
             gpui_kit::canvas(
                 move |rect: Bounds<Pixels>, window: &mut Window, _| {
+                    #[cfg(test)]
+                    PROBE_RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let viewport = Bounds::new(point(px(0.0), px(0.0)), window.viewport_size());
                     let evaluated = tracker.borrow_mut().evaluate(rect, viewport);
                     // A title that has scrolled past the top counts as visible.
                     let passed = f32::from(rect.origin.y) < f32::from(viewport.origin.y);
                     let next = evaluated.in_view || passed;
-                    // Any flip — including the very first measurement — must schedule one more
-                    // frame, otherwise a title that is already on screen stays hidden forever.
                     if visible.get() != next {
+                        #[cfg(test)]
+                        FLIPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         visible.set(next);
                         if next {
                             revealed_at.set(now);
@@ -327,6 +347,13 @@ impl RenderOnce for InViewTitle {
                     .gap(px(0.26 * em));
                 for (index, word) in words.iter().enumerate() {
                     let tracks = part(elapsed, index as f64 * step, settle, &mut animating);
+                    #[cfg(test)]
+                    if index == 0 {
+                        LAST_TRANSFORM.store(
+                            tracks.transform.to_bits(),
+                            std::sync::atomic::Ordering::Relaxed,
+                        );
+                    }
                     let blur = BlurFallback::evaluate(
                         px(f32::from(motion.blur.text) * (1.0 - tracks.filter)),
                         reduced,
@@ -433,6 +460,10 @@ mod tests {
 
     use super::*;
 
+    /// Serializes tests that read the module-level render counters, so the numbers are
+    /// deterministic while the harness runs test functions in parallel threads.
+    static COUNTER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn word_stagger_is_capped_for_long_titles() {
         assert!((word_step(2) - 0.06).abs() < 1e-9);
@@ -481,7 +512,40 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn probe_runs_and_flips_visible(cx: &mut TestAppContext) {
+        let _guard = COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        PROBE_RUNS.store(0, std::sync::atomic::Ordering::Relaxed);
+        FLIPS.store(0, std::sync::atomic::Ordering::Relaxed);
+        STATE_CREATIONS.store(0, std::sync::atomic::Ordering::Relaxed);
+        LAST_TRANSFORM.store(0, std::sync::atomic::Ordering::Relaxed);
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+        });
+        let (_view, cx) = cx.add_window_view(|_, _| TitleHost {
+            variant: InViewTitleVariant::Blur,
+        });
+        cx.update(|window, cx| {
+            for _ in 0..6 {
+                window.render_frame(cx);
+            }
+        });
+        let flips = FLIPS.load(std::sync::atomic::Ordering::Relaxed);
+        let probes = PROBE_RUNS.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(probes > 1, "probe must run every frame, ran {probes}");
+        assert_eq!(
+            flips, 1,
+            "the reveal must latch once (probes={probes}); more flips means the visibility              state is not shared with the paint closure"
+        );
+        assert_eq!(
+            STATE_CREATIONS.load(std::sync::atomic::Ordering::Relaxed),
+            1
+        );
+    }
+
+    #[gpui_kit::test]
     fn in_view_title_reveals_and_can_replay(cx: &mut TestAppContext) {
+        let _guard = COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         cx.update(|cx| {
             gpui_kit::init(cx);
             install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
