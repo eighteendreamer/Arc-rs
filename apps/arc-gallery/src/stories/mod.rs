@@ -8,6 +8,7 @@ pub mod button;
 pub mod copy_button;
 pub mod elastic_slider;
 pub mod p0_motion;
+pub mod split_button;
 pub mod switch;
 pub mod tabs;
 pub mod toast_stack;
@@ -22,6 +23,7 @@ pub enum StoryId {
     Button,
     ActionButton,
     CopyButton,
+    SplitButton,
 }
 
 impl StoryId {
@@ -34,6 +36,7 @@ impl StoryId {
         StoryId::Button,
         StoryId::ActionButton,
         StoryId::CopyButton,
+        StoryId::SplitButton,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -46,6 +49,7 @@ impl StoryId {
             Self::Button => "story-button",
             Self::ActionButton => "story-action-button",
             Self::CopyButton => "story-copy-button",
+            Self::SplitButton => "story-split-button",
         }
     }
 
@@ -59,6 +63,7 @@ impl StoryId {
             Self::Button => "P2",
             Self::ActionButton => "P2",
             Self::CopyButton => "P2",
+            Self::SplitButton => "P2",
         }
     }
 
@@ -72,6 +77,7 @@ impl StoryId {
             Self::Button => locale.text("按钮 Button", "Button"),
             Self::ActionButton => locale.text("动作按钮 Action button", "Action button"),
             Self::CopyButton => locale.text("复制按钮 Copy button", "Copy button"),
+            Self::SplitButton => locale.text("分裂按钮 Split button", "Split button"),
         }
     }
 
@@ -108,6 +114,10 @@ impl StoryId {
             Self::CopyButton => locale.text(
                 "系统剪贴板写入、0.22s 零过冲宽度收放、手绘绿色勾选与 1.9s 自动复位。",
                 "OS clipboard write, 0.22s width spring, drawn success checkmark, and 1.9s reset.",
+            ),
+            Self::SplitButton => locale.text(
+                "主动作 + 下拉菜单合体胶囊：主区缩放变形、锚定菜单错层展开与键盘导航。",
+                "Joined primary + dropdown pill with morphing primary half and staggered floating menu.",
             ),
         }
     }

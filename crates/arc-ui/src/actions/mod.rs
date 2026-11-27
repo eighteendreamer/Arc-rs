@@ -4,3 +4,4 @@
 pub mod action_button;
 pub mod button;
 pub mod copy_button;
+pub mod split_button;

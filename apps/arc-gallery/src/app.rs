@@ -16,8 +16,8 @@ use gpui_kit::{
 
 use crate::stories::{
     StoryId, action_button::ActionButtonStory, button::ButtonStory, copy_button::CopyButtonStory,
-    elastic_slider::ElasticSliderStory, p0_motion::P0MotionStory, switch::SwitchStory,
-    tabs::TabsStory, toast_stack::ToastStackStory,
+    elastic_slider::ElasticSliderStory, p0_motion::P0MotionStory, split_button::SplitButtonStory,
+    switch::SwitchStory, tabs::TabsStory, toast_stack::ToastStackStory,
 };
 
 pub struct GalleryApp {
@@ -35,6 +35,7 @@ pub struct GalleryApp {
     pub button_story: Entity<ButtonStory>,
     pub action_button_story: Entity<ActionButtonStory>,
     pub copy_button_story: Entity<CopyButtonStory>,
+    pub split_button_story: Entity<SplitButtonStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -56,6 +57,7 @@ impl GalleryApp {
             button_story: cx.new(|_| ButtonStory::new()),
             action_button_story: cx.new(|_| ActionButtonStory::new()),
             copy_button_story: cx.new(|_| CopyButtonStory::new()),
+            split_button_story: cx.new(|_| SplitButtonStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -393,6 +395,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.copy_button_story.clone()),
+            StoryId::SplitButton => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.split_button_story.clone()),
         };
 
         let toc_items = [
