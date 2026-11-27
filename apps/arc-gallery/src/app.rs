@@ -19,7 +19,7 @@ use crate::stories::{
     button_group::ButtonGroupStory, copy_button::CopyButtonStory,
     elastic_slider::ElasticSliderStory, icon_morph::IconMorphStory, p0_motion::P0MotionStory,
     split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory,
-    toast_stack::ToastStackStory,
+    theme_switch::ThemeSwitchStory, toast_stack::ToastStackStory,
 };
 
 pub struct GalleryApp {
@@ -41,6 +41,7 @@ pub struct GalleryApp {
     pub button_group_story: Entity<ButtonGroupStory>,
     pub icon_morph_story: Entity<IconMorphStory>,
     pub action_swap_story: Entity<ActionSwapStory>,
+    pub theme_switch_story: Entity<ThemeSwitchStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -66,6 +67,7 @@ impl GalleryApp {
             button_group_story: cx.new(|_| ButtonGroupStory::new()),
             icon_morph_story: cx.new(|_| IconMorphStory::new()),
             action_swap_story: cx.new(|_| ActionSwapStory::new()),
+            theme_switch_story: cx.new(|_| ThemeSwitchStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -427,6 +429,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.action_swap_story.clone()),
+            StoryId::ThemeSwitch => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.theme_switch_story.clone()),
         };
 
         let toc_items = [

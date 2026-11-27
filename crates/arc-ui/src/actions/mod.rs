@@ -8,3 +8,4 @@ pub mod button_group;
 pub mod copy_button;
 pub mod icon_morph;
 pub mod split_button;
+pub mod theme_switch;

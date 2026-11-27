@@ -14,6 +14,7 @@ pub mod p0_motion;
 pub mod split_button;
 pub mod switch;
 pub mod tabs;
+pub mod theme_switch;
 pub mod toast_stack;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -30,6 +31,7 @@ pub enum StoryId {
     ButtonGroup,
     IconMorph,
     ActionSwap,
+    ThemeSwitch,
 }
 
 impl StoryId {
@@ -46,6 +48,7 @@ impl StoryId {
         StoryId::ButtonGroup,
         StoryId::IconMorph,
         StoryId::ActionSwap,
+        StoryId::ThemeSwitch,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -62,6 +65,7 @@ impl StoryId {
             Self::ButtonGroup => "story-button-group",
             Self::IconMorph => "story-icon-morph",
             Self::ActionSwap => "story-action-swap",
+            Self::ThemeSwitch => "story-theme-switch",
         }
     }
 
@@ -79,6 +83,7 @@ impl StoryId {
             Self::ButtonGroup => "P2",
             Self::IconMorph => "P2",
             Self::ActionSwap => "P2",
+            Self::ThemeSwitch => "P2",
         }
     }
 
@@ -96,6 +101,7 @@ impl StoryId {
             Self::ButtonGroup => locale.text("按钮组 Button group", "Button group"),
             Self::IconMorph => locale.text("图标变形 Icon morph", "Icon morph"),
             Self::ActionSwap => locale.text("状态切换胶囊 Action swap", "Action swap"),
+            Self::ThemeSwitch => locale.text("主题切换 Theme switch", "Theme switcher"),
         }
     }
 
@@ -148,6 +154,10 @@ impl StoryId {
             Self::ActionSwap => locale.text(
                 "多状态形变胶囊：宽度/内边距折叠为圆形加载器、色调图标切换与定时复位。",
                 "Multi-state morphing pill folding into a circle spinner with tone swaps and hold timers.",
+            ),
+            Self::ThemeSwitch => locale.text(
+                "统一 4 变体（Reveal / Eclipse / Split / Rise）太阳新月变形主题切换按钮。",
+                "Unified 4-variant (Reveal / Eclipse / Split / Rise) sun/moon theme switcher.",
             ),
         }
     }

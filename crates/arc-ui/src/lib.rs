@@ -16,6 +16,7 @@ pub use actions::button_group::{
 pub use actions::copy_button::{CopyButton, CopyButtonVariant, CopyFeedbackState};
 pub use actions::icon_morph::{ChevronPointing, IconMorph, IconMorphName};
 pub use actions::split_button::{SplitButton, SplitButtonAction, SplitButtonVariant};
+pub use actions::theme_switch::{ThemeSwitch, ThemeSwitchVariant};
 pub use disclosure::tabs::{TabItem, Tabs};
 pub use feedback::toast_stack::{
     ToastAction, ToastOptions, ToastPatch, ToastPosition, ToastRecord, ToastStack, ToastStackStore,
