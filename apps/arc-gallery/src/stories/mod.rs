@@ -5,6 +5,7 @@ use arc_tokens::Locale;
 
 pub mod action_button;
 pub mod button;
+pub mod copy_button;
 pub mod elastic_slider;
 pub mod p0_motion;
 pub mod switch;
@@ -20,6 +21,7 @@ pub enum StoryId {
     ToastStack,
     Button,
     ActionButton,
+    CopyButton,
 }
 
 impl StoryId {
@@ -31,6 +33,7 @@ impl StoryId {
         StoryId::ToastStack,
         StoryId::Button,
         StoryId::ActionButton,
+        StoryId::CopyButton,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -42,6 +45,7 @@ impl StoryId {
             Self::ToastStack => "story-toast-stack",
             Self::Button => "story-button",
             Self::ActionButton => "story-action-button",
+            Self::CopyButton => "story-copy-button",
         }
     }
 
@@ -54,6 +58,7 @@ impl StoryId {
             Self::ToastStack => "P1",
             Self::Button => "P2",
             Self::ActionButton => "P2",
+            Self::CopyButton => "P2",
         }
     }
 
@@ -66,6 +71,7 @@ impl StoryId {
             Self::ToastStack => locale.text("通知堆叠 Toast stack", "Toast stack"),
             Self::Button => locale.text("按钮 Button", "Button"),
             Self::ActionButton => locale.text("动作按钮 Action button", "Action button"),
+            Self::CopyButton => locale.text("复制按钮 Copy button", "Copy button"),
         }
     }
 
@@ -98,6 +104,10 @@ impl StoryId {
             Self::ActionButton => locale.text(
                 "三态流转（箭头 → 旋转弧 → 手绘勾选）、0.24s 临界阻尼宽度变形与自动复位。",
                 "Idle -> Pending -> DrawnCheck cycle with 0.24s width morph and auto-reset.",
+            ),
+            Self::CopyButton => locale.text(
+                "系统剪贴板写入、0.22s 零过冲宽度收放、手绘绿色勾选与 1.9s 自动复位。",
+                "OS clipboard write, 0.22s width spring, drawn success checkmark, and 1.9s reset.",
             ),
         }
     }

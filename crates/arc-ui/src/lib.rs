@@ -8,6 +8,7 @@ pub mod inputs;
 
 pub use actions::action_button::{ActionButton, ActionButtonState};
 pub use actions::button::{Button, ButtonSize, ButtonVariant};
+pub use actions::copy_button::{CopyButton, CopyButtonVariant, CopyFeedbackState};
 pub use disclosure::tabs::{TabItem, Tabs};
 pub use feedback::toast_stack::{
     ToastAction, ToastOptions, ToastPatch, ToastPosition, ToastRecord, ToastStack, ToastStackStore,

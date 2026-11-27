@@ -3,3 +3,4 @@
 
 pub mod action_button;
 pub mod button;
+pub mod copy_button;
