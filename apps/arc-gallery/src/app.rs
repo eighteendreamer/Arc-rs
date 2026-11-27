@@ -170,9 +170,16 @@ impl GalleryApp {
             .saturating_duration_since(self.last_frame_at)
             .as_secs_f32();
         self.last_frame_at = now;
-        if dt > 0.0005 && dt < 0.5 {
+        if dt > 0.0005 {
             let instant_fps = 1.0 / dt;
-            self.fps_ema = self.fps_ema * 0.85 + instant_fps * 0.15;
+            if dt < 0.05 {
+                // Continuous animation frames: smooth the reading.
+                self.fps_ema = self.fps_ema * 0.85 + instant_fps * 0.15;
+            } else {
+                // Idle gap (no animation running): a pause is not dropped frames, so restart the
+                // reading instead of letting emptiness drag the number down.
+                self.fps_ema = instant_fps;
+            }
         }
     }
 
