@@ -1,6 +1,8 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
 //! Arc-rs interactive component gallery with theme, accent, reduced-motion, and 0.25x slow-mo controls.
 
+#![cfg_attr(all(target_os = "windows", not(test)), windows_subsystem = "windows")]
+
 mod app;
 mod stories;
 
