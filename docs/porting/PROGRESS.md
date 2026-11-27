@@ -14,7 +14,7 @@
 ## P1 样板组件（4 个）
 
 - [x] `switch` — Switch (`crates/arc-ui/src/inputs/switch.rs`)
-- [ ] `tabs` — Tabs (`crates/arc-ui/src/disclosure/tabs.rs`)
+- [x] `tabs` — Tabs (`crates/arc-ui/src/disclosure/tabs.rs`)
 - [ ] `elastic-slider` — Elastic slider (`crates/arc-ui/src/inputs/elastic_slider.rs`)
 - [ ] `toast-stack` — Toast stack (`crates/arc-ui/src/feedback/toast_stack.rs`)
 - [ ] P1 样板组件模板归档（`docs/porting/COMPONENT-TEMPLATE.md`）

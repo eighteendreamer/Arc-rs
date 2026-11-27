@@ -12,7 +12,7 @@ use gpui_kit::{
     prelude::*, px,
 };
 
-use crate::stories::{StoryId, p0_motion::P0MotionStory, switch::SwitchStory};
+use crate::stories::{StoryId, p0_motion::P0MotionStory, switch::SwitchStory, tabs::TabsStory};
 
 pub struct GalleryApp {
     pub active_story: StoryId,
@@ -22,6 +22,7 @@ pub struct GalleryApp {
     pub reduced_motion: bool,
     pub p0_motion: Entity<P0MotionStory>,
     pub switch_story: Entity<SwitchStory>,
+    pub tabs_story: Entity<TabsStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -36,6 +37,7 @@ impl GalleryApp {
             reduced_motion: false,
             p0_motion: cx.new(|_| P0MotionStory::new()),
             switch_story: cx.new(|_| SwitchStory::new()),
+            tabs_story: cx.new(|_| TabsStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -255,6 +257,7 @@ impl Render for GalleryApp {
         let stage = match active_story {
             StoryId::P0Motion => div().size_full().child(self.p0_motion.clone()),
             StoryId::Switch => div().size_full().child(self.switch_story.clone()),
+            StoryId::Tabs => div().size_full().child(self.tabs_story.clone()),
         };
 
         div()
