@@ -48,9 +48,11 @@ pub fn on_xxx_change(mut self, handler: impl Fn(&T, &mut Window, &mut App) + 'st
 - 优先复用 `gpui_kit::base::*` 行为层（如 `BaseSwitch`、`BaseTabs` + `BaseTab`）；自绘交互控件必须设置 `.test_support()`（位于 `.track_focus(...)` 之前）、`.role(...)`、`.aria_label(...)` 与对应状态属性。
 - 每次渲染读取 `is_reduced_motion(cx)`，逐条还原 Arc 的 `useReducedMotion` 分支。
 
-## 6. Gallery Story 与验证清单
+## 6. Gallery Story、文档页与验证清单
 
 - 在 `apps/arc-gallery/src/stories/<name>.rs` 增加交互 story（覆盖所有 variant × 状态 × 受控/非受控 × disabled），注册至 `StoryId`。
+- 每个组件 story **必须**使用 `ComponentDocPage` 提供与 [uiarc.dev](https://uiarc.dev/) 对齐的 15 项双语（`zh-CN` / `en-US`）完整内容：
+  1. 名称；2. 介绍；3. 预览；4. 代码（可复制）；5. 何时使用；6. 何时不使用；7. 安装（当前留空）；8. 用途（最小可运行示例）；9. API 参考；10. 键盘交互；11. 可达性；12. 运动；13. 响应行为；14. 性能；15. 人工智能笔记。
 - 单测必须覆盖：
   1. `#[gpui_kit::test]` 真实无头窗口交互测试（点击、拖拽、键盘导航、disabled、AccessKit role/state）。
   2. `arc_motion::CurveTrace` + `max_curve_error_pct < 5.0` 动画曲线核对测试。

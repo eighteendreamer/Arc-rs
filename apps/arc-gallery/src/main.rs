@@ -4,6 +4,7 @@
 #![cfg_attr(all(target_os = "windows", not(test)), windows_subsystem = "windows")]
 
 mod app;
+mod doc_page;
 mod stories;
 
 use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};

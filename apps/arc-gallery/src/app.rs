@@ -336,79 +336,155 @@ impl Render for GalleryApp {
             );
 
         let stage = match active_story {
-            StoryId::P0Motion => div().size_full().child(self.p0_motion.clone()),
-            StoryId::Switch => div().size_full().child(self.switch_story.clone()),
-            StoryId::Tabs => div().size_full().child(self.tabs_story.clone()),
-            StoryId::ElasticSlider => div().size_full().child(self.elastic_slider_story.clone()),
-            StoryId::ToastStack => div().size_full().child(self.toast_stack_story.clone()),
+            StoryId::P0Motion => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.p0_motion.clone()),
+            StoryId::Switch => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.switch_story.clone()),
+            StoryId::Tabs => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.tabs_story.clone()),
+            StoryId::ElasticSlider => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.elastic_slider_story.clone()),
+            StoryId::ToastStack => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.toast_stack_story.clone()),
         };
 
+        let toc_items = [
+            locale.text("名称与介绍", "Overview"),
+            locale.text("预览 / 代码", "Preview & Code"),
+            locale.text("何时使用 / 不使用", "When (not) to use"),
+            locale.text("安装", "Installation"),
+            locale.text("用途", "Usage"),
+            locale.text("API 参考", "API Reference"),
+            locale.text("键盘交互", "Keyboard"),
+            locale.text("可达性", "Accessibility"),
+            locale.text("运动", "Motion"),
+            locale.text("响应行为", "Responsive"),
+            locale.text("性能", "Performance"),
+            locale.text("人工智能笔记", "AI notes"),
+        ];
+
         let inspector = div()
-            .w(px(250.0))
+            .id("gallery-inspector-scroll")
+            .w(px(248.0))
             .flex_none()
             .h_full()
+            .overflow_y_scroll()
             .p(Spacing::S4)
             .flex()
             .flex_col()
-            .gap(Spacing::S3)
+            .gap(Spacing::S4)
             .bg(colors.surface)
             .border_l_1()
             .border_color(colors.border)
             .child(
                 div()
-                    .text_size(Typography::TEXT_SM)
-                    .font_semibold()
-                    .text_color(colors.foreground)
-                    .child(locale.text("参数与状态面板", "Inspector")),
+                    .flex()
+                    .flex_col()
+                    .gap(Spacing::S2)
+                    .child(
+                        div()
+                            .text_size(Typography::TEXT_SM)
+                            .font_semibold()
+                            .text_color(colors.foreground)
+                            .child(locale.text("参数与状态面板", "Inspector")),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(Spacing::S1)
+                            .child(Self::kv_row(
+                                locale.text("当前组件", "Component"),
+                                active_story.title(locale),
+                                colors,
+                            ))
+                            .child(Self::kv_row(
+                                locale.text("阶段", "Stage"),
+                                active_story.stage(),
+                                colors,
+                            ))
+                            .child(Self::kv_row(
+                                locale.text("语言", "Locale"),
+                                locale.code(),
+                                colors,
+                            ))
+                            .child(Self::kv_row(
+                                locale.text("主题", "Theme"),
+                                if self.mode.is_dark() {
+                                    locale.text("深色", "Dark")
+                                } else {
+                                    locale.text("浅色", "Light")
+                                },
+                                colors,
+                            ))
+                            .child(Self::kv_row(
+                                locale.text("强调色", "Accent"),
+                                Self::accent_label(self.accent, locale),
+                                colors,
+                            ))
+                            .child(Self::kv_row(
+                                locale.text("时间倍速", "Time Scale"),
+                                if self.slow_mo { "0.25x" } else { "1.0x" },
+                                colors,
+                            ))
+                            .child(Self::kv_row(
+                                locale.text("减弱动画", "Reduce Motion"),
+                                if self.reduced_motion {
+                                    locale.text("开启", "Enabled")
+                                } else {
+                                    locale.text("关闭", "Off")
+                                },
+                                colors,
+                            )),
+                    ),
             )
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(Spacing::S1)
-                    .child(Self::kv_row(
-                        locale.text("当前组件", "Component"),
-                        active_story.title(locale),
-                        colors,
-                    ))
-                    .child(Self::kv_row(
-                        locale.text("阶段", "Stage"),
-                        active_story.stage(),
-                        colors,
-                    ))
-                    .child(Self::kv_row(
-                        locale.text("语言", "Locale"),
-                        locale.code(),
-                        colors,
-                    ))
-                    .child(Self::kv_row(
-                        locale.text("主题", "Theme"),
-                        if self.mode.is_dark() {
-                            locale.text("深色", "Dark")
-                        } else {
-                            locale.text("浅色", "Light")
-                        },
-                        colors,
-                    ))
-                    .child(Self::kv_row(
-                        locale.text("强调色", "Accent"),
-                        Self::accent_label(self.accent, locale),
-                        colors,
-                    ))
-                    .child(Self::kv_row(
-                        locale.text("时间倍速", "Time Scale"),
-                        if self.slow_mo { "0.25x" } else { "1.0x" },
-                        colors,
-                    ))
-                    .child(Self::kv_row(
-                        locale.text("减弱动画", "Reduce Motion"),
-                        if self.reduced_motion {
-                            locale.text("开启", "Enabled")
-                        } else {
-                            locale.text("关闭", "Off")
-                        },
-                        colors,
-                    )),
+                    .gap(Spacing::S2)
+                    .child(
+                        div()
+                            .text_size(Typography::TEXT_XS)
+                            .font_semibold()
+                            .text_color(colors.text_muted)
+                            .child(locale.text("本页目录", "On this page")),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.0))
+                            .pl(Spacing::S2)
+                            .border_l_1()
+                            .border_color(colors.border)
+                            .children(toc_items.into_iter().map(|label| {
+                                div()
+                                    .text_size(Typography::TEXT_XS)
+                                    .text_color(colors.text_secondary)
+                                    .child(label)
+                            })),
+                    ),
             )
             .child(
                 div()
@@ -503,6 +579,11 @@ mod tests {
         let (view, cx) = cx.add_window_view(GalleryApp::new);
         cx.update(|window, cx| {
             window.render_frame(cx);
+            // Toggle Preview <-> Code tab on Switch doc page and back to Preview
+            window.click("doc-tab-code-switch", cx);
+            window.click("doc-copy-preview-switch", cx);
+            window.click("doc-tab-preview-switch", cx);
+
             for story in StoryId::ALL {
                 window.click(story.id(), cx);
             }
