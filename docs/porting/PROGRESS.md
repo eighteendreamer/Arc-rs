@@ -19,7 +19,7 @@
 - [x] `toast-stack` — Toast stack (`crates/arc-ui/src/feedback/toast_stack.rs`)
 - [x] P1 样板组件模板归档（`docs/porting/COMPONENT-TEMPLATE.md`）
 
-## P2 基础动作与轻量输入（进行中：11 / 34）
+## P2 基础动作与轻量输入（进行中：12 / 34）
 
 - [x] `button` — Button (`crates/arc-ui/src/actions/button.rs`)
 - [x] `action-button` — Action button (`crates/arc-ui/src/actions/action_button.rs`)
@@ -32,6 +32,7 @@
 - [x] `theme-switch-eclipse` — Eclipse (`crates/arc-ui/src/actions/theme_switch.rs`, `ThemeSwitchVariant::Eclipse`)
 - [x] `theme-switch-split` — Split (`crates/arc-ui/src/actions/theme_switch.rs`, `ThemeSwitchVariant::Split`)
 - [x] `theme-switch-rise` — Rise (`crates/arc-ui/src/actions/theme_switch.rs`, `ThemeSwitchVariant::Rise`)
+- [x] `checkbox` — Checkbox (`crates/arc-ui/src/inputs/checkbox.rs`)
 
 ## P3–P7（按序推进）
 

@@ -7,6 +7,7 @@ pub mod action_button;
 pub mod action_swap;
 pub mod button;
 pub mod button_group;
+pub mod checkbox;
 pub mod copy_button;
 pub mod elastic_slider;
 pub mod icon_morph;
@@ -32,6 +33,7 @@ pub enum StoryId {
     IconMorph,
     ActionSwap,
     ThemeSwitch,
+    Checkbox,
 }
 
 impl StoryId {
@@ -49,6 +51,7 @@ impl StoryId {
         StoryId::IconMorph,
         StoryId::ActionSwap,
         StoryId::ThemeSwitch,
+        StoryId::Checkbox,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -66,6 +69,7 @@ impl StoryId {
             Self::IconMorph => "story-icon-morph",
             Self::ActionSwap => "story-action-swap",
             Self::ThemeSwitch => "story-theme-switch",
+            Self::Checkbox => "story-checkbox",
         }
     }
 
@@ -84,6 +88,7 @@ impl StoryId {
             Self::IconMorph => "P2",
             Self::ActionSwap => "P2",
             Self::ThemeSwitch => "P2",
+            Self::Checkbox => "P2",
         }
     }
 
@@ -102,6 +107,7 @@ impl StoryId {
             Self::IconMorph => locale.text("图标变形 Icon morph", "Icon morph"),
             Self::ActionSwap => locale.text("状态切换胶囊 Action swap", "Action swap"),
             Self::ThemeSwitch => locale.text("主题切换 Theme switch", "Theme switcher"),
+            Self::Checkbox => locale.text("复选框 Checkbox", "Checkbox"),
         }
     }
 
@@ -158,6 +164,10 @@ impl StoryId {
             Self::ThemeSwitch => locale.text(
                 "统一 4 变体（Reveal / Eclipse / Split / Rise）太阳新月变形主题切换按钮。",
                 "Unified 4-variant (Reveal / Eclipse / Split / Rise) sun/moon theme switcher.",
+            ),
+            Self::Checkbox => locale.text(
+                "三态复选框：勾选与半选横杠三顶点平滑变形、44px 热区与 18px 独立按压微缩。",
+                "Tri-state checkbox with 3-vertex check/dash morph and snappy spring fill.",
             ),
         }
     }

@@ -22,5 +22,6 @@ pub use feedback::toast_stack::{
     ToastAction, ToastOptions, ToastPatch, ToastPosition, ToastRecord, ToastStack, ToastStackStore,
     ToastType,
 };
+pub use inputs::checkbox::{Checkbox, CheckboxState};
 pub use inputs::elastic_slider::{ElasticSlider, ElasticSliderMark};
 pub use inputs::switch::Switch;
