@@ -219,10 +219,7 @@ impl Selectable for crate::actions::button::Button {
 #[cfg(test)]
 mod tests {
     use arc_tokens::{Accent, ThemeMode, install_arc_theme};
-    use gpui_kit::{
-        Render, TestAppContext, div,
-        test::TestWindowExt as _,
-    };
+    use gpui_kit::{Render, TestAppContext, div, test::TestWindowExt as _};
 
     use super::*;
 

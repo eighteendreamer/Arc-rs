@@ -16,6 +16,7 @@ pub mod button_group;
 pub mod checkbox;
 pub mod copy_button;
 pub mod elastic_slider;
+pub mod hover_card;
 pub mod icon_morph;
 pub mod in_view_title;
 pub mod input;
@@ -82,6 +83,7 @@ pub enum StoryId {
     InViewTitle,
     Tooltip,
     Popover,
+    HoverCard,
 }
 
 impl StoryId {
@@ -124,6 +126,7 @@ impl StoryId {
         StoryId::InViewTitle,
         StoryId::Tooltip,
         StoryId::Popover,
+        StoryId::HoverCard,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -166,6 +169,7 @@ impl StoryId {
             Self::InViewTitle => "story-in-view-title",
             Self::Tooltip => "story-tooltip",
             Self::Popover => "story-popover",
+            Self::HoverCard => "story-hover-card",
         }
     }
 
@@ -209,6 +213,7 @@ impl StoryId {
             Self::InViewTitle => "P2",
             Self::Tooltip => "P3",
             Self::Popover => "P3",
+            Self::HoverCard => "P3",
         }
     }
 
@@ -254,6 +259,7 @@ impl StoryId {
             Self::InViewTitle => locale.text("入场标题 In-view title", "In-view title"),
             Self::Tooltip => locale.text("工具提示 Tooltip", "Tooltip"),
             Self::Popover => locale.text("弹出面板 Popover", "Popover"),
+            Self::HoverCard => locale.text("悬停卡片 Hover card", "Hover card"),
         }
     }
 
@@ -410,6 +416,10 @@ impl StoryId {
             Self::Popover => locale.text(
                 "弹出面板：点击展开可交互面板，外部按下或 Esc 关闭。",
                 "Popover: a click-anchored interactive panel dismissed by an outside press or Escape.",
+            ),
+            Self::HoverCard => locale.text(
+                "悬停卡片：悬停 500ms 展开人物/链接预览，4 行 40ms 错层入场。",
+                "Hover card: rich preview after a 500ms hover with a 40ms four-row stagger.",
             ),
         }
     }
