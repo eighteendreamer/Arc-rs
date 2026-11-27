@@ -330,7 +330,7 @@ impl RenderOnce for ElasticSlider {
         }
 
         let mut pos_opts = SpringOptions::new(thumb_spring)
-            .with_travel(!snapshot.dragging)
+            .with_travel(!snapshot.dragging || snapshot.active_detent.is_some())
             .with_rest_thresholds(0.002, 0.02);
         if let Some(v) = pos_impulse {
             pos_opts = pos_opts.with_initial_velocity(v);
@@ -673,6 +673,8 @@ impl RenderOnce for ElasticSlider {
         let thumb_id = ElementId::NamedChild(self.id.clone().into(), "thumb".into());
         let control_id = ElementId::NamedChild(self.id.clone().into(), "control".into());
         let focus_handle = snapshot.focus_handle.clone();
+        let is_focused = focus_handle.is_focused(window);
+        let focus_outline = colors.focus_outline;
 
         let control_row = div()
             .id(control_id)
@@ -799,6 +801,9 @@ impl RenderOnce for ElasticSlider {
                     .h(px(thumb_px_size))
                     .rounded(Radii::PILL)
                     .bg(colors.control_thumb)
+                    .when(is_focused, |this| {
+                        this.border_2().border_color(focus_outline)
+                    })
                     .shadow(Shadows::control_thumb(theme.mode))
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
                         if disabled {

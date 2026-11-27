@@ -1,5 +1,7 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
-//! Story registry for `arc-gallery`.
+//! Story registry for `arc-gallery` with bilingual `zh-CN` / `en-US` metadata.
+
+use arc_tokens::Locale;
 
 pub mod elastic_slider;
 pub mod p0_motion;
@@ -45,13 +47,38 @@ impl StoryId {
         }
     }
 
-    pub const fn title(self) -> &'static str {
+    pub const fn title(self, locale: Locale) -> &'static str {
         match self {
-            Self::P0Motion => "Motion Primitives",
-            Self::Switch => "Switch",
-            Self::Tabs => "Tabs",
-            Self::ElasticSlider => "Elastic slider",
-            Self::ToastStack => "Toast stack",
+            Self::P0Motion => locale.text("动效原语", "Motion Primitives"),
+            Self::Switch => locale.text("开关 Switch", "Switch"),
+            Self::Tabs => locale.text("标签页 Tabs", "Tabs"),
+            Self::ElasticSlider => locale.text("弹性滑块 Elastic slider", "Elastic slider"),
+            Self::ToastStack => locale.text("通知堆叠 Toast stack", "Toast stack"),
+        }
+    }
+
+    pub const fn summary(self, locale: Locale) -> &'static str {
+        match self {
+            Self::P0Motion => locale.text(
+                "验证弹簧物理、路径截断绘制与 Presence/模糊降级原语。",
+                "Verifies spring physics, pathLength slicing, and Presence + blur fallback.",
+            ),
+            Self::Switch => locale.text(
+                "临界阻尼 0.30s 滑行、按住 +5px 伸长与非按压切换形变。",
+                "Critically damped 0.30s glide, +5px held stretch, and programmatic scaleX pulse.",
+            ),
+            Self::Tabs => locale.text(
+                "作用域 FLIP 共享布局高亮、方向面板切换、高度变形与溢出边缘渐隐。",
+                "Scoped FLIP highlight pill, directional panel motion, height morph, and edge fade.",
+            ),
+            Self::ElasticSlider => locale.text(
+                "26px 橡胶越界拉伸、7px 刻度磁吸脉冲、速度摆动气泡与键盘边界回弹。",
+                "26px rubber-band overscroll, 7px detent pulse, swaying bubble, and wall bump.",
+            ),
+            Self::ToastStack => locale.text(
+                "底部升起入场、堆叠折叠/悬停展开、右滑抛掷关闭与原地 Morph 更新。",
+                "Bottom-edge rise, tucked/expanded stack, swipe-right dismiss, and in-place morph.",
+            ),
         }
     }
 }

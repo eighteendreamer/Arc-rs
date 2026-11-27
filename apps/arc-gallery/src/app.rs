@@ -1,15 +1,17 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
-//! Root gallery shell: sidebar story list, preview stage, parameter controls, 0.25x slow-mo, and FPS readout.
+//! Root gallery shell: sidebar story list, preview stage, parameter inspector panel,
+//! zh-CN / en-US language switch, theme/accent controls, 0.25x slow-mo, and FPS readout.
 
 use std::time::Instant;
 
 use arc_motion::{ReducedMotionChoice, set_reduced_motion, set_time_scale};
 use arc_tokens::{
-    Accent, ActiveArcTheme as _, Radii, Spacing, ThemeMode, Typography, install_arc_theme,
+    Accent, ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing, ThemeMode,
+    Typography, install_arc_theme, set_locale,
 };
 use gpui_kit::{
-    Context, Entity, IntoElement, ParentElement, Render, Styled, TestSupportExt as _, Window, div,
-    prelude::*, px,
+    Context, Entity, IntoElement, ParentElement, Render, Styled, TestSupportExt as _, Window,
+    base::StyledExt as _, div, prelude::*, px,
 };
 
 use crate::stories::{
@@ -21,6 +23,7 @@ pub struct GalleryApp {
     pub active_story: StoryId,
     pub mode: ThemeMode,
     pub accent: Accent,
+    pub locale: Locale,
     pub slow_mo: bool,
     pub reduced_motion: bool,
     pub p0_motion: Entity<P0MotionStory>,
@@ -38,6 +41,7 @@ impl GalleryApp {
             active_story: StoryId::Switch,
             mode: ThemeMode::Light,
             accent: Accent::Neutral,
+            locale: cx.arc_locale(),
             slow_mo: false,
             reduced_motion: false,
             p0_motion: cx.new(|_| P0MotionStory::new()),
@@ -59,6 +63,12 @@ impl GalleryApp {
     pub fn set_accent(&mut self, accent: Accent, cx: &mut Context<Self>) {
         self.accent = accent;
         install_arc_theme(self.mode, self.accent, cx);
+        cx.notify();
+    }
+
+    pub fn toggle_locale(&mut self, cx: &mut Context<Self>) {
+        self.locale = self.locale.toggled();
+        set_locale(self.locale, cx);
         cx.notify();
     }
 
@@ -101,6 +111,7 @@ impl GalleryApp {
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
         let colors = cx.arc_theme().colors;
+        let hover_bg = colors.surface_muted;
         div()
             .id(id)
             .test_support()
@@ -114,6 +125,7 @@ impl GalleryApp {
             } else {
                 colors.surface
             })
+            .when(!active, |this| this.hover(move |s| s.bg(hover_bg)))
             .text_size(Typography::TEXT_XS)
             .text_color(if active {
                 colors.accent_strong
@@ -125,16 +137,50 @@ impl GalleryApp {
             .child(label)
             .into_any_element()
     }
+
+    fn accent_label(accent: Accent, locale: Locale) -> &'static str {
+        match accent {
+            Accent::Neutral => locale.text("中性", "neutral"),
+            Accent::Violet => locale.text("紫罗兰", "violet"),
+            Accent::Blue => locale.text("蓝", "blue"),
+            Accent::Green => locale.text("绿", "green"),
+            Accent::Amber => locale.text("琥珀", "amber"),
+            Accent::Orange => locale.text("橙", "orange"),
+            Accent::Coral => locale.text("珊瑚", "coral"),
+            Accent::Rose => locale.text("玫瑰", "rose"),
+        }
+    }
+
+    fn kv_row(
+        key: &'static str,
+        val: impl Into<gpui_kit::SharedString>,
+        colors: arc_tokens::ArcColors,
+    ) -> gpui_kit::AnyElement {
+        div()
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_between()
+            .py(Spacing::S1)
+            .border_b_1()
+            .border_color(colors.border_subtle)
+            .text_size(Typography::TEXT_XS)
+            .child(div().text_color(colors.text_muted).child(key))
+            .child(div().text_color(colors.foreground).child(val.into()))
+            .into_any_element()
+    }
 }
 
 impl Render for GalleryApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.update_fps();
         let colors = cx.arc_theme().colors;
+        let locale = self.locale;
         let active_story = self.active_story;
 
         let sidebar = div()
-            .w(px(240.0))
+            .w(px(244.0))
+            .flex_none()
             .h_full()
             .flex()
             .flex_col()
@@ -145,13 +191,27 @@ impl Render for GalleryApp {
             .border_color(colors.border)
             .child(
                 div()
-                    .text_size(Typography::TEXT_LG)
-                    .text_color(colors.foreground)
-                    .pb(Spacing::S2)
-                    .child("Arc-rs Gallery"),
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.0))
+                    .pb(Spacing::S3)
+                    .child(
+                        div()
+                            .text_size(Typography::TEXT_LG)
+                            .font_semibold()
+                            .text_color(colors.foreground)
+                            .child(locale.text("Arc-rs 组件画廊", "Arc-rs Gallery")),
+                    )
+                    .child(
+                        div()
+                            .text_size(Typography::TEXT_XS)
+                            .text_color(colors.text_muted)
+                            .child("GPUI Kit 0.11.0 · P0 + P1"),
+                    ),
             )
             .children(StoryId::ALL.iter().copied().map(|story| {
                 let selected = story == active_story;
+                let hover_bg = colors.surface;
                 div()
                     .id(story.id())
                     .test_support()
@@ -169,6 +229,7 @@ impl Render for GalleryApp {
                     } else {
                         gpui_kit::Hsla::transparent_black()
                     })
+                    .when(!selected, |this| this.hover(move |s| s.bg(hover_bg)))
                     .text_size(Typography::TEXT_SM)
                     .text_color(if selected {
                         colors.accent_strong
@@ -180,7 +241,7 @@ impl Render for GalleryApp {
                         this.active_story = story;
                         cx.notify();
                     }))
-                    .child(format!("{} · {}", story.stage(), story.title()))
+                    .child(format!("{} · {}", story.stage(), story.title(locale)))
             }));
 
         let toolbar = div()
@@ -198,11 +259,23 @@ impl Render for GalleryApp {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(Spacing::S2)
                     .child(Self::render_pill_button(
+                        "toggle-locale",
+                        locale.toggle_label(),
+                        true,
+                        |this, _, cx| this.toggle_locale(cx),
+                        cx,
+                    ))
+                    .child(Self::render_pill_button(
                         "toggle-theme",
-                        if self.mode.is_dark() { "Dark" } else { "Light" },
+                        if self.mode.is_dark() {
+                            locale.text("深色主题", "Dark")
+                        } else {
+                            locale.text("浅色主题", "Light")
+                        },
                         self.mode.is_dark(),
                         |this, _, cx| {
                             let next = if this.mode.is_dark() {
@@ -217,9 +290,9 @@ impl Render for GalleryApp {
                     .child(Self::render_pill_button(
                         "toggle-slow-mo",
                         if self.slow_mo {
-                            "Slow-Mo 0.25x"
+                            locale.text("慢放 0.25x", "Slow-Mo 0.25x")
                         } else {
-                            "Speed 1.0x"
+                            locale.text("常速 1.0x", "Speed 1.0x")
                         },
                         self.slow_mo,
                         |this, _, cx| this.set_slow_mo(!this.slow_mo, cx),
@@ -228,9 +301,9 @@ impl Render for GalleryApp {
                     .child(Self::render_pill_button(
                         "toggle-reduced-motion",
                         if self.reduced_motion {
-                            "Reduce Motion: ON"
+                            locale.text("减弱动画：开", "Reduce Motion: ON")
                         } else {
-                            "Reduce Motion: OFF"
+                            locale.text("减弱动画：关", "Reduce Motion: OFF")
                         },
                         self.reduced_motion,
                         |this, _, cx| this.set_reduced_motion(!this.reduced_motion, cx),
@@ -240,13 +313,14 @@ impl Render for GalleryApp {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(Spacing::S1)
                     .children(Accent::ALL.iter().copied().map(|accent| {
                         let active = accent == self.accent;
                         Self::render_pill_button(
                             accent.name(),
-                            accent.name(),
+                            Self::accent_label(accent, locale),
                             active,
                             move |this, _, cx| this.set_accent(accent, cx),
                             cx,
@@ -269,6 +343,83 @@ impl Render for GalleryApp {
             StoryId::ToastStack => div().size_full().child(self.toast_stack_story.clone()),
         };
 
+        let inspector = div()
+            .w(px(250.0))
+            .flex_none()
+            .h_full()
+            .p(Spacing::S4)
+            .flex()
+            .flex_col()
+            .gap(Spacing::S3)
+            .bg(colors.surface)
+            .border_l_1()
+            .border_color(colors.border)
+            .child(
+                div()
+                    .text_size(Typography::TEXT_SM)
+                    .font_semibold()
+                    .text_color(colors.foreground)
+                    .child(locale.text("参数与状态面板", "Inspector")),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(Spacing::S1)
+                    .child(Self::kv_row(
+                        locale.text("当前组件", "Component"),
+                        active_story.title(locale),
+                        colors,
+                    ))
+                    .child(Self::kv_row(
+                        locale.text("阶段", "Stage"),
+                        active_story.stage(),
+                        colors,
+                    ))
+                    .child(Self::kv_row(
+                        locale.text("语言", "Locale"),
+                        locale.code(),
+                        colors,
+                    ))
+                    .child(Self::kv_row(
+                        locale.text("主题", "Theme"),
+                        if self.mode.is_dark() {
+                            locale.text("深色", "Dark")
+                        } else {
+                            locale.text("浅色", "Light")
+                        },
+                        colors,
+                    ))
+                    .child(Self::kv_row(
+                        locale.text("强调色", "Accent"),
+                        Self::accent_label(self.accent, locale),
+                        colors,
+                    ))
+                    .child(Self::kv_row(
+                        locale.text("时间倍速", "Time Scale"),
+                        if self.slow_mo { "0.25x" } else { "1.0x" },
+                        colors,
+                    ))
+                    .child(Self::kv_row(
+                        locale.text("减弱动画", "Reduce Motion"),
+                        if self.reduced_motion {
+                            locale.text("开启", "Enabled")
+                        } else {
+                            locale.text("关闭", "Off")
+                        },
+                        colors,
+                    )),
+            )
+            .child(
+                div()
+                    .p(Spacing::S3)
+                    .rounded(Radii::CONTROL)
+                    .bg(colors.surface_muted)
+                    .text_size(Typography::TEXT_XS)
+                    .text_color(colors.text_secondary)
+                    .child(active_story.summary(locale)),
+            );
+
         div()
             .size_full()
             .flex()
@@ -279,11 +430,29 @@ impl Render for GalleryApp {
             .child(
                 div()
                     .flex_1()
+                    .min_w_0()
                     .h_full()
                     .flex()
                     .flex_col()
                     .child(toolbar)
-                    .child(div().flex_1().p(Spacing::S6).child(stage)),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .flex()
+                            .flex_row()
+                            .child(
+                                div()
+                                    .id("gallery-stage-scroll")
+                                    .flex_1()
+                                    .min_w_0()
+                                    .h_full()
+                                    .overflow_y_scroll()
+                                    .p(Spacing::S6)
+                                    .child(stage),
+                            )
+                            .child(inspector),
+                    ),
             )
     }
 }
@@ -291,20 +460,22 @@ impl Render for GalleryApp {
 #[cfg(test)]
 mod tests {
     use arc_motion::{is_reduced_motion, time_scale};
-    use gpui_kit::{TestAppContext, test::TestWindowExt as _};
+    use gpui_kit::{ElementId, SharedString, TestAppContext, test::TestWindowExt as _};
 
     use super::*;
 
     #[gpui_kit::test]
-    fn gallery_controls_toggle_theme_slow_mo_and_reduced_motion(cx: &mut TestAppContext) {
+    fn gallery_controls_toggle_theme_locale_slow_mo_and_reduced_motion(cx: &mut TestAppContext) {
         cx.update(|cx| {
             gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
             install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
         });
 
         let (view, cx) = cx.add_window_view(GalleryApp::new);
         cx.update(|window, cx| {
             window.render_frame(cx);
+            window.click("toggle-locale", cx);
             window.click("toggle-theme", cx);
             window.click("toggle-slow-mo", cx);
             window.click("toggle-reduced-motion", cx);
@@ -312,11 +483,50 @@ mod tests {
 
         cx.read(|cx| {
             let app = view.read(cx);
+            assert_eq!(app.locale, Locale::EnUs);
             assert_eq!(app.mode, ThemeMode::Dark);
             assert!(app.slow_mo);
             assert!(app.reduced_motion);
             assert!((time_scale(cx) - 0.25).abs() < 1e-6);
             assert!(is_reduced_motion(cx));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn gallery_all_stories_and_toast_undo_morph_do_not_crash(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+        });
+
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            for story in StoryId::ALL {
+                window.click(story.id(), cx);
+            }
+            // Now on ToastStack story: push Info + Undo toast and click Undo action.
+            // Previously this triggered a re-entrant Entity<ToastStackStore> update panic!
+            window.click("toast-push-info-action", cx);
+            let toast_id = {
+                let story = view.read(cx).toast_stack_story.clone();
+                let store = story.read(cx).store.clone();
+                store.read(cx).toasts()[0].id.clone()
+            };
+            let action_id = ElementId::NamedChild(
+                ElementId::from("story-toast-stack").into(),
+                SharedString::from(format!("action-{toast_id}")),
+            );
+            window.click(action_id, cx);
+
+            // Verify toast morphed in place cleanly to Success instead of crashing or closing
+            let story = view.read(cx).toast_stack_story.clone();
+            let store = story.read(cx).store.clone();
+            let current = &store.read(cx).toasts()[0];
+            assert_eq!(current.kind, arc_ui::ToastType::Success);
+            assert_eq!(current.version, 1);
+            assert!(current.action.is_none());
         });
     }
 }

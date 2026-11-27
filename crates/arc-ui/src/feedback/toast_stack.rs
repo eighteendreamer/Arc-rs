@@ -20,7 +20,9 @@ use arc_motion::{
     BlurFallback, DragTracker, arc_spring_with_options, arc_transition, is_reduced_motion,
     motion_now, project_deceleration, rubber_band, spring::SpringOptions,
 };
-use arc_tokens::{ActiveArcTheme as _, Radii, Shadows, Spacing, SpringSpec, Typography};
+use arc_tokens::{
+    ActiveArcLocale as _, ActiveArcTheme as _, Radii, Shadows, Spacing, SpringSpec, Typography,
+};
 use gpui_kit::{
     App, ElementId, Entity, FocusHandle, IntoElement, KeyDownEvent, MouseButton, MouseMoveEvent,
     MouseUpEvent, ParentElement, PathBuilder, RenderOnce, Role, SharedString, Styled,
@@ -412,24 +414,36 @@ impl ToastStackStore {
         }
     }
 
-    /// Runs a toast's action; auto-dismisses the toast afterward unless the handler updated it.
-    pub fn run_action(&mut self, id: &SharedString, window: &mut Window, cx: &mut App) {
-        let Some(found) = self.toasts.iter().find(|t| &t.id == id) else {
-            return;
+    /// Invokes a toast's action safely WITHOUT holding a mutable lease on `store`,
+    /// preventing re-entrant `Entity::update` panics when an action handler updates
+    /// or morphs the toast in place (e.g. Undo -> Restored). Auto-dismisses the toast
+    /// afterward only if the handler did not update its version.
+    pub fn invoke_action(
+        store: &Entity<Self>,
+        id: &SharedString,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let found = {
+            let s = store.read(cx);
+            s.toasts
+                .iter()
+                .find(|t| &t.id == id)
+                .and_then(|t| t.action.clone().map(|a| (t.version, a)))
         };
-        let version_before = found.version;
-        let Some(action) = found.action.clone() else {
+        let Some((version_before, action)) = found else {
             return;
         };
         (action.on_click)(id, window, cx);
-        let still_same_version = self
+        let still_same_version = store
+            .read(cx)
             .toasts
             .iter()
             .find(|t| &t.id == id)
             .is_some_and(|t| t.version == version_before);
         if still_same_version {
             let now = motion_now(cx);
-            self.dismiss(id.as_ref(), now);
+            store.update(cx, |s, _| s.dismiss(id.as_ref(), now));
         }
     }
 
@@ -571,6 +585,10 @@ impl RenderOnce for ToastStack {
             (s.toasts.clone(), s.exiting.clone(), s.heights.clone())
         };
 
+        if toasts.is_empty() && exiting.is_empty() {
+            return div().id(self.id);
+        }
+
         let (targets, list_height) = layout_stack(&toasts, &heights, expanded, self.visible_toasts);
         let animated_list_height = arc_spring_with_options(
             (self.id.clone(), "list-height"),
@@ -581,10 +599,15 @@ impl RenderOnce for ToastStack {
         )
         .value;
 
-        let region_label: SharedString = if self.hotkey {
-            SharedString::from(format!("{} (Alt+T)", self.label))
+        let default_label = if self.label == "Notifications" {
+            SharedString::from(cx.arc_locale().ui_strings().notifications)
         } else {
             self.label.clone()
+        };
+        let region_label: SharedString = if self.hotkey {
+            SharedString::from(format!("{default_label} (Alt+T)"))
+        } else {
+            default_label
         };
 
         let view_hover = view_state.clone();
@@ -717,13 +740,15 @@ impl RenderOnce for ToastStack {
                 motion.spring.smooth
             };
 
+            // Seed newly mounted toasts below the bottom edge (`target.y + target.height`)
+            // so they smoothly rise into the stack, matching `toast-stack.tsx` line 253.
             let y = arc_spring_with_options(
                 (
                     self.id.clone(),
                     SharedString::from(format!("y-{}", toast.id)),
                 ),
                 target.y,
-                SpringOptions::new(spring_spec),
+                SpringOptions::new(spring_spec).with_initial_value(target.y + target.height),
                 window,
                 cx,
             )
@@ -990,6 +1015,8 @@ impl RenderOnce for ToastStack {
                                 }),
                         )
                         .when_some(toast.action.clone(), |this, action| {
+                            let hover_bg = colors.surface_muted;
+                            let hover_border = colors.border_strong;
                             this.child(
                                 div()
                                     .id(action_id)
@@ -1004,24 +1031,34 @@ impl RenderOnce for ToastStack {
                                     .border_1()
                                     .border_color(colors.border)
                                     .bg(colors.surface)
+                                    .hover(move |s| s.bg(hover_bg).border_color(hover_border))
                                     .text_size(Typography::TEXT_SM)
                                     .text_color(colors.foreground)
                                     .cursor_pointer()
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation();
+                                    })
                                     .on_click(move |_, window, cx| {
-                                        store_action.update(cx, |s, cx| {
-                                            s.run_action(&tid_action, window, cx);
-                                        });
+                                        ToastStackStore::invoke_action(
+                                            &store_action,
+                                            &tid_action,
+                                            window,
+                                            cx,
+                                        );
                                         window.refresh();
                                     })
                                     .child(action.label),
                             )
                         })
-                        .child(
+                        .child({
+                            let hover_bg = colors.surface_muted;
+                            let hover_fg = colors.foreground;
+                            let dismiss_label = cx.arc_locale().ui_strings().dismiss_notification;
                             div()
                                 .id(close_id)
                                 .test_support()
                                 .role(Role::Button)
-                                .aria_label("Dismiss notification")
+                                .aria_label(dismiss_label)
                                 .flex_none()
                                 .w(px(28.0))
                                 .h(px(28.0))
@@ -1030,7 +1067,11 @@ impl RenderOnce for ToastStack {
                                 .justify_center()
                                 .rounded(Radii::PILL)
                                 .text_color(colors.text_muted)
+                                .hover(move |s| s.bg(hover_bg).text_color(hover_fg))
                                 .cursor_pointer()
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                    cx.stop_propagation();
+                                })
                                 .on_click(move |_, window, cx| {
                                     let now_c = motion_now(cx);
                                     store_dismiss.update(cx, |s, _| {
@@ -1038,8 +1079,8 @@ impl RenderOnce for ToastStack {
                                     });
                                     window.refresh();
                                 })
-                                .child(IconName::Close),
-                        ),
+                                .child(IconName::Close)
+                        }),
                 );
 
             list = list.child(card);
@@ -1073,6 +1114,19 @@ impl RenderOnce for ToastStack {
 
             let scaled_w = DEFAULT_TOAST_WIDTH * scale;
             let inset_x = (DEFAULT_TOAST_WIDTH - scaled_w) * 0.5;
+            let ex_icon_color = match ex.record.kind {
+                ToastType::Success => colors.success,
+                ToastType::Info => colors.info,
+                ToastType::Warning => colors.warning,
+                ToastType::Error => colors.danger,
+                ToastType::Loading => colors.text_muted,
+            };
+            let ex_icon = match ex.record.kind {
+                ToastType::Success => IconName::CircleCheck,
+                ToastType::Info | ToastType::Loading => IconName::Info,
+                ToastType::Warning => IconName::TriangleAlert,
+                ToastType::Error => IconName::CircleX,
+            };
             list = list.child(
                 div()
                     .absolute()
@@ -1085,11 +1139,35 @@ impl RenderOnce for ToastStack {
                     .border_1()
                     .border_color(colors.border)
                     .bg(colors.surface_raised)
+                    .shadow(Shadows::raised(theme.mode))
                     .opacity(op)
-                    .p(Spacing::S4)
-                    .text_size(Typography::TEXT_SM)
-                    .text_color(colors.foreground)
-                    .child(ex.record.title.clone()),
+                    .flex()
+                    .flex_row()
+                    .items_start()
+                    .gap(Spacing::S3)
+                    .pt(Spacing::S3)
+                    .pb(Spacing::S3)
+                    .pl(Spacing::S4)
+                    .pr(Spacing::S3)
+                    .child(div().flex_none().text_color(ex_icon_color).child(ex_icon))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .text_size(Typography::TEXT_SM)
+                            .text_color(colors.foreground)
+                            .child(ex.record.title.clone())
+                            .when_some(ex.record.description.clone(), |this, desc| {
+                                this.child(
+                                    div()
+                                        .mt(px(2.0))
+                                        .text_color(colors.text_secondary)
+                                        .child(desc),
+                                )
+                            }),
+                    ),
             );
         }
 

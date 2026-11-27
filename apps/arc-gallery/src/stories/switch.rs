@@ -1,11 +1,11 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
-//! Gallery story for P1 `switch` covering controlled, uncontrolled, disabled, and programmatic toggle states.
+//! Gallery story for P1 `switch` with bilingual zh-CN / en-US copy.
 
-use arc_tokens::{ActiveArcTheme as _, Radii, Spacing, Typography};
+use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
 use arc_ui::Switch;
 use gpui_kit::{
-    Context, IntoElement, ParentElement, Render, Styled, TestSupportExt as _, Window, div,
-    prelude::*,
+    Context, IntoElement, ParentElement, Render, Styled, TestSupportExt as _, Window,
+    base::StyledExt as _, div, prelude::*,
 };
 
 pub struct SwitchStory {
@@ -25,6 +25,7 @@ impl SwitchStory {
 impl Render for SwitchStory {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = cx.arc_theme().colors;
+        let locale = cx.arc_locale();
 
         div()
             .flex()
@@ -38,23 +39,26 @@ impl Render for SwitchStory {
                     .child(
                         div()
                             .text_size(Typography::TEXT_XL)
+                            .font_semibold()
                             .text_color(colors.foreground)
-                            .child("Switch"),
+                            .child(locale.text("开关 Switch", "Switch")),
                     )
                     .child(
                         div()
                             .text_size(Typography::TEXT_SM)
                             .text_color(colors.text_secondary)
-                            .child(
+                            .child(locale.text(
+                                "临界阻尼滑行弹簧（0.30s）、长按拇指伸长（+5px）与外部状态变更时的质量拉伸。",
                                 "Critically damped glide spring (0.30s), held-press thumb stretch (+5px), and programmatic toggle stretch.",
-                            ),
+                            )),
                     ),
             )
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(Spacing::S3)
+                    .items_start()
+                    .gap(Spacing::S2)
                     .p(Spacing::S5)
                     .rounded(Radii::PANEL)
                     .bg(colors.surface_raised)
@@ -62,7 +66,7 @@ impl Render for SwitchStory {
                     .border_color(colors.border)
                     .child(
                         Switch::new("story-switch-wifi")
-                            .label("Wi-Fi (Controlled)")
+                            .label(locale.text("Wi-Fi（受控模式）", "Wi-Fi (Controlled)"))
                             .checked(self.wifi)
                             .on_checked_change(cx.listener(|this, next: &bool, _, cx| {
                                 this.wifi = *next;
@@ -71,7 +75,7 @@ impl Render for SwitchStory {
                     )
                     .child(
                         Switch::new("story-switch-updates")
-                            .label("Automatic Updates (Controlled)")
+                            .label(locale.text("自动更新（受控模式）", "Automatic Updates (Controlled)"))
                             .checked(self.auto_updates)
                             .on_checked_change(cx.listener(|this, next: &bool, _, cx| {
                                 this.auto_updates = *next;
@@ -80,18 +84,21 @@ impl Render for SwitchStory {
                     )
                     .child(
                         Switch::new("story-switch-uncontrolled")
-                            .label("Uncontrolled (default_checked = true)")
+                            .label(locale.text(
+                                "非受控模式（default_checked = true）",
+                                "Uncontrolled (default_checked = true)",
+                            ))
                             .default_checked(true),
                     )
                     .child(
                         Switch::new("story-switch-disabled-off")
-                            .label("Disabled (Off)")
+                            .label(locale.text("禁用（关闭）", "Disabled (Off)"))
                             .checked(false)
                             .disabled(true),
                     )
                     .child(
                         Switch::new("story-switch-disabled-on")
-                            .label("Disabled (On)")
+                            .label(locale.text("禁用（开启）", "Disabled (On)"))
                             .checked(true)
                             .disabled(true),
                     ),
@@ -101,7 +108,8 @@ impl Render for SwitchStory {
                     .flex()
                     .items_center()
                     .gap(Spacing::S3)
-                    .child(
+                    .child({
+                        let hover_bg = colors.surface_muted;
                         div()
                             .id("story-switch-programmatic")
                             .test_support()
@@ -111,6 +119,7 @@ impl Render for SwitchStory {
                             .border_1()
                             .border_color(colors.border)
                             .bg(colors.surface)
+                            .hover(move |s| s.bg(hover_bg))
                             .text_size(Typography::TEXT_SM)
                             .text_color(colors.foreground)
                             .cursor_pointer()
@@ -118,8 +127,11 @@ impl Render for SwitchStory {
                                 this.wifi = !this.wifi;
                                 cx.notify();
                             }))
-                            .child("Toggle Wi-Fi Programmatically (shows scaleX stretch)"),
-                    ),
+                            .child(locale.text(
+                                "代码切换 Wi-Fi（观察 scaleX 质量拉伸）",
+                                "Toggle Wi-Fi Programmatically (shows scaleX stretch)",
+                            ))
+                    }),
             )
     }
 }

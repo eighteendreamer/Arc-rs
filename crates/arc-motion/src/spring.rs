@@ -183,6 +183,8 @@ pub struct SpringOptions {
     pub spec: SpringSpec,
     /// When `false`, tracks the target immediately without lagging (e.g., active pointer drag).
     pub travel: bool,
+    /// Optional starting position used only when this keyed channel mounts for the first time.
+    pub initial_value: Option<f32>,
     /// Optional explicit velocity impulse (units/sec) injected on target change or trigger.
     pub initial_velocity: Option<f32>,
     /// Optional custom settling epsilon in target units (defaults to Motion granular/default).
@@ -195,6 +197,7 @@ impl SpringOptions {
         Self {
             spec,
             travel: true,
+            initial_value: None,
             initial_velocity: None,
             rest_delta: None,
             rest_speed: None,
@@ -203,6 +206,11 @@ impl SpringOptions {
 
     pub const fn with_travel(mut self, travel: bool) -> Self {
         self.travel = travel;
+        self
+    }
+
+    pub const fn with_initial_value(mut self, value: f32) -> Self {
+        self.initial_value = Some(value);
         self
     }
 
@@ -238,12 +246,17 @@ pub fn arc_spring_with_options(
     window: &mut Window,
     cx: &mut App,
 ) -> SpringSample {
+    let target = if target.is_finite() { target } else { 0.0 };
     let element_id: ElementId =
         ElementId::NamedChild(ElementId::from(id.into()).into(), "__arc-spring".into());
     let now = motion_now(cx);
+    let seed_pos = options
+        .initial_value
+        .filter(|v| v.is_finite())
+        .unwrap_or(target);
     let state = window.use_keyed_state(element_id, cx, |_, _| SpringChannelState {
         state: SpringState {
-            position: target,
+            position: seed_pos,
             velocity: 0.0,
         },
         target,
@@ -289,16 +302,26 @@ pub fn arc_spring_with_options(
     let config = physics.to_gpui_config();
 
     let mut current_state = snapshot.state;
+    let was_resting_on_old_target =
+        (snapshot.state.position - snapshot.target).abs() <= 1e-6 && snapshot.state.velocity == 0.0;
     let elapsed = (now - snapshot.updated_at_secs).max(0.0) as f32;
-    if elapsed > 0.0 {
+    if elapsed > 0.0 && !was_resting_on_old_target {
         current_state = config.step(current_state, snapshot.target, elapsed);
     }
 
-    if let Some(injected) = options.initial_velocity {
+    if let Some(injected) = options.initial_velocity
+        && injected.is_finite()
+    {
         current_state.velocity = injected;
     } else if target_changed && physics.is_time_defined {
         // Match Motion's time-defined spring rule: avoid velocity spikes on small ranges.
         current_state.velocity = 0.0;
+    }
+    if !current_state.position.is_finite() || !current_state.velocity.is_finite() {
+        current_state = SpringState {
+            position: target,
+            velocity: 0.0,
+        };
     }
 
     let is_granular = (target - current_state.position).abs() < GRANULAR_DELTA_THRESHOLD as f32;

@@ -313,6 +313,7 @@ impl RenderOnce for Switch {
 
         base.flex()
             .flex_row()
+            .self_start()
             .min_h(ControlHeights::MD)
             .items_center()
             .gap(Spacing::S3)

@@ -23,7 +23,9 @@ use arc_motion::{
     EdgeFadeMask, EdgeFadeSide, LayoutSnapshot, arc_spring, arc_transition, is_reduced_motion,
     layout::layout_scope_key, motion_now, sample_shared_layout,
 };
-use arc_tokens::{ActiveArcTheme as _, ControlHeights, Radii, Shadows, Spacing, Typography};
+use arc_tokens::{
+    ActiveArcLocale as _, ActiveArcTheme as _, ControlHeights, Radii, Shadows, Spacing, Typography,
+};
 use gpui_kit::{
     AnyElement, App, BorderStyle, Bounds, Edges, ElementId, Hsla, IntoElement, ParentElement,
     Pixels, RenderOnce, SharedString, Styled, TestSupportExt as _, Window,
@@ -412,8 +414,10 @@ impl RenderOnce for Tabs {
         let left_btn_id = ElementId::NamedChild(self.id.clone().into(), "scroll-left".into());
         let right_btn_id = ElementId::NamedChild(self.id.clone().into(), "scroll-right".into());
 
+        let ui_strings = cx.arc_locale().ui_strings();
         let list_shell = div()
             .relative()
+            .self_start()
             .flex()
             .flex_row()
             .items_center()
@@ -438,6 +442,7 @@ impl RenderOnce for Tabs {
                     div()
                         .id(left_btn_id)
                         .test_support()
+                        .aria_label(ui_strings.scroll_tabs_left)
                         .absolute()
                         .top_0()
                         .bottom_0()
@@ -464,6 +469,7 @@ impl RenderOnce for Tabs {
                     div()
                         .id(right_btn_id)
                         .test_support()
+                        .aria_label(ui_strings.scroll_tabs_right)
                         .absolute()
                         .top_0()
                         .bottom_0()

@@ -4,10 +4,10 @@
 use arc_motion::{
     ArcPresence, BlurFallback, PathPoint, PolylinePath, arc_spring, is_reduced_motion,
 };
-use arc_tokens::{ActiveArcTheme as _, Radii, Shadows, Spacing, Typography};
+use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Shadows, Spacing, Typography};
 use gpui_kit::{
-    Context, IntoElement, ParentElement, Render, Styled, TestSupportExt as _, Window, canvas, div,
-    prelude::*, px,
+    Context, IntoElement, ParentElement, Render, Styled, TestSupportExt as _, Window,
+    base::StyledExt as _, canvas, div, prelude::*, px,
 };
 
 pub struct P0MotionStory {
@@ -27,6 +27,7 @@ impl P0MotionStory {
 impl Render for P0MotionStory {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.arc_theme().clone();
+        let locale = cx.arc_locale();
         let colors = theme.colors;
         let motion = theme.motion;
         let reduced = is_reduced_motion(cx);
@@ -67,6 +68,28 @@ impl Render for P0MotionStory {
             .child(
                 div()
                     .flex()
+                    .flex_col()
+                    .gap(Spacing::S1)
+                    .child(
+                        div()
+                            .text_size(Typography::TEXT_XL)
+                            .font_semibold()
+                            .text_color(colors.foreground)
+                            .child(locale.text("P0 动效原语验证台", "P0 Motion Primitives")),
+                    )
+                    .child(
+                        div()
+                            .text_size(Typography::TEXT_SM)
+                            .text_color(colors.text_secondary)
+                            .child(locale.text(
+                                "配合顶部 0.25x 慢放与减弱动画开关，直观检验弹簧、路径截断与退场降级。",
+                                "Combine with 0.25x slow-mo and Reduce Motion toggles to inspect spring, pathLength, and Presence.",
+                            )),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
                     .items_center()
                     .gap(Spacing::S3)
                     .child(
@@ -84,7 +107,10 @@ impl Render for P0MotionStory {
                                 this.toggled = !this.toggled;
                                 cx.notify();
                             }))
-                            .child("Toggle Spring + PathLength"),
+                            .child(locale.text(
+                                "触发弹簧 + 路径绘制",
+                                "Toggle Spring + PathLength",
+                            )),
                     )
                     .child(
                         div()
@@ -104,13 +130,12 @@ impl Render for P0MotionStory {
                                 cx.notify();
                             }))
                             .child(if self.visible {
-                                "Hide Presence Card"
+                                locale.text("隐藏 Presence 卡片", "Hide Presence Card")
                             } else {
-                                "Show Presence Card"
+                                locale.text("显示 Presence 卡片", "Show Presence Card")
                             }),
                     ),
             )
-            // Spring track demo
             .child(
                 div()
                     .w(px(280.0))
@@ -133,7 +158,6 @@ impl Render for P0MotionStory {
                             .shadow(Shadows::control_thumb(theme.mode)),
                     ),
             )
-            // PathLength drawing demo
             .child(
                 div()
                     .w(px(64.0))
@@ -160,11 +184,10 @@ impl Render for P0MotionStory {
                         .size_full(),
                     ),
             )
-            // Presence + BlurFallback demo
             .when(presence.should_render(), |this| {
                 this.child(
                     div()
-                        .w(px(320.0))
+                        .w(px(340.0))
                         .p(Spacing::S4)
                         .mt(blur.offset_y)
                         .rounded(Radii::PANEL)
@@ -175,7 +198,10 @@ impl Render for P0MotionStory {
                         .opacity((presence.progress * blur.opacity_multiplier).clamp(0.0, 1.0))
                         .text_size(Typography::TEXT_SM)
                         .text_color(colors.text_secondary)
-                        .child("ArcPresence + BlurFallback panel"),
+                        .child(locale.text(
+                            "ArcPresence 非对称进退场 + BlurFallback 透明度微移降级卡片",
+                            "ArcPresence asymmetric enter/exit + BlurFallback opacity/offset panel",
+                        )),
                 )
             })
     }

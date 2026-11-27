@@ -6,7 +6,7 @@
 mod app;
 mod stories;
 
-use arc_tokens::{Accent, ThemeMode, install_arc_theme};
+use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
 use gpui_kit::{AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 
 use crate::app::GalleryApp;
@@ -16,6 +16,7 @@ fn main() {
         .with_assets(gpui_kit::assets::AllAssets)
         .run(|cx| {
             gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
             install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
 
             let options = WindowOptions {
