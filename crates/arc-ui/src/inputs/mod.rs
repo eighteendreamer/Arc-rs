@@ -3,5 +3,6 @@
 
 pub mod checkbox;
 pub mod elastic_slider;
+pub mod radio_cards;
 pub mod radio_group;
 pub mod switch;

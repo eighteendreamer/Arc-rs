@@ -12,6 +12,7 @@ pub mod copy_button;
 pub mod elastic_slider;
 pub mod icon_morph;
 pub mod p0_motion;
+pub mod radio_cards;
 pub mod radio_group;
 pub mod split_button;
 pub mod switch;
@@ -36,6 +37,7 @@ pub enum StoryId {
     ThemeSwitch,
     Checkbox,
     RadioGroup,
+    RadioCards,
 }
 
 impl StoryId {
@@ -55,6 +57,7 @@ impl StoryId {
         StoryId::ThemeSwitch,
         StoryId::Checkbox,
         StoryId::RadioGroup,
+        StoryId::RadioCards,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -74,6 +77,7 @@ impl StoryId {
             Self::ThemeSwitch => "story-theme-switch",
             Self::Checkbox => "story-checkbox",
             Self::RadioGroup => "story-radio-group",
+            Self::RadioCards => "story-radio-cards",
         }
     }
 
@@ -94,6 +98,7 @@ impl StoryId {
             Self::ThemeSwitch => "P2",
             Self::Checkbox => "P2",
             Self::RadioGroup => "P2",
+            Self::RadioCards => "P2",
         }
     }
 
@@ -114,6 +119,7 @@ impl StoryId {
             Self::ThemeSwitch => locale.text("主题切换 Theme switch", "Theme switcher"),
             Self::Checkbox => locale.text("复选框 Checkbox", "Checkbox"),
             Self::RadioGroup => locale.text("单选框组 Radio group", "Radio group"),
+            Self::RadioCards => locale.text("单选卡片 Radio cards", "Radio cards"),
         }
     }
 
@@ -178,6 +184,10 @@ impl StoryId {
             Self::RadioGroup => locale.text(
                 "滑行高亮单选框组：单枚高亮边框沿 spring.morph 跟随，按压预览 22% 圆点。",
                 "Radio list with FLIP travelling highlight ring and snappy inner dot.",
+            ),
+            Self::RadioCards => locale.text(
+                "网格/列表单选卡片：1.5px 选中环沿 physical(0.42, 0) 跨卡片平滑滑行。",
+                "Grid/list option cards with a travelling 1.5px selection ring and snappy indicator dot.",
             ),
         }
     }

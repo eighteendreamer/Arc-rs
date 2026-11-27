@@ -18,8 +18,9 @@ use crate::stories::{
     StoryId, action_button::ActionButtonStory, action_swap::ActionSwapStory, button::ButtonStory,
     button_group::ButtonGroupStory, checkbox::CheckboxStory, copy_button::CopyButtonStory,
     elastic_slider::ElasticSliderStory, icon_morph::IconMorphStory, p0_motion::P0MotionStory,
-    radio_group::RadioGroupStory, split_button::SplitButtonStory, switch::SwitchStory,
-    tabs::TabsStory, theme_switch::ThemeSwitchStory, toast_stack::ToastStackStory,
+    radio_cards::RadioCardsStory, radio_group::RadioGroupStory, split_button::SplitButtonStory,
+    switch::SwitchStory, tabs::TabsStory, theme_switch::ThemeSwitchStory,
+    toast_stack::ToastStackStory,
 };
 
 pub struct GalleryApp {
@@ -44,6 +45,7 @@ pub struct GalleryApp {
     pub theme_switch_story: Entity<ThemeSwitchStory>,
     pub checkbox_story: Entity<CheckboxStory>,
     pub radio_group_story: Entity<RadioGroupStory>,
+    pub radio_cards_story: Entity<RadioCardsStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -72,6 +74,7 @@ impl GalleryApp {
             theme_switch_story: cx.new(|_| ThemeSwitchStory::new()),
             checkbox_story: cx.new(|_| CheckboxStory::new()),
             radio_group_story: cx.new(|_| RadioGroupStory::new()),
+            radio_cards_story: cx.new(|_| RadioCardsStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -451,6 +454,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.radio_group_story.clone()),
+            StoryId::RadioCards => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.radio_cards_story.clone()),
         };
 
         let toc_items = [

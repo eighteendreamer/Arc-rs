@@ -24,5 +24,6 @@ pub use feedback::toast_stack::{
 };
 pub use inputs::checkbox::{Checkbox, CheckboxState};
 pub use inputs::elastic_slider::{ElasticSlider, ElasticSliderMark};
+pub use inputs::radio_cards::{RadioCardOption, RadioCards, RadioCardsLayout};
 pub use inputs::radio_group::{RadioGroup, RadioOption};
 pub use inputs::switch::Switch;
