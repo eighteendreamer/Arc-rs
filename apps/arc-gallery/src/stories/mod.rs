@@ -12,6 +12,7 @@ pub mod copy_button;
 pub mod elastic_slider;
 pub mod icon_morph;
 pub mod p0_motion;
+pub mod radio_group;
 pub mod split_button;
 pub mod switch;
 pub mod tabs;
@@ -34,6 +35,7 @@ pub enum StoryId {
     ActionSwap,
     ThemeSwitch,
     Checkbox,
+    RadioGroup,
 }
 
 impl StoryId {
@@ -52,6 +54,7 @@ impl StoryId {
         StoryId::ActionSwap,
         StoryId::ThemeSwitch,
         StoryId::Checkbox,
+        StoryId::RadioGroup,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -70,6 +73,7 @@ impl StoryId {
             Self::ActionSwap => "story-action-swap",
             Self::ThemeSwitch => "story-theme-switch",
             Self::Checkbox => "story-checkbox",
+            Self::RadioGroup => "story-radio-group",
         }
     }
 
@@ -89,6 +93,7 @@ impl StoryId {
             Self::ActionSwap => "P2",
             Self::ThemeSwitch => "P2",
             Self::Checkbox => "P2",
+            Self::RadioGroup => "P2",
         }
     }
 
@@ -108,6 +113,7 @@ impl StoryId {
             Self::ActionSwap => locale.text("状态切换胶囊 Action swap", "Action swap"),
             Self::ThemeSwitch => locale.text("主题切换 Theme switch", "Theme switcher"),
             Self::Checkbox => locale.text("复选框 Checkbox", "Checkbox"),
+            Self::RadioGroup => locale.text("单选框组 Radio group", "Radio group"),
         }
     }
 
@@ -168,6 +174,10 @@ impl StoryId {
             Self::Checkbox => locale.text(
                 "三态复选框：勾选与半选横杠三顶点平滑变形、44px 热区与 18px 独立按压微缩。",
                 "Tri-state checkbox with 3-vertex check/dash morph and snappy spring fill.",
+            ),
+            Self::RadioGroup => locale.text(
+                "滑行高亮单选框组：单枚高亮边框沿 spring.morph 跟随，按压预览 22% 圆点。",
+                "Radio list with FLIP travelling highlight ring and snappy inner dot.",
             ),
         }
     }
