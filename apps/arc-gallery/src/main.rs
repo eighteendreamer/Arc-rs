@@ -17,6 +17,16 @@ fn main() {
         .with_assets(gpui_kit::assets::AllAssets)
         .run(|cx| {
             gpui_kit::init(cx);
+            // Crisper glyphs on Windows: the platform default is grayscale AA, which reads as
+            // blurry for 12–14px CJK copy on a 1.5x display.
+            #[cfg(target_os = "windows")]
+            cx.set_text_rendering_mode(gpui_kit::TextRenderingMode::Subpixel);
+            // Point the kit's own components at a family that exists (Arc's Geist/Inter are not
+            // bundled), so weights resolve to real faces instead of a silent fallback.
+            cx.global_mut::<gpui_kit::component::Theme>().font_family =
+                arc_tokens::Typography::body_family().into();
+            cx.global_mut::<gpui_kit::component::Theme>()
+                .mono_font_family = "Consolas".into();
             set_locale(Locale::ZhCn, cx);
             install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
 

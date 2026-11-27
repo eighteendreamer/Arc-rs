@@ -56,6 +56,39 @@ impl Typography {
     pub const FONT_DISPLAY: &'static str = "Geist Variable";
     pub const FONT_BODY: &'static str = "Inter Variable";
 
+    /// Display family that actually exists on the running platform. Arc's `Geist` is not bundled,
+    /// so asking for it only ever produced a silent fallback (and, on Windows, synthetic weights).
+    pub fn display_family() -> &'static str {
+        #[cfg(target_os = "windows")]
+        {
+            "Segoe UI Variable Display"
+        }
+        #[cfg(target_os = "macos")]
+        {
+            ".AppleSystemUIFont"
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+        {
+            "Noto Sans"
+        }
+    }
+
+    /// Body family matching [`Self::display_family`].
+    pub fn body_family() -> &'static str {
+        #[cfg(target_os = "windows")]
+        {
+            "Segoe UI Variable Text"
+        }
+        #[cfg(target_os = "macos")]
+        {
+            ".AppleSystemUIFont"
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+        {
+            "Noto Sans"
+        }
+    }
+
     pub const TEXT_XS: Pixels = px(12.0);
     pub const TEXT_SM: Pixels = px(14.0);
     pub const TEXT_BASE: Pixels = px(16.0);
