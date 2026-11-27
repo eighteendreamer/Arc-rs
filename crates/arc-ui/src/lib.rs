@@ -1,10 +1,12 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
 //! Arc UI components for GPUI Kit, organized by Arc category.
 
+pub mod actions;
 pub mod disclosure;
 pub mod feedback;
 pub mod inputs;
 
+pub use actions::button::{Button, ButtonSize, ButtonVariant};
 pub use disclosure::tabs::{TabItem, Tabs};
 pub use feedback::toast_stack::{
     ToastAction, ToastOptions, ToastPatch, ToastPosition, ToastRecord, ToastStack, ToastStackStore,

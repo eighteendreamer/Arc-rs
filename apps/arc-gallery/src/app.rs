@@ -15,8 +15,8 @@ use gpui_kit::{
 };
 
 use crate::stories::{
-    StoryId, elastic_slider::ElasticSliderStory, p0_motion::P0MotionStory, switch::SwitchStory,
-    tabs::TabsStory, toast_stack::ToastStackStory,
+    StoryId, button::ButtonStory, elastic_slider::ElasticSliderStory, p0_motion::P0MotionStory,
+    switch::SwitchStory, tabs::TabsStory, toast_stack::ToastStackStory,
 };
 
 pub struct GalleryApp {
@@ -31,6 +31,7 @@ pub struct GalleryApp {
     pub tabs_story: Entity<TabsStory>,
     pub elastic_slider_story: Entity<ElasticSliderStory>,
     pub toast_stack_story: Entity<ToastStackStory>,
+    pub button_story: Entity<ButtonStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -49,6 +50,7 @@ impl GalleryApp {
             tabs_story: cx.new(|_| TabsStory::new()),
             elastic_slider_story: cx.new(|_| ElasticSliderStory::new()),
             toast_stack_story: cx.new(ToastStackStory::new),
+            button_story: cx.new(|_| ButtonStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -206,7 +208,7 @@ impl Render for GalleryApp {
                         div()
                             .text_size(Typography::TEXT_XS)
                             .text_color(colors.text_muted)
-                            .child("GPUI Kit 0.11.0 · P0 + P1"),
+                            .child("GPUI Kit 0.11.0 · P0–P2"),
                     ),
             )
             .children(StoryId::ALL.iter().copied().map(|story| {
@@ -366,6 +368,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.toast_stack_story.clone()),
+            StoryId::Button => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.button_story.clone()),
         };
 
         let toc_items = [
@@ -587,7 +595,8 @@ mod tests {
             for story in StoryId::ALL {
                 window.click(story.id(), cx);
             }
-            // Now on ToastStack story: push Info + Undo toast and click Undo action.
+            // Navigate back to ToastStack story, push Info + Undo toast and click Undo action.
+            window.click(StoryId::ToastStack.id(), cx);
             // Previously this triggered a re-entrant Entity<ToastStackStore> update panic!
             window.click("toast-push-info-action", cx);
             let toast_id = {

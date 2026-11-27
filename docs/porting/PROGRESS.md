@@ -19,9 +19,12 @@
 - [x] `toast-stack` — Toast stack (`crates/arc-ui/src/feedback/toast_stack.rs`)
 - [x] P1 样板组件模板归档（`docs/porting/COMPONENT-TEMPLATE.md`）
 
-## P2–P7（待 P0 + P1 评审后按序推进）
+## P2 基础动作与轻量输入（进行中：1 / 34）
 
-- P2 基础动作与轻量输入（34 个）：待启动
+- [x] `button` — Button (`crates/arc-ui/src/actions/button.rs`)
+
+## P3–P7（按序推进）
+
 - P3 浮层与展开（17 个）：待启动
 - P4 复杂输入（28 个）：待启动
 - P5 手势与反馈（10 个）：待启动

@@ -3,6 +3,7 @@
 
 use arc_tokens::Locale;
 
+pub mod button;
 pub mod elastic_slider;
 pub mod p0_motion;
 pub mod switch;
@@ -16,6 +17,7 @@ pub enum StoryId {
     Tabs,
     ElasticSlider,
     ToastStack,
+    Button,
 }
 
 impl StoryId {
@@ -25,6 +27,7 @@ impl StoryId {
         StoryId::Tabs,
         StoryId::ElasticSlider,
         StoryId::ToastStack,
+        StoryId::Button,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -34,6 +37,7 @@ impl StoryId {
             Self::Tabs => "story-tabs",
             Self::ElasticSlider => "story-elastic-slider",
             Self::ToastStack => "story-toast-stack",
+            Self::Button => "story-button",
         }
     }
 
@@ -44,6 +48,7 @@ impl StoryId {
             Self::Tabs => "P1",
             Self::ElasticSlider => "P1",
             Self::ToastStack => "P1",
+            Self::Button => "P2",
         }
     }
 
@@ -54,6 +59,7 @@ impl StoryId {
             Self::Tabs => locale.text("标签页 Tabs", "Tabs"),
             Self::ElasticSlider => locale.text("弹性滑块 Elastic slider", "Elastic slider"),
             Self::ToastStack => locale.text("通知堆叠 Toast stack", "Toast stack"),
+            Self::Button => locale.text("按钮 Button", "Button"),
         }
     }
 
@@ -78,6 +84,10 @@ impl StoryId {
             Self::ToastStack => locale.text(
                 "底部升起入场、堆叠折叠/悬停展开、右滑抛掷关闭与原地 Morph 更新。",
                 "Bottom-edge rise, tucked/expanded stack, swipe-right dismiss, and in-place morph.",
+            ),
+            Self::Button => locale.text(
+                "按宽度自适应按压缩放、spring.morph 文案宽度变形与保焦点加载指示器。",
+                "Adaptive press scale, spring.morph width transitions, and focus-preserving loader.",
             ),
         }
     }
