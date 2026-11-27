@@ -8,6 +8,7 @@
 
 pub mod context_menu;
 pub mod dialog;
+pub mod drawer;
 pub mod dropdown_menu;
 pub mod hover_card;
 pub mod popover;
@@ -17,6 +18,11 @@ pub mod user_menu;
 pub use context_menu::{ContextMenu, ContextMenuItem};
 pub use dialog::{
     ArcDialog, DIALOG_MAX_WIDTH, DIALOG_VIEWPORT_MARGIN, dialog_card_y_offset, swap_text_sample,
+};
+pub use drawer::{
+    DRAWER_CONTAINED_WIDTH, DRAWER_FLING_VELOCITY, DRAWER_INNER_RADIUS, DRAWER_MAX_VERTICAL_SIZE,
+    DRAWER_WIDTH, Drawer, DrawerSide, drawer_exit_opacity, drawer_pan_offset,
+    drawer_should_dismiss,
 };
 pub use dropdown_menu::{DropdownItem, DropdownMenu};
 pub use hover_card::{

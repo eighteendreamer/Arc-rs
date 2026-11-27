@@ -49,6 +49,11 @@ pub use overlay::context_menu::{ContextMenu, ContextMenuItem};
 pub use overlay::dialog::{
     ArcDialog, DIALOG_MAX_WIDTH, DIALOG_VIEWPORT_MARGIN, dialog_card_y_offset, swap_text_sample,
 };
+pub use overlay::drawer::{
+    DRAWER_CONTAINED_WIDTH, DRAWER_FLING_VELOCITY, DRAWER_INNER_RADIUS, DRAWER_MAX_VERTICAL_SIZE,
+    DRAWER_WIDTH, Drawer, DrawerSide, drawer_exit_opacity, drawer_pan_offset,
+    drawer_should_dismiss,
+};
 pub use overlay::dropdown_menu::{DropdownItem, DropdownMenu};
 pub use overlay::hover_card::{
     ArcHoverCard, HoverCardAlign, HoverCardProfile, HoverCardSide, HoverCardStat,
