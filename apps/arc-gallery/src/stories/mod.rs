@@ -8,6 +8,7 @@ pub mod button;
 pub mod button_group;
 pub mod copy_button;
 pub mod elastic_slider;
+pub mod icon_morph;
 pub mod p0_motion;
 pub mod split_button;
 pub mod switch;
@@ -26,6 +27,7 @@ pub enum StoryId {
     CopyButton,
     SplitButton,
     ButtonGroup,
+    IconMorph,
 }
 
 impl StoryId {
@@ -40,6 +42,7 @@ impl StoryId {
         StoryId::CopyButton,
         StoryId::SplitButton,
         StoryId::ButtonGroup,
+        StoryId::IconMorph,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -54,6 +57,7 @@ impl StoryId {
             Self::CopyButton => "story-copy-button",
             Self::SplitButton => "story-split-button",
             Self::ButtonGroup => "story-button-group",
+            Self::IconMorph => "story-icon-morph",
         }
     }
 
@@ -69,6 +73,7 @@ impl StoryId {
             Self::CopyButton => "P2",
             Self::SplitButton => "P2",
             Self::ButtonGroup => "P2",
+            Self::IconMorph => "P2",
         }
     }
 
@@ -84,6 +89,7 @@ impl StoryId {
             Self::CopyButton => locale.text("复制按钮 Copy button", "Copy button"),
             Self::SplitButton => locale.text("分裂按钮 Split button", "Split button"),
             Self::ButtonGroup => locale.text("按钮组 Button group", "Button group"),
+            Self::IconMorph => locale.text("图标变形 Icon morph", "Icon morph"),
         }
     }
 
@@ -128,6 +134,10 @@ impl StoryId {
             Self::ButtonGroup => locale.text(
                 "共享表面按钮组：单枚弹簧滑行高亮胶囊、相邻分隔线退让与尾部溢出菜单。",
                 "Shared-surface group with travelling FLIP highlight pill, quiet dividers, and overflow menu.",
+            ),
+            Self::IconMorph => locale.text(
+                "8 组矢量变形图标：Menu、Play、Plus、Copy、Theme、Chevron、Bell 响铃与 Heart 火花。",
+                "8 vector morphing icons including Play quad-morph, Bell ring, and Heart burst.",
             ),
         }
     }

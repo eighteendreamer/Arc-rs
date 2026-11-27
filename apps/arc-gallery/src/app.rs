@@ -16,8 +16,8 @@ use gpui_kit::{
 
 use crate::stories::{
     StoryId, action_button::ActionButtonStory, button::ButtonStory, button_group::ButtonGroupStory,
-    copy_button::CopyButtonStory, elastic_slider::ElasticSliderStory, p0_motion::P0MotionStory,
-    split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory,
+    copy_button::CopyButtonStory, elastic_slider::ElasticSliderStory, icon_morph::IconMorphStory,
+    p0_motion::P0MotionStory, split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory,
     toast_stack::ToastStackStory,
 };
 
@@ -38,6 +38,7 @@ pub struct GalleryApp {
     pub copy_button_story: Entity<CopyButtonStory>,
     pub split_button_story: Entity<SplitButtonStory>,
     pub button_group_story: Entity<ButtonGroupStory>,
+    pub icon_morph_story: Entity<IconMorphStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -61,6 +62,7 @@ impl GalleryApp {
             copy_button_story: cx.new(|_| CopyButtonStory::new()),
             split_button_story: cx.new(|_| SplitButtonStory::new()),
             button_group_story: cx.new(|_| ButtonGroupStory::new()),
+            icon_morph_story: cx.new(|_| IconMorphStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -410,6 +412,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.button_group_story.clone()),
+            StoryId::IconMorph => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.icon_morph_story.clone()),
         };
 
         let toc_items = [
