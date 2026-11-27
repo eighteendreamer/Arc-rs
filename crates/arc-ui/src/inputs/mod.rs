@@ -8,5 +8,6 @@ pub mod input;
 pub mod password_field;
 pub mod radio_cards;
 pub mod radio_group;
+pub mod search_field;
 pub mod switch;
 pub mod textarea;

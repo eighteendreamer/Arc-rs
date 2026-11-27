@@ -16,6 +16,7 @@ pub mod p0_motion;
 pub mod password_field;
 pub mod radio_cards;
 pub mod radio_group;
+pub mod search_field;
 pub mod split_button;
 pub mod switch;
 pub mod tabs;
@@ -44,6 +45,7 @@ pub enum StoryId {
     Input,
     Textarea,
     PasswordField,
+    SearchField,
 }
 
 impl StoryId {
@@ -67,6 +69,7 @@ impl StoryId {
         StoryId::Input,
         StoryId::Textarea,
         StoryId::PasswordField,
+        StoryId::SearchField,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -90,6 +93,7 @@ impl StoryId {
             Self::Input => "story-input",
             Self::Textarea => "story-textarea",
             Self::PasswordField => "story-password-field",
+            Self::SearchField => "story-search-field",
         }
     }
 
@@ -114,6 +118,7 @@ impl StoryId {
             Self::Input => "P2",
             Self::Textarea => "P2",
             Self::PasswordField => "P2",
+            Self::SearchField => "P2",
         }
     }
 
@@ -138,6 +143,7 @@ impl StoryId {
             Self::Input => locale.text("单行输入框 Input", "Input"),
             Self::Textarea => locale.text("多行文本框 Textarea", "Textarea"),
             Self::PasswordField => locale.text("密码输入框 Password field", "Password field"),
+            Self::SearchField => locale.text("搜索框 Search field", "Search field"),
         }
     }
 
@@ -218,6 +224,10 @@ impl StoryId {
             Self::PasswordField => locale.text(
                 "密码输入框：矢量 EyeMorph 眼睛斜线切穿变形与明文/密文切换。",
                 "Masked password field with EyeMorph vector slash reveal toggle.",
+            ),
+            Self::SearchField => locale.text(
+                "搜索框：前置高对比放大镜与预留 24px 槽位的弹簧清空按钮。",
+                "Search input with adaptive magnifier icon and spring-animated clear slot.",
             ),
         }
     }
