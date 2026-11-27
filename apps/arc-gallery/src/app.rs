@@ -26,12 +26,13 @@ use crate::stories::{
     hover_card::HoverCardStory, icon_morph::IconMorphStory, in_view_title::InViewTitleStory,
     input::InputStory, p0_motion::P0MotionStory, pagination::PaginationStory,
     password_field::PasswordFieldStory, popover::PopoverStory, progress::ProgressStory,
-    radio_cards::RadioCardsStory, radio_group::RadioGroupStory, search_field::SearchFieldStory,
-    segmented_control::SegmentedControlStory, skeleton::SkeletonStory, slot_text::SlotTextStory,
-    split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory,
-    text_morph::TextMorphStory, text_reveal::TextRevealStory, text_shimmer::TextShimmerStory,
-    textarea::TextareaStory, theme_switch::ThemeSwitchStory, toast_stack::ToastStackStory,
-    toggle_group::ToggleGroupStory, tooltip::TooltipStory, user_menu::UserMenuStory,
+    radio_cards::RadioCardsStory, radio_group::RadioGroupStory, scroll_area::ScrollAreaStory,
+    search_field::SearchFieldStory, segmented_control::SegmentedControlStory,
+    skeleton::SkeletonStory, slot_text::SlotTextStory, split_button::SplitButtonStory,
+    switch::SwitchStory, tabs::TabsStory, text_morph::TextMorphStory, text_reveal::TextRevealStory,
+    text_shimmer::TextShimmerStory, textarea::TextareaStory, theme_switch::ThemeSwitchStory,
+    toast_stack::ToastStackStory, toggle_group::ToggleGroupStory, tooltip::TooltipStory,
+    user_menu::UserMenuStory,
 };
 
 pub struct GalleryApp {
@@ -89,6 +90,7 @@ pub struct GalleryApp {
     pub accordion_story: Entity<AccordionStory>,
     pub expandable_card_story: Entity<ExpandableCardStory>,
     pub expandable_text_story: Entity<ExpandableTextStory>,
+    pub scroll_area_story: Entity<ScrollAreaStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -150,6 +152,7 @@ impl GalleryApp {
             accordion_story: cx.new(|_| AccordionStory::new()),
             expandable_card_story: cx.new(|_| ExpandableCardStory::new()),
             expandable_text_story: cx.new(|_| ExpandableTextStory::new()),
+            scroll_area_story: cx.new(|_| ScrollAreaStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -734,6 +737,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.expandable_text_story.clone()),
+            StoryId::ScrollArea => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.scroll_area_story.clone()),
         };
 
         let toc_items = [

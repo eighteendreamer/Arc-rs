@@ -35,6 +35,7 @@ pub mod popover;
 pub mod progress;
 pub mod radio_cards;
 pub mod radio_group;
+pub mod scroll_area;
 pub mod search_field;
 pub mod segmented_control;
 pub mod skeleton;
@@ -102,6 +103,7 @@ pub enum StoryId {
     Accordion,
     ExpandableCard,
     ExpandableText,
+    ScrollArea,
 }
 
 impl StoryId {
@@ -154,6 +156,7 @@ impl StoryId {
         StoryId::Accordion,
         StoryId::ExpandableCard,
         StoryId::ExpandableText,
+        StoryId::ScrollArea,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -206,6 +209,7 @@ impl StoryId {
             Self::Accordion => "story-accordion",
             Self::ExpandableCard => "story-expandable-card",
             Self::ExpandableText => "story-expandable-text",
+            Self::ScrollArea => "story-scroll-area",
         }
     }
 
@@ -259,6 +263,7 @@ impl StoryId {
             Self::Accordion => "P3",
             Self::ExpandableCard => "P3",
             Self::ExpandableText => "P3",
+            Self::ScrollArea => "P3",
         }
     }
 
@@ -318,6 +323,7 @@ impl StoryId {
             Self::ExpandableText => {
                 locale.text("可展开段落文本 Expandable text", "Expandable text")
             }
+            Self::ScrollArea => locale.text("边缘渐隐滚动区 Scroll area", "Scroll area"),
         }
     }
 
@@ -514,6 +520,10 @@ impl StoryId {
             Self::ExpandableText => locale.text(
                 "可展开段落文本：多行截断柔和渐隐、距离自适应缓动与等宽双标签交叉切换。",
                 "Expandable text: line-clamped soft fade, distance-scaled ease, and fixed-slot label crossfade.",
+            ),
+            Self::ScrollArea => locale.text(
+                "边缘渐隐滚动区：比例边缘渐隐遮罩、900ms 延迟隐藏细胶囊滚动条与横向滚轮。",
+                "Scroll area: proportional edge fades, 900ms lingering thin pill scrollbars, and horizontal wheel.",
             ),
         }
     }

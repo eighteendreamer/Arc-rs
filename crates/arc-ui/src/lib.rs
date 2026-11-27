@@ -36,6 +36,11 @@ pub use disclosure::expandable_text::{
     expandable_text_open_duration,
 };
 pub use disclosure::pagination::{Pagination, window_start};
+pub use disclosure::scroll_area::{
+    SCROLL_AREA_DEFAULT_FADE, SCROLL_AREA_DEFAULT_HIDE_DELAY_SECS, SCROLL_AREA_MIN_THUMB,
+    ScrollArea, ScrollAreaEdges, ScrollAreaOrientation, ScrollbarsVisibility,
+    scroll_area_edge_fades, scroll_area_thumb_metrics,
+};
 pub use disclosure::tabs::{TabItem, Tabs};
 pub use feedback::alert::{Alert, AlertTone};
 pub use feedback::badge::{Badge, BadgeColor, BadgeSize, BadgeTone};
