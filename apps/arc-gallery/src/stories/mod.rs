@@ -22,6 +22,7 @@ pub mod dialog;
 pub mod drawer;
 pub mod dropdown_menu;
 pub mod elastic_slider;
+pub mod expandable_card;
 pub mod hover_card;
 pub mod icon_morph;
 pub mod in_view_title;
@@ -98,6 +99,7 @@ pub enum StoryId {
     Drawer,
     BottomSheet,
     Accordion,
+    ExpandableCard,
 }
 
 impl StoryId {
@@ -148,6 +150,7 @@ impl StoryId {
         StoryId::Drawer,
         StoryId::BottomSheet,
         StoryId::Accordion,
+        StoryId::ExpandableCard,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -198,6 +201,7 @@ impl StoryId {
             Self::Drawer => "story-drawer",
             Self::BottomSheet => "story-bottom-sheet",
             Self::Accordion => "story-accordion",
+            Self::ExpandableCard => "story-expandable-card",
         }
     }
 
@@ -249,6 +253,7 @@ impl StoryId {
             Self::Drawer => "P3",
             Self::BottomSheet => "P3",
             Self::Accordion => "P3",
+            Self::ExpandableCard => "P3",
         }
     }
 
@@ -302,6 +307,9 @@ impl StoryId {
             Self::Drawer => locale.text("抽屉面板 Drawer", "Drawer"),
             Self::BottomSheet => locale.text("底部多挡面板 Bottom sheet", "Bottom sheet"),
             Self::Accordion => locale.text("手风琴折叠面板 Accordion", "Accordion"),
+            Self::ExpandableCard => {
+                locale.text("可展开形变卡片 Expandable card", "Expandable card")
+            }
         }
     }
 
@@ -490,6 +498,10 @@ impl StoryId {
             Self::Accordion => locale.text(
                 "手风琴折叠面板：零过冲高度弹簧、-6px 焦点拉升落位与 180° 尖角旋转。",
                 "Accordion: zero-overshoot height spring, -6px focus-pull answer settle, and 180° chevron rotation.",
+            ),
+            Self::ExpandableCard => locale.text(
+                "可展开形变卡片：宽高双轴真实尺寸弹簧、60ms 收起保持与固定内宽防重排。",
+                "Expandable card: 2-axis pixel width+height spring, 60ms close hold, and fixed inner layout.",
             ),
         }
     }

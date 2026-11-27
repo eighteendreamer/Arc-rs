@@ -26,6 +26,10 @@ pub use disclosure::accordion::{
     Accordion, AccordionItem, AccordionSize, accordion_content_sample,
 };
 pub use disclosure::breadcrumb::{Breadcrumb, BreadcrumbItem};
+pub use disclosure::expandable_card::{
+    CARD_CLOSE_HOLD_SECS, CARD_OPEN_CONTENT_DELAY_SECS, CARD_SETTLE_TIME_SECS, ExpandableCard,
+    expandable_card_box_target, expandable_card_content_opacity,
+};
 pub use disclosure::pagination::{Pagination, window_start};
 pub use disclosure::tabs::{TabItem, Tabs};
 pub use feedback::alert::{Alert, AlertTone};

@@ -22,15 +22,16 @@ use crate::stories::{
     button_group::ButtonGroupStory, checkbox::CheckboxStory, context_menu::ContextMenuStory,
     copy_button::CopyButtonStory, dialog::DialogStory, drawer::DrawerStory,
     dropdown_menu::DropdownMenuStory, elastic_slider::ElasticSliderStory,
-    hover_card::HoverCardStory, icon_morph::IconMorphStory, in_view_title::InViewTitleStory,
-    input::InputStory, p0_motion::P0MotionStory, pagination::PaginationStory,
-    password_field::PasswordFieldStory, popover::PopoverStory, progress::ProgressStory,
-    radio_cards::RadioCardsStory, radio_group::RadioGroupStory, search_field::SearchFieldStory,
-    segmented_control::SegmentedControlStory, skeleton::SkeletonStory, slot_text::SlotTextStory,
-    split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory,
-    text_morph::TextMorphStory, text_reveal::TextRevealStory, text_shimmer::TextShimmerStory,
-    textarea::TextareaStory, theme_switch::ThemeSwitchStory, toast_stack::ToastStackStory,
-    toggle_group::ToggleGroupStory, tooltip::TooltipStory, user_menu::UserMenuStory,
+    expandable_card::ExpandableCardStory, hover_card::HoverCardStory, icon_morph::IconMorphStory,
+    in_view_title::InViewTitleStory, input::InputStory, p0_motion::P0MotionStory,
+    pagination::PaginationStory, password_field::PasswordFieldStory, popover::PopoverStory,
+    progress::ProgressStory, radio_cards::RadioCardsStory, radio_group::RadioGroupStory,
+    search_field::SearchFieldStory, segmented_control::SegmentedControlStory,
+    skeleton::SkeletonStory, slot_text::SlotTextStory, split_button::SplitButtonStory,
+    switch::SwitchStory, tabs::TabsStory, text_morph::TextMorphStory, text_reveal::TextRevealStory,
+    text_shimmer::TextShimmerStory, textarea::TextareaStory, theme_switch::ThemeSwitchStory,
+    toast_stack::ToastStackStory, toggle_group::ToggleGroupStory, tooltip::TooltipStory,
+    user_menu::UserMenuStory,
 };
 
 pub struct GalleryApp {
@@ -86,6 +87,7 @@ pub struct GalleryApp {
     pub drawer_story: Entity<DrawerStory>,
     pub bottom_sheet_story: Entity<BottomSheetStory>,
     pub accordion_story: Entity<AccordionStory>,
+    pub expandable_card_story: Entity<ExpandableCardStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -145,6 +147,7 @@ impl GalleryApp {
             drawer_story: cx.new(|_| DrawerStory::new()),
             bottom_sheet_story: cx.new(|_| BottomSheetStory::new()),
             accordion_story: cx.new(|_| AccordionStory::new()),
+            expandable_card_story: cx.new(|_| ExpandableCardStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -717,6 +720,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.accordion_story.clone()),
+            StoryId::ExpandableCard => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.expandable_card_story.clone()),
         };
 
         let toc_items = [
