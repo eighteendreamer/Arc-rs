@@ -1,0 +1,16 @@
+[package]
+name = "arc-gallery"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gpui-kit.workspace = true
+arc-tokens.workspace = true
+arc-motion.workspace = true
+arc-ui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+gpui-kit = { version = "=0.11.0", features = ["test-support"] }

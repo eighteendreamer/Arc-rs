@@ -1,0 +1,30 @@
+# Arc-rs 移植进度清单
+
+> 以 `arc-rust-plan.md` 阶段顺序（P0 → P1 → P2 → …）为准；默认不做 P8 与 Pro。
+
+## P0 基建
+
+- [x] 工程骨架（workspace `Cargo.toml`、`rustfmt.toml`、`LICENSE`、`THIRD_PARTY_NOTICES.md`、`docs/porting/P0-DECISIONS.md`）
+- [x] `arc-tokens`（`foundation.css` + `motion-tokens.ts` + 亮暗/8 强调色 + GPUI Kit `motion_tokens` 同步 + 单测）
+- [x] `arc-motion`（12 项能力 + 慢放时钟 + 曲线追踪 + 单测）
+- [x] `arc-gallery`（左侧清单 + 右侧预览 + 参数面板 + 亮暗/强调色/减弱动画/0.25x 慢放开关）
+- [x] `tools/arc-ref`（Playwright 录屏/曲线提取脚本 + 像素/曲线比对脚本）
+- [x] P0 出口条件验证（Transform/Blur 结论、P1 样板依赖能力单测、gallery 与比对工具就绪）
+
+## P1 样板组件（4 个）
+
+- [ ] `switch` — Switch (`crates/arc-ui/src/inputs/switch.rs`)
+- [ ] `tabs` — Tabs (`crates/arc-ui/src/disclosure/tabs.rs`)
+- [ ] `elastic-slider` — Elastic slider (`crates/arc-ui/src/inputs/elastic_slider.rs`)
+- [ ] `toast-stack` — Toast stack (`crates/arc-ui/src/feedback/toast_stack.rs`)
+- [ ] P1 样板组件模板归档（`docs/porting/COMPONENT-TEMPLATE.md`）
+
+## P2–P7（待 P0 + P1 评审后按序推进）
+
+- P2 基础动作与轻量输入（34 个）：待启动
+- P3 浮层与展开（17 个）：待启动
+- P4 复杂输入（28 个）：待启动
+- P5 手势与反馈（10 个）：待启动
+- P6 数据展示与图表（28 个）：待启动
+- P7 桌面端区块（8 个）：待启动
+- P8 官网营销类区块（14 个）：按方案默认不做

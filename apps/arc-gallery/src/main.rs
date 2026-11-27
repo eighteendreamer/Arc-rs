@@ -1,0 +1,33 @@
+//! Ported from Arc (MIT) © 2026 Elia Kuratli
+//! Arc-rs interactive component gallery with theme, accent, reduced-motion, and 0.25x slow-mo controls.
+
+mod app;
+mod stories;
+
+use arc_tokens::{Accent, ThemeMode, install_arc_theme};
+use gpui_kit::{AppContext as _, Bounds, WindowBounds, WindowOptions, px, size};
+
+use crate::app::GalleryApp;
+
+fn main() {
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::Assets)
+        .run(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                    None,
+                    size(px(1200.0), px(780.0)),
+                    cx,
+                ))),
+                ..Default::default()
+            };
+
+            gpui_kit::open_window(options, cx, |window, cx| {
+                cx.new(|cx| GalleryApp::new(window, cx))
+            })
+            .expect("failed to open arc-gallery window");
+        });
+}

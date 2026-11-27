@@ -1,1 +1,7 @@
 Arc源码/
+/target/
+**/node_modules/
+tools/arc-ref/out/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,16 @@
+{
+  "name": "arc-ref",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Playwright reference capture and curve/pixel diff verification tool for Arc-rs",
+  "scripts": {
+    "capture": "node capture.mjs",
+    "compare": "node compare.mjs",
+    "verify-motion": "node compare.mjs --verify-motion"
+  },
+  "devDependencies": {
+    "playwright": "^1.52.0",
+    "pngjs": "^7.0.0"
+  }
+}
