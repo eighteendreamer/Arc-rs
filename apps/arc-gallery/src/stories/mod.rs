@@ -3,6 +3,7 @@
 
 use arc_tokens::Locale;
 
+pub mod action_button;
 pub mod button;
 pub mod elastic_slider;
 pub mod p0_motion;
@@ -18,6 +19,7 @@ pub enum StoryId {
     ElasticSlider,
     ToastStack,
     Button,
+    ActionButton,
 }
 
 impl StoryId {
@@ -28,6 +30,7 @@ impl StoryId {
         StoryId::ElasticSlider,
         StoryId::ToastStack,
         StoryId::Button,
+        StoryId::ActionButton,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -38,6 +41,7 @@ impl StoryId {
             Self::ElasticSlider => "story-elastic-slider",
             Self::ToastStack => "story-toast-stack",
             Self::Button => "story-button",
+            Self::ActionButton => "story-action-button",
         }
     }
 
@@ -49,6 +53,7 @@ impl StoryId {
             Self::ElasticSlider => "P1",
             Self::ToastStack => "P1",
             Self::Button => "P2",
+            Self::ActionButton => "P2",
         }
     }
 
@@ -60,6 +65,7 @@ impl StoryId {
             Self::ElasticSlider => locale.text("弹性滑块 Elastic slider", "Elastic slider"),
             Self::ToastStack => locale.text("通知堆叠 Toast stack", "Toast stack"),
             Self::Button => locale.text("按钮 Button", "Button"),
+            Self::ActionButton => locale.text("动作按钮 Action button", "Action button"),
         }
     }
 
@@ -88,6 +94,10 @@ impl StoryId {
             Self::Button => locale.text(
                 "按宽度自适应按压缩放、spring.morph 文案宽度变形与保焦点加载指示器。",
                 "Adaptive press scale, spring.morph width transitions, and focus-preserving loader.",
+            ),
+            Self::ActionButton => locale.text(
+                "三态流转（箭头 → 旋转弧 → 手绘勾选）、0.24s 临界阻尼宽度变形与自动复位。",
+                "Idle -> Pending -> DrawnCheck cycle with 0.24s width morph and auto-reset.",
             ),
         }
     }

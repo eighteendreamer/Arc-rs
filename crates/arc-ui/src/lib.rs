@@ -6,6 +6,7 @@ pub mod disclosure;
 pub mod feedback;
 pub mod inputs;
 
+pub use actions::action_button::{ActionButton, ActionButtonState};
 pub use actions::button::{Button, ButtonSize, ButtonVariant};
 pub use disclosure::tabs::{TabItem, Tabs};
 pub use feedback::toast_stack::{
