@@ -19,7 +19,7 @@ use crate::stories::{
     button_group::ButtonGroupStory, checkbox::CheckboxStory, copy_button::CopyButtonStory,
     elastic_slider::ElasticSliderStory, icon_morph::IconMorphStory, input::InputStory,
     p0_motion::P0MotionStory, radio_cards::RadioCardsStory, radio_group::RadioGroupStory,
-    split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory,
+    split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory, textarea::TextareaStory,
     theme_switch::ThemeSwitchStory, toast_stack::ToastStackStory,
 };
 
@@ -47,6 +47,7 @@ pub struct GalleryApp {
     pub radio_group_story: Entity<RadioGroupStory>,
     pub radio_cards_story: Entity<RadioCardsStory>,
     pub input_story: Entity<InputStory>,
+    pub textarea_story: Entity<TextareaStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -77,6 +78,7 @@ impl GalleryApp {
             radio_group_story: cx.new(|_| RadioGroupStory::new()),
             radio_cards_story: cx.new(|_| RadioCardsStory::new()),
             input_story: cx.new(|cx| InputStory::new(window, cx)),
+            textarea_story: cx.new(|cx| TextareaStory::new(window, cx)),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -468,6 +470,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.input_story.clone()),
+            StoryId::Textarea => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.textarea_story.clone()),
         };
 
         let toc_items = [

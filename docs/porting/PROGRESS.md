@@ -19,7 +19,7 @@
 - [x] `toast-stack` — Toast stack (`crates/arc-ui/src/feedback/toast_stack.rs`)
 - [x] P1 样板组件模板归档（`docs/porting/COMPONENT-TEMPLATE.md`）
 
-## P2 基础动作与轻量输入（进行中：15 / 34）
+## P2 基础动作与轻量输入（进行中：16 / 34）
 
 - [x] `button` — Button (`crates/arc-ui/src/actions/button.rs`)
 - [x] `action-button` — Action button (`crates/arc-ui/src/actions/action_button.rs`)
@@ -36,6 +36,7 @@
 - [x] `radio-group` — Radio group (`crates/arc-ui/src/inputs/radio_group.rs`)
 - [x] `radio-cards` — Radio cards (`crates/arc-ui/src/inputs/radio_cards.rs`)
 - [x] `input` — Input (`crates/arc-ui/src/inputs/input.rs`)
+- [x] `textarea` — Textarea (`crates/arc-ui/src/inputs/textarea.rs`)
 
 ## P3–P7（按序推进）
 

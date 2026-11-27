@@ -29,3 +29,4 @@ pub use inputs::input::Input;
 pub use inputs::radio_cards::{RadioCardOption, RadioCards, RadioCardsLayout};
 pub use inputs::radio_group::{RadioGroup, RadioOption};
 pub use inputs::switch::Switch;
+pub use inputs::textarea::Textarea;

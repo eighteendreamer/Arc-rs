@@ -18,6 +18,7 @@ pub mod radio_group;
 pub mod split_button;
 pub mod switch;
 pub mod tabs;
+pub mod textarea;
 pub mod theme_switch;
 pub mod toast_stack;
 
@@ -40,6 +41,7 @@ pub enum StoryId {
     RadioGroup,
     RadioCards,
     Input,
+    Textarea,
 }
 
 impl StoryId {
@@ -61,6 +63,7 @@ impl StoryId {
         StoryId::RadioGroup,
         StoryId::RadioCards,
         StoryId::Input,
+        StoryId::Textarea,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -82,6 +85,7 @@ impl StoryId {
             Self::RadioGroup => "story-radio-group",
             Self::RadioCards => "story-radio-cards",
             Self::Input => "story-input",
+            Self::Textarea => "story-textarea",
         }
     }
 
@@ -104,6 +108,7 @@ impl StoryId {
             Self::RadioGroup => "P2",
             Self::RadioCards => "P2",
             Self::Input => "P2",
+            Self::Textarea => "P2",
         }
     }
 
@@ -126,6 +131,7 @@ impl StoryId {
             Self::RadioGroup => locale.text("单选框组 Radio group", "Radio group"),
             Self::RadioCards => locale.text("单选卡片 Radio cards", "Radio cards"),
             Self::Input => locale.text("单行输入框 Input", "Input"),
+            Self::Textarea => locale.text("多行文本框 Textarea", "Textarea"),
         }
     }
 
@@ -198,6 +204,10 @@ impl StoryId {
             Self::Input => locale.text(
                 "单行输入框：基于 GPUI Kit InputState，零抖动聚焦描边与弹簧展开错误提示。",
                 "Single-line text input with border focus response and spring-animated helper/error copy.",
+            ),
+            Self::Textarea => locale.text(
+                "多行文本框：110px 最小高度、软换行编辑与共享 FieldMessage 弹簧提示行。",
+                "Multi-line textarea with 110px default height, soft wrap, and animated field messages.",
             ),
         }
     }

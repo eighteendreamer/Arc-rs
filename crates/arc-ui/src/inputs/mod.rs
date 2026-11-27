@@ -8,3 +8,4 @@ pub mod input;
 pub mod radio_cards;
 pub mod radio_group;
 pub mod switch;
+pub mod textarea;
