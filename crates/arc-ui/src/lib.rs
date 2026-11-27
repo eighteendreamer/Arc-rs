@@ -6,6 +6,7 @@ pub mod data;
 pub mod disclosure;
 pub mod feedback;
 pub mod inputs;
+pub mod overlay;
 pub mod text;
 
 pub use actions::action_button::{ActionButton, ActionButtonState};
@@ -44,6 +45,8 @@ pub use inputs::segmented_control::{Segment, SegmentedControl};
 pub use inputs::switch::Switch;
 pub use inputs::textarea::Textarea;
 pub use inputs::toggle_group::{ToggleGroup, ToggleGroupItem, ToggleGroupSize, ToggleGroupType};
+pub use overlay::install as install_overlay_layer;
+pub use overlay::tooltip::{ArcOverlay, ArcTooltip, TooltipMachine, TooltipSide, TooltipVisual};
 pub use text::animated_counter::{
     AnimatedCounter, CounterPart, counter_parts, counter_text, glyph_alpha, wheel_offset,
 };

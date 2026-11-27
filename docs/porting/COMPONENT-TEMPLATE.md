@@ -5,7 +5,9 @@
 ## 1. 文件头与模块路径
 
 - registry id 转 `snake_case`：`elastic-slider` → `crates/arc-ui/src/<category>/elastic_slider.rs`。
-- 分类目录：`actions/`、`inputs/`、`disclosure/`、`feedback/`、`data/`、`text/`、`blocks/`。
+- 分类目录：`actions/`、`inputs/`、`disclosure/`、`feedback/`、`data/`、`text/`、`overlay/`、`blocks/`。
+  `overlay/` 为 P3 起的浮层分类（tooltip / popover / 菜单 / dialog），浮层统一由窗口级 `ArcOverlay`
+  （`gpui_kit::base::Root` 插件，`arc_ui::install_overlay_layer(cx)` 注册）绘制，组件内不自建 portal。
 - 文件头必须保留 MIT 署名与上游路径对照：
 
 ```rust

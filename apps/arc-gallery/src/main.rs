@@ -17,6 +17,8 @@ fn main() {
         .with_assets(gpui_kit::assets::AllAssets)
         .run(|cx| {
             gpui_kit::init(cx);
+            // Window-level float layer (tooltips now; popovers and menus in P3).
+            arc_ui::install_overlay_layer(cx);
             // Crisper glyphs on Windows: the platform default is grayscale AA, which reads as
             // blurry for 12–14px CJK copy on a 1.5x display.
             #[cfg(target_os = "windows")]

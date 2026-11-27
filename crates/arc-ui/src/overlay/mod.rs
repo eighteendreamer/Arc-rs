@@ -1,0 +1,41 @@
+//! Ported from Arc (MIT) © 2026 Elia Kuratli
+//! Overlay components (`tooltip`, later `popover`, menus, dialogs).
+//!
+//! Arc puts every float in a portal; GPUI needs a window-level layer for that. [`ArcOverlay`] is a
+//! `gpui_kit::base::Root` plugin that owns all floats and is installed once per application with
+//! [`install`]. Triggers look it up through the window root, so any component can request a float
+//! without owning one.
+
+pub mod tooltip;
+
+pub use tooltip::{ArcOverlay, ArcTooltip, TooltipMachine, TooltipSide, TooltipVisual};
+
+use gpui_kit::{App, Context, Window, base::Root};
+
+/// Registers the Arc overlay layer on every window opened afterwards.
+///
+/// Call once at startup, before opening windows (the gallery does this in `main`).
+pub fn install(cx: &mut App) {
+    Root::register_plugin::<ArcOverlay>(cx, ArcOverlay::new);
+}
+
+/// Looks up the registered overlay layer for the given window.
+pub fn overlay_for(window: &Window, cx: &App) -> Option<gpui_kit::Entity<ArcOverlay>> {
+    window
+        .root::<Root>()
+        .flatten()?
+        .read(cx)
+        .plugin::<ArcOverlay>()
+}
+
+/// Convenience for triggers: runs `f` against this window's overlay layer.
+pub fn with_overlay(
+    window: &mut Window,
+    cx: &mut App,
+    f: impl FnOnce(&mut ArcOverlay, &mut Context<ArcOverlay>),
+) {
+    let Some(overlay) = overlay_for(window, cx) else {
+        return;
+    };
+    overlay.update(cx, f);
+}

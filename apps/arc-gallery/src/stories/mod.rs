@@ -39,6 +39,7 @@ pub mod textarea;
 pub mod theme_switch;
 pub mod toast_stack;
 pub mod toggle_group;
+pub mod tooltip;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum StoryId {
@@ -78,6 +79,7 @@ pub enum StoryId {
     TextShimmer,
     TextMorph,
     InViewTitle,
+    Tooltip,
 }
 
 impl StoryId {
@@ -118,6 +120,7 @@ impl StoryId {
         StoryId::TextShimmer,
         StoryId::TextMorph,
         StoryId::InViewTitle,
+        StoryId::Tooltip,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -158,6 +161,7 @@ impl StoryId {
             Self::TextShimmer => "story-text-shimmer",
             Self::TextMorph => "story-text-morph",
             Self::InViewTitle => "story-in-view-title",
+            Self::Tooltip => "story-tooltip",
         }
     }
 
@@ -199,6 +203,7 @@ impl StoryId {
             Self::TextShimmer => "P2",
             Self::TextMorph => "P2",
             Self::InViewTitle => "P2",
+            Self::Tooltip => "P3",
         }
     }
 
@@ -242,6 +247,7 @@ impl StoryId {
             Self::TextShimmer => locale.text("状态扫光 Text shimmer", "Text shimmer"),
             Self::TextMorph => locale.text("文字形变 Text morph", "Text morph"),
             Self::InViewTitle => locale.text("入场标题 In-view title", "In-view title"),
+            Self::Tooltip => locale.text("工具提示 Tooltip", "Tooltip"),
         }
     }
 
@@ -390,6 +396,10 @@ impl StoryId {
             Self::InViewTitle => locale.text(
                 "入场标题：滚动到 45% 可见时按 5 种方式揭示一次。",
                 "In-view title: reveals once at 45% visibility in five styles.",
+            ),
+            Self::Tooltip => locale.text(
+                "工具提示：悬停 250ms 浮起，相邻触发器共享 300ms 预热窗口。",
+                "Tooltip: lifts after a 250ms hover; neighbours share a 300ms warm window.",
             ),
         }
     }

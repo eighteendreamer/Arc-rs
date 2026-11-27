@@ -57,9 +57,16 @@
 - [x] `in-view-title` — In-view title (`crates/arc-ui/src/text/in_view_title.rs`)
 - [x] P2 全部 34 个组件完成（`text/` 目录新增 6 个文本动效组件）
 
-## P3–P7（按序推进）
+## P3 浮层与展开（进行中：1 / 17）
 
-- P3 浮层与展开（17 个）：待启动（P2 已于 2026-11-27 完成）
+- [x] `tooltip` — Tooltip (`crates/arc-ui/src/overlay/tooltip.rs`)
+- [ ] 其余 16 个（`popover` 起）
+
+### P3 基建
+
+- [x] `ArcOverlay`：窗口级浮层层，作为 `gpui_kit::base::Root` 插件注册（`arc_ui::install_overlay_layer(cx)`），所有浮层共用，避免每个组件各造一套 portal。
+
+## P4–P7（按序推进）
 - P4 复杂输入（28 个）：待启动
 - P5 手势与反馈（10 个）：待启动
 - P6 数据展示与图表（28 个）：待启动
