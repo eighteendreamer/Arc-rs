@@ -7,6 +7,7 @@
 //! without owning one.
 
 pub mod context_menu;
+pub mod dialog;
 pub mod dropdown_menu;
 pub mod hover_card;
 pub mod popover;
@@ -14,6 +15,9 @@ pub mod tooltip;
 pub mod user_menu;
 
 pub use context_menu::{ContextMenu, ContextMenuItem};
+pub use dialog::{
+    ArcDialog, DIALOG_MAX_WIDTH, DIALOG_VIEWPORT_MARGIN, dialog_card_y_offset, swap_text_sample,
+};
 pub use dropdown_menu::{DropdownItem, DropdownMenu};
 pub use hover_card::{
     ArcHoverCard, HoverCardAlign, HoverCardProfile, HoverCardSide, HoverCardStat,

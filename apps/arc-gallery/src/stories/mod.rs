@@ -16,6 +16,7 @@ pub mod button_group;
 pub mod checkbox;
 pub mod context_menu;
 pub mod copy_button;
+pub mod dialog;
 pub mod dropdown_menu;
 pub mod elastic_slider;
 pub mod hover_card;
@@ -90,6 +91,7 @@ pub enum StoryId {
     DropdownMenu,
     ContextMenu,
     UserMenu,
+    Dialog,
 }
 
 impl StoryId {
@@ -136,6 +138,7 @@ impl StoryId {
         StoryId::DropdownMenu,
         StoryId::ContextMenu,
         StoryId::UserMenu,
+        StoryId::Dialog,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -182,6 +185,7 @@ impl StoryId {
             Self::DropdownMenu => "story-dropdown-menu",
             Self::ContextMenu => "story-context-menu",
             Self::UserMenu => "story-user-menu",
+            Self::Dialog => "story-dialog",
         }
     }
 
@@ -229,6 +233,7 @@ impl StoryId {
             Self::DropdownMenu => "P3",
             Self::ContextMenu => "P3",
             Self::UserMenu => "P3",
+            Self::Dialog => "P3",
         }
     }
 
@@ -278,6 +283,7 @@ impl StoryId {
             Self::DropdownMenu => locale.text("下拉菜单 Dropdown menu", "Dropdown menu"),
             Self::ContextMenu => locale.text("上下文菜单 Context menu", "Context menu"),
             Self::UserMenu => locale.text("用户菜单 User menu", "User menu"),
+            Self::Dialog => locale.text("对话框 Dialog", "Dialog"),
         }
     }
 
@@ -450,6 +456,10 @@ impl StoryId {
             Self::UserMenu => locale.text(
                 "用户菜单：颜色+形状变形状态点、内联状态/主题三段切换与退出登录状态。",
                 "User menu: shape+colour presence dot, inline status/theme switches, and sign-out loader.",
+            ),
+            Self::Dialog => locale.text(
+                "对话框：220ms 遮罩渐显、spring.smooth 8px 浮起卡片与 SwapText 标题切换。",
+                "Dialog: 220ms backdrop fade, spring.smooth 8px card rise, and SwapText header morph.",
             ),
         }
     }

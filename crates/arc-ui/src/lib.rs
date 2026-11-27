@@ -46,6 +46,9 @@ pub use inputs::switch::Switch;
 pub use inputs::textarea::Textarea;
 pub use inputs::toggle_group::{ToggleGroup, ToggleGroupItem, ToggleGroupSize, ToggleGroupType};
 pub use overlay::context_menu::{ContextMenu, ContextMenuItem};
+pub use overlay::dialog::{
+    ArcDialog, DIALOG_MAX_WIDTH, DIALOG_VIEWPORT_MARGIN, dialog_card_y_offset, swap_text_sample,
+};
 pub use overlay::dropdown_menu::{DropdownItem, DropdownMenu};
 pub use overlay::hover_card::{
     ArcHoverCard, HoverCardAlign, HoverCardProfile, HoverCardSide, HoverCardStat,

@@ -19,7 +19,7 @@ use crate::stories::{
     animated_counter::AnimatedCounterStory, avatar::AvatarStory, avatar_group::AvatarGroupStory,
     badge::BadgeStory, breadcrumb::BreadcrumbStory, button::ButtonStory,
     button_group::ButtonGroupStory, checkbox::CheckboxStory, context_menu::ContextMenuStory,
-    copy_button::CopyButtonStory, dropdown_menu::DropdownMenuStory,
+    copy_button::CopyButtonStory, dialog::DialogStory, dropdown_menu::DropdownMenuStory,
     elastic_slider::ElasticSliderStory, hover_card::HoverCardStory, icon_morph::IconMorphStory,
     in_view_title::InViewTitleStory, input::InputStory, p0_motion::P0MotionStory,
     pagination::PaginationStory, password_field::PasswordFieldStory, popover::PopoverStory,
@@ -81,6 +81,7 @@ pub struct GalleryApp {
     pub dropdown_menu_story: Entity<DropdownMenuStory>,
     pub context_menu_story: Entity<ContextMenuStory>,
     pub user_menu_story: Entity<UserMenuStory>,
+    pub dialog_story: Entity<DialogStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -136,6 +137,7 @@ impl GalleryApp {
             dropdown_menu_story: cx.new(|_| DropdownMenuStory::new()),
             context_menu_story: cx.new(|_| ContextMenuStory::new()),
             user_menu_story: cx.new(|_| UserMenuStory::new()),
+            dialog_story: cx.new(|_| DialogStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -684,6 +686,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.user_menu_story.clone()),
+            StoryId::Dialog => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.dialog_story.clone()),
         };
 
         let toc_items = [
