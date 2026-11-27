@@ -17,6 +17,11 @@ pub use actions::button_group::{
     ButtonGroupSize, ButtonGroupVariant,
 };
 pub use actions::copy_button::{CopyButton, CopyButtonVariant, CopyFeedbackState};
+pub use actions::floating_button_group::{
+    FBG_APPEAR_SCALE, FBG_PRESS_SCALE, FloatingButtonGroup, FloatingButtonGroupAction,
+    FloatingButtonGroupItem, FloatingButtonGroupOrientation, FloatingButtonGroupSize,
+    FloatingButtonGroupVariant, fbg_highlight_target_scale, fbg_reserved_content_width,
+};
 pub use actions::icon_morph::{ChevronPointing, IconMorph, IconMorphName};
 pub use actions::split_button::{SplitButton, SplitButtonAction, SplitButtonVariant};
 pub use actions::theme_switch::{ThemeSwitch, ThemeSwitchVariant};

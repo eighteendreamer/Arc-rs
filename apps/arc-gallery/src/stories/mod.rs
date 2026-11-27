@@ -24,6 +24,7 @@ pub mod dropdown_menu;
 pub mod elastic_slider;
 pub mod expandable_card;
 pub mod expandable_text;
+pub mod floating_button_group;
 pub mod hover_card;
 pub mod icon_morph;
 pub mod in_view_title;
@@ -106,6 +107,7 @@ pub enum StoryId {
     ExpandableText,
     ScrollArea,
     ResizablePanels,
+    FloatingButtonGroup,
 }
 
 impl StoryId {
@@ -160,6 +162,7 @@ impl StoryId {
         StoryId::ExpandableText,
         StoryId::ScrollArea,
         StoryId::ResizablePanels,
+        StoryId::FloatingButtonGroup,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -214,6 +217,7 @@ impl StoryId {
             Self::ExpandableText => "story-expandable-text",
             Self::ScrollArea => "story-scroll-area",
             Self::ResizablePanels => "story-resizable-panels",
+            Self::FloatingButtonGroup => "story-floating-button-group",
         }
     }
 
@@ -269,6 +273,7 @@ impl StoryId {
             Self::ExpandableText => "P3",
             Self::ScrollArea => "P3",
             Self::ResizablePanels => "P3",
+            Self::FloatingButtonGroup => "P3",
         }
     }
 
@@ -331,6 +336,9 @@ impl StoryId {
             Self::ScrollArea => locale.text("边缘渐隐滚动区 Scroll area", "Scroll area"),
             Self::ResizablePanels => {
                 locale.text("可调分栏面板 Resizable panels", "Resizable panels")
+            }
+            Self::FloatingButtonGroup => {
+                locale.text("浮动按钮组 Floating button group", "Floating button group")
             }
         }
     }
@@ -536,6 +544,10 @@ impl StoryId {
             Self::ResizablePanels => locale.text(
                 "可调分栏面板：1:1 分隔线拖拽、44px 越界橡胶阻力、可折叠恢复舌片与双击重置。",
                 "Resizable panels: 1:1 divider drag, 44px rubber resistance, collapsible restore tabs, and double-click reset.",
+            ),
+            Self::FloatingButtonGroup => locale.text(
+                "浮动按钮组：有间距轻柔托盘、共享 spring.morph 滑行高亮、按压 0.965 微缩与固定宽度文案切换。",
+                "Floating button group: spaced tray with shared spring.morph highlight, 0.965 press scale, and fixed-slot label swap.",
             ),
         }
     }
