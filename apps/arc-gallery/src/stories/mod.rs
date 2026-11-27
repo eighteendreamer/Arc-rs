@@ -24,6 +24,7 @@ pub mod dropdown_menu;
 pub mod elastic_slider;
 pub mod expandable_card;
 pub mod expandable_text;
+pub mod expanding_button_group;
 pub mod floating_button_group;
 pub mod hover_card;
 pub mod icon_morph;
@@ -108,6 +109,7 @@ pub enum StoryId {
     ScrollArea,
     ResizablePanels,
     FloatingButtonGroup,
+    ExpandingButtonGroup,
 }
 
 impl StoryId {
@@ -163,6 +165,7 @@ impl StoryId {
         StoryId::ScrollArea,
         StoryId::ResizablePanels,
         StoryId::FloatingButtonGroup,
+        StoryId::ExpandingButtonGroup,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -218,6 +221,7 @@ impl StoryId {
             Self::ScrollArea => "story-scroll-area",
             Self::ResizablePanels => "story-resizable-panels",
             Self::FloatingButtonGroup => "story-floating-button-group",
+            Self::ExpandingButtonGroup => "story-expanding-button-group",
         }
     }
 
@@ -274,6 +278,7 @@ impl StoryId {
             Self::ScrollArea => "P3",
             Self::ResizablePanels => "P3",
             Self::FloatingButtonGroup => "P3",
+            Self::ExpandingButtonGroup => "P3",
         }
     }
 
@@ -340,6 +345,10 @@ impl StoryId {
             Self::FloatingButtonGroup => {
                 locale.text("浮动按钮组 Floating button group", "Floating button group")
             }
+            Self::ExpandingButtonGroup => locale.text(
+                "可展开按钮组 Expanding button group",
+                "Expanding button group",
+            ),
         }
     }
 
@@ -548,6 +557,10 @@ impl StoryId {
             Self::FloatingButtonGroup => locale.text(
                 "浮动按钮组：有间距轻柔托盘、共享 spring.morph 滑行高亮、按压 0.965 微缩与固定宽度文案切换。",
                 "Floating button group: spaced tray with shared spring.morph highlight, 0.965 press scale, and fixed-slot label swap.",
+            ),
+            Self::ExpandingButtonGroup => locale.text(
+                "可展开按钮组：常驻单枚展开胶囊、悬停 spring.morph 宽度交替与原地手绘对勾确认。",
+                "Expanding button group: one action always expanded, hover width morphing, and inline drawn-check confirmation.",
             ),
         }
     }

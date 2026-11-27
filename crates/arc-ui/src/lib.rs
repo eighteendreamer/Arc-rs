@@ -17,6 +17,11 @@ pub use actions::button_group::{
     ButtonGroupSize, ButtonGroupVariant,
 };
 pub use actions::copy_button::{CopyButton, CopyButtonVariant, CopyFeedbackState};
+pub use actions::expanding_button_group::{
+    EBG_DEFAULT_CONFIRM_SECS, EBG_HYSTERESIS_PX, ExpandingButtonGroup, ExpandingButtonGroupItem,
+    ExpandingButtonGroupSize, ExpandingButtonGroupTone, ExpandingButtonMetrics,
+    ebg_item_target_width, ebg_resolve_expanded_id, ebg_slot_text_width,
+};
 pub use actions::floating_button_group::{
     FBG_APPEAR_SCALE, FBG_PRESS_SCALE, FloatingButtonGroup, FloatingButtonGroupAction,
     FloatingButtonGroupItem, FloatingButtonGroupOrientation, FloatingButtonGroupSize,

@@ -23,6 +23,7 @@ use crate::stories::{
     copy_button::CopyButtonStory, dialog::DialogStory, drawer::DrawerStory,
     dropdown_menu::DropdownMenuStory, elastic_slider::ElasticSliderStory,
     expandable_card::ExpandableCardStory, expandable_text::ExpandableTextStory,
+    expanding_button_group::ExpandingButtonGroupStory,
     floating_button_group::FloatingButtonGroupStory, hover_card::HoverCardStory,
     icon_morph::IconMorphStory, in_view_title::InViewTitleStory, input::InputStory,
     p0_motion::P0MotionStory, pagination::PaginationStory, password_field::PasswordFieldStory,
@@ -94,6 +95,7 @@ pub struct GalleryApp {
     pub scroll_area_story: Entity<ScrollAreaStory>,
     pub resizable_panels_story: Entity<ResizablePanelsStory>,
     pub floating_button_group_story: Entity<FloatingButtonGroupStory>,
+    pub expanding_button_group_story: Entity<ExpandingButtonGroupStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -158,6 +160,7 @@ impl GalleryApp {
             scroll_area_story: cx.new(|_| ScrollAreaStory::new()),
             resizable_panels_story: cx.new(|_| ResizablePanelsStory::new()),
             floating_button_group_story: cx.new(|_| FloatingButtonGroupStory::new()),
+            expanding_button_group_story: cx.new(|_| ExpandingButtonGroupStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -760,6 +763,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.floating_button_group_story.clone()),
+            StoryId::ExpandingButtonGroup => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.expanding_button_group_story.clone()),
         };
 
         let toc_items = [
