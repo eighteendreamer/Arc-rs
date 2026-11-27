@@ -26,6 +26,7 @@ pub use gpui_kit::component::input::{InputState, TextareaState};
 pub use inputs::checkbox::{Checkbox, CheckboxState};
 pub use inputs::elastic_slider::{ElasticSlider, ElasticSliderMark};
 pub use inputs::input::Input;
+pub use inputs::password_field::PasswordField;
 pub use inputs::radio_cards::{RadioCardOption, RadioCards, RadioCardsLayout};
 pub use inputs::radio_group::{RadioGroup, RadioOption};
 pub use inputs::switch::Switch;

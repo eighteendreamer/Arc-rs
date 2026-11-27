@@ -18,9 +18,10 @@ use crate::stories::{
     StoryId, action_button::ActionButtonStory, action_swap::ActionSwapStory, button::ButtonStory,
     button_group::ButtonGroupStory, checkbox::CheckboxStory, copy_button::CopyButtonStory,
     elastic_slider::ElasticSliderStory, icon_morph::IconMorphStory, input::InputStory,
-    p0_motion::P0MotionStory, radio_cards::RadioCardsStory, radio_group::RadioGroupStory,
-    split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory, textarea::TextareaStory,
-    theme_switch::ThemeSwitchStory, toast_stack::ToastStackStory,
+    p0_motion::P0MotionStory, password_field::PasswordFieldStory, radio_cards::RadioCardsStory,
+    radio_group::RadioGroupStory, split_button::SplitButtonStory, switch::SwitchStory,
+    tabs::TabsStory, textarea::TextareaStory, theme_switch::ThemeSwitchStory,
+    toast_stack::ToastStackStory,
 };
 
 pub struct GalleryApp {
@@ -48,6 +49,7 @@ pub struct GalleryApp {
     pub radio_cards_story: Entity<RadioCardsStory>,
     pub input_story: Entity<InputStory>,
     pub textarea_story: Entity<TextareaStory>,
+    pub password_field_story: Entity<PasswordFieldStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -79,6 +81,7 @@ impl GalleryApp {
             radio_cards_story: cx.new(|_| RadioCardsStory::new()),
             input_story: cx.new(|cx| InputStory::new(window, cx)),
             textarea_story: cx.new(|cx| TextareaStory::new(window, cx)),
+            password_field_story: cx.new(|cx| PasswordFieldStory::new(window, cx)),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -476,6 +479,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.textarea_story.clone()),
+            StoryId::PasswordField => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.password_field_story.clone()),
         };
 
         let toc_items = [

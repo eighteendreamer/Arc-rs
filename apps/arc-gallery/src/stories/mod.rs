@@ -13,6 +13,7 @@ pub mod elastic_slider;
 pub mod icon_morph;
 pub mod input;
 pub mod p0_motion;
+pub mod password_field;
 pub mod radio_cards;
 pub mod radio_group;
 pub mod split_button;
@@ -42,6 +43,7 @@ pub enum StoryId {
     RadioCards,
     Input,
     Textarea,
+    PasswordField,
 }
 
 impl StoryId {
@@ -64,6 +66,7 @@ impl StoryId {
         StoryId::RadioCards,
         StoryId::Input,
         StoryId::Textarea,
+        StoryId::PasswordField,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -86,6 +89,7 @@ impl StoryId {
             Self::RadioCards => "story-radio-cards",
             Self::Input => "story-input",
             Self::Textarea => "story-textarea",
+            Self::PasswordField => "story-password-field",
         }
     }
 
@@ -109,6 +113,7 @@ impl StoryId {
             Self::RadioCards => "P2",
             Self::Input => "P2",
             Self::Textarea => "P2",
+            Self::PasswordField => "P2",
         }
     }
 
@@ -132,6 +137,7 @@ impl StoryId {
             Self::RadioCards => locale.text("单选卡片 Radio cards", "Radio cards"),
             Self::Input => locale.text("单行输入框 Input", "Input"),
             Self::Textarea => locale.text("多行文本框 Textarea", "Textarea"),
+            Self::PasswordField => locale.text("密码输入框 Password field", "Password field"),
         }
     }
 
@@ -208,6 +214,10 @@ impl StoryId {
             Self::Textarea => locale.text(
                 "多行文本框：110px 最小高度、软换行编辑与共享 FieldMessage 弹簧提示行。",
                 "Multi-line textarea with 110px default height, soft wrap, and animated field messages.",
+            ),
+            Self::PasswordField => locale.text(
+                "密码输入框：矢量 EyeMorph 眼睛斜线切穿变形与明文/密文切换。",
+                "Masked password field with EyeMorph vector slash reveal toggle.",
             ),
         }
     }
