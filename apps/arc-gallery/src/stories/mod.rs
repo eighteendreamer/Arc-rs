@@ -5,6 +5,7 @@ use arc_tokens::Locale;
 
 pub mod action_button;
 pub mod button;
+pub mod button_group;
 pub mod copy_button;
 pub mod elastic_slider;
 pub mod p0_motion;
@@ -24,6 +25,7 @@ pub enum StoryId {
     ActionButton,
     CopyButton,
     SplitButton,
+    ButtonGroup,
 }
 
 impl StoryId {
@@ -37,6 +39,7 @@ impl StoryId {
         StoryId::ActionButton,
         StoryId::CopyButton,
         StoryId::SplitButton,
+        StoryId::ButtonGroup,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -50,6 +53,7 @@ impl StoryId {
             Self::ActionButton => "story-action-button",
             Self::CopyButton => "story-copy-button",
             Self::SplitButton => "story-split-button",
+            Self::ButtonGroup => "story-button-group",
         }
     }
 
@@ -64,6 +68,7 @@ impl StoryId {
             Self::ActionButton => "P2",
             Self::CopyButton => "P2",
             Self::SplitButton => "P2",
+            Self::ButtonGroup => "P2",
         }
     }
 
@@ -78,6 +83,7 @@ impl StoryId {
             Self::ActionButton => locale.text("动作按钮 Action button", "Action button"),
             Self::CopyButton => locale.text("复制按钮 Copy button", "Copy button"),
             Self::SplitButton => locale.text("分裂按钮 Split button", "Split button"),
+            Self::ButtonGroup => locale.text("按钮组 Button group", "Button group"),
         }
     }
 
@@ -118,6 +124,10 @@ impl StoryId {
             Self::SplitButton => locale.text(
                 "主动作 + 下拉菜单合体胶囊：主区缩放变形、锚定菜单错层展开与键盘导航。",
                 "Joined primary + dropdown pill with morphing primary half and staggered floating menu.",
+            ),
+            Self::ButtonGroup => locale.text(
+                "共享表面按钮组：单枚弹簧滑行高亮胶囊、相邻分隔线退让与尾部溢出菜单。",
+                "Shared-surface group with travelling FLIP highlight pill, quiet dividers, and overflow menu.",
             ),
         }
     }

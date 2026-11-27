@@ -8,6 +8,10 @@ pub mod inputs;
 
 pub use actions::action_button::{ActionButton, ActionButtonState};
 pub use actions::button::{Button, ButtonSize, ButtonVariant};
+pub use actions::button_group::{
+    ButtonGroup, ButtonGroupItem, ButtonGroupMenu, ButtonGroupMenuItem, ButtonGroupOrientation,
+    ButtonGroupSize, ButtonGroupVariant,
+};
 pub use actions::copy_button::{CopyButton, CopyButtonVariant, CopyFeedbackState};
 pub use actions::split_button::{SplitButton, SplitButtonAction, SplitButtonVariant};
 pub use disclosure::tabs::{TabItem, Tabs};
