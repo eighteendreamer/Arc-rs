@@ -26,7 +26,8 @@ use crate::stories::{
     hover_card::HoverCardStory, icon_morph::IconMorphStory, in_view_title::InViewTitleStory,
     input::InputStory, p0_motion::P0MotionStory, pagination::PaginationStory,
     password_field::PasswordFieldStory, popover::PopoverStory, progress::ProgressStory,
-    radio_cards::RadioCardsStory, radio_group::RadioGroupStory, scroll_area::ScrollAreaStory,
+    radio_cards::RadioCardsStory, radio_group::RadioGroupStory,
+    resizable_panels::ResizablePanelsStory, scroll_area::ScrollAreaStory,
     search_field::SearchFieldStory, segmented_control::SegmentedControlStory,
     skeleton::SkeletonStory, slot_text::SlotTextStory, split_button::SplitButtonStory,
     switch::SwitchStory, tabs::TabsStory, text_morph::TextMorphStory, text_reveal::TextRevealStory,
@@ -91,6 +92,7 @@ pub struct GalleryApp {
     pub expandable_card_story: Entity<ExpandableCardStory>,
     pub expandable_text_story: Entity<ExpandableTextStory>,
     pub scroll_area_story: Entity<ScrollAreaStory>,
+    pub resizable_panels_story: Entity<ResizablePanelsStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -153,6 +155,7 @@ impl GalleryApp {
             expandable_card_story: cx.new(|_| ExpandableCardStory::new()),
             expandable_text_story: cx.new(|_| ExpandableTextStory::new()),
             scroll_area_story: cx.new(|_| ScrollAreaStory::new()),
+            resizable_panels_story: cx.new(|_| ResizablePanelsStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -743,6 +746,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.scroll_area_story.clone()),
+            StoryId::ResizablePanels => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.resizable_panels_story.clone()),
         };
 
         let toc_items = [

@@ -35,6 +35,7 @@ pub mod popover;
 pub mod progress;
 pub mod radio_cards;
 pub mod radio_group;
+pub mod resizable_panels;
 pub mod scroll_area;
 pub mod search_field;
 pub mod segmented_control;
@@ -104,6 +105,7 @@ pub enum StoryId {
     ExpandableCard,
     ExpandableText,
     ScrollArea,
+    ResizablePanels,
 }
 
 impl StoryId {
@@ -157,6 +159,7 @@ impl StoryId {
         StoryId::ExpandableCard,
         StoryId::ExpandableText,
         StoryId::ScrollArea,
+        StoryId::ResizablePanels,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -210,6 +213,7 @@ impl StoryId {
             Self::ExpandableCard => "story-expandable-card",
             Self::ExpandableText => "story-expandable-text",
             Self::ScrollArea => "story-scroll-area",
+            Self::ResizablePanels => "story-resizable-panels",
         }
     }
 
@@ -264,6 +268,7 @@ impl StoryId {
             Self::ExpandableCard => "P3",
             Self::ExpandableText => "P3",
             Self::ScrollArea => "P3",
+            Self::ResizablePanels => "P3",
         }
     }
 
@@ -324,6 +329,9 @@ impl StoryId {
                 locale.text("可展开段落文本 Expandable text", "Expandable text")
             }
             Self::ScrollArea => locale.text("边缘渐隐滚动区 Scroll area", "Scroll area"),
+            Self::ResizablePanels => {
+                locale.text("可调分栏面板 Resizable panels", "Resizable panels")
+            }
         }
     }
 
@@ -524,6 +532,10 @@ impl StoryId {
             Self::ScrollArea => locale.text(
                 "边缘渐隐滚动区：比例边缘渐隐遮罩、900ms 延迟隐藏细胶囊滚动条与横向滚轮。",
                 "Scroll area: proportional edge fades, 900ms lingering thin pill scrollbars, and horizontal wheel.",
+            ),
+            Self::ResizablePanels => locale.text(
+                "可调分栏面板：1:1 分隔线拖拽、44px 越界橡胶阻力、可折叠恢复舌片与双击重置。",
+                "Resizable panels: 1:1 divider drag, 44px rubber resistance, collapsible restore tabs, and double-click reset.",
             ),
         }
     }

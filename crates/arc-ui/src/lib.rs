@@ -36,6 +36,11 @@ pub use disclosure::expandable_text::{
     expandable_text_open_duration,
 };
 pub use disclosure::pagination::{Pagination, window_start};
+pub use disclosure::resizable_panels::{
+    DividerCollapseMode, PANEL_DEFAULT_MIN, PANEL_KEY_BIG_STEP, PANEL_KEY_STEP,
+    PANEL_STRETCH_LIMIT, ResizablePanel, ResizablePanels, panel_band, panel_collapse_threshold,
+    panel_rubber, resolve_panel_boundary,
+};
 pub use disclosure::scroll_area::{
     SCROLL_AREA_DEFAULT_FADE, SCROLL_AREA_DEFAULT_HIDE_DELAY_SECS, SCROLL_AREA_MIN_THUMB,
     ScrollArea, ScrollAreaEdges, ScrollAreaOrientation, ScrollbarsVisibility,
