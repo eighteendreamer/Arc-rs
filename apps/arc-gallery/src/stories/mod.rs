@@ -9,6 +9,7 @@ pub mod alert;
 pub mod avatar;
 pub mod avatar_group;
 pub mod badge;
+pub mod breadcrumb;
 pub mod button;
 pub mod button_group;
 pub mod checkbox;
@@ -62,6 +63,7 @@ pub enum StoryId {
     Progress,
     Skeleton,
     Alert,
+    Breadcrumb,
 }
 
 impl StoryId {
@@ -94,6 +96,7 @@ impl StoryId {
         StoryId::Progress,
         StoryId::Skeleton,
         StoryId::Alert,
+        StoryId::Breadcrumb,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -126,6 +129,7 @@ impl StoryId {
             Self::Progress => "story-progress",
             Self::Skeleton => "story-skeleton",
             Self::Alert => "story-alert",
+            Self::Breadcrumb => "story-breadcrumb",
         }
     }
 
@@ -159,6 +163,7 @@ impl StoryId {
             Self::Progress => "P2",
             Self::Skeleton => "P2",
             Self::Alert => "P2",
+            Self::Breadcrumb => "P2",
         }
     }
 
@@ -194,6 +199,7 @@ impl StoryId {
             Self::Progress => locale.text("进度条 Progress", "Progress"),
             Self::Skeleton => locale.text("骨架屏 Skeleton", "Skeleton"),
             Self::Alert => locale.text("提示条 Alert", "Alert"),
+            Self::Breadcrumb => locale.text("面包屑 Breadcrumb", "Breadcrumb"),
         }
     }
 
@@ -310,6 +316,10 @@ impl StoryId {
             Self::Alert => locale.text(
                 "提示条：语义色图标、可关闭并以弹簧折叠高度，内容平滑补位。",
                 "Alert: tone icon with a dismiss that springs its height closed so content reflows smoothly.",
+            ),
+            Self::Breadcrumb => locale.text(
+                "面包屑：当前页强调、可点击回溯，新增层级从左滑入。",
+                "Breadcrumb: accented current page, clickable ancestors, and left-sliding new crumbs.",
             ),
         }
     }

@@ -20,6 +20,7 @@ pub use actions::split_button::{SplitButton, SplitButtonAction, SplitButtonVaria
 pub use actions::theme_switch::{ThemeSwitch, ThemeSwitchVariant};
 pub use data::avatar::{Avatar, AvatarSize, AvatarStatus, initials_for};
 pub use data::avatar_group::{AvatarGroup, AvatarGroupMember};
+pub use disclosure::breadcrumb::{Breadcrumb, BreadcrumbItem};
 pub use disclosure::tabs::{TabItem, Tabs};
 pub use feedback::alert::{Alert, AlertTone};
 pub use feedback::badge::{Badge, BadgeColor, BadgeSize, BadgeTone};
