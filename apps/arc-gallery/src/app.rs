@@ -23,9 +23,9 @@ use crate::stories::{
     p0_motion::P0MotionStory, pagination::PaginationStory, password_field::PasswordFieldStory,
     progress::ProgressStory, radio_cards::RadioCardsStory, radio_group::RadioGroupStory,
     search_field::SearchFieldStory, segmented_control::SegmentedControlStory,
-    skeleton::SkeletonStory, split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory,
-    textarea::TextareaStory, theme_switch::ThemeSwitchStory, toast_stack::ToastStackStory,
-    toggle_group::ToggleGroupStory,
+    skeleton::SkeletonStory, slot_text::SlotTextStory, split_button::SplitButtonStory,
+    switch::SwitchStory, tabs::TabsStory, textarea::TextareaStory, theme_switch::ThemeSwitchStory,
+    toast_stack::ToastStackStory, toggle_group::ToggleGroupStory,
 };
 
 pub struct GalleryApp {
@@ -66,6 +66,7 @@ pub struct GalleryApp {
     pub breadcrumb_story: Entity<BreadcrumbStory>,
     pub pagination_story: Entity<PaginationStory>,
     pub animated_counter_story: Entity<AnimatedCounterStory>,
+    pub slot_text_story: Entity<SlotTextStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -110,6 +111,7 @@ impl GalleryApp {
             breadcrumb_story: cx.new(|_| BreadcrumbStory::new()),
             pagination_story: cx.new(|_| PaginationStory::new()),
             animated_counter_story: cx.new(|_| AnimatedCounterStory::new()),
+            slot_text_story: cx.new(|_| SlotTextStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -585,6 +587,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.animated_counter_story.clone()),
+            StoryId::SlotText => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.slot_text_story.clone()),
         };
 
         let toc_items = [

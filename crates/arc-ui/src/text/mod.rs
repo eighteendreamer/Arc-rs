@@ -2,3 +2,4 @@
 //! Text animation components (`animated-counter`, `slot-text`, `text-*`, `in-view-title`).
 
 pub mod animated_counter;
+pub mod slot_text;

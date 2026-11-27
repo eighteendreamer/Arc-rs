@@ -27,6 +27,7 @@ pub mod radio_group;
 pub mod search_field;
 pub mod segmented_control;
 pub mod skeleton;
+pub mod slot_text;
 pub mod split_button;
 pub mod switch;
 pub mod tabs;
@@ -68,6 +69,7 @@ pub enum StoryId {
     Breadcrumb,
     Pagination,
     AnimatedCounter,
+    SlotText,
 }
 
 impl StoryId {
@@ -103,6 +105,7 @@ impl StoryId {
         StoryId::Breadcrumb,
         StoryId::Pagination,
         StoryId::AnimatedCounter,
+        StoryId::SlotText,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -138,6 +141,7 @@ impl StoryId {
             Self::Breadcrumb => "story-breadcrumb",
             Self::Pagination => "story-pagination",
             Self::AnimatedCounter => "story-animated-counter",
+            Self::SlotText => "story-slot-text",
         }
     }
 
@@ -174,6 +178,7 @@ impl StoryId {
             Self::Breadcrumb => "P2",
             Self::Pagination => "P2",
             Self::AnimatedCounter => "P2",
+            Self::SlotText => "P2",
         }
     }
 
@@ -212,6 +217,7 @@ impl StoryId {
             Self::Breadcrumb => locale.text("面包屑 Breadcrumb", "Breadcrumb"),
             Self::Pagination => locale.text("分页 Pagination", "Pagination"),
             Self::AnimatedCounter => locale.text("数字滚动 Animated counter", "Animated counter"),
+            Self::SlotText => locale.text("老虎机文字 Slot text", "Slot text"),
         }
     }
 
@@ -340,6 +346,10 @@ impl StoryId {
             Self::AnimatedCounter => locale.text(
                 "数字滚动：里程表式数字轮，按变化方向转动并在首位滚起。",
                 "Animated counter: odometer digit wheels that turn in the direction the number moved.",
+            ),
+            Self::SlotText => locale.text(
+                "老虎机文字：逐字符滚轮，数字循环、字母洗牌，从左到右依次停稳。",
+                "Slot text: per-character reels that count, shuffle letters, and land left to right.",
             ),
         }
     }
