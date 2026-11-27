@@ -18,6 +18,7 @@ pub mod elastic_slider;
 pub mod icon_morph;
 pub mod input;
 pub mod p0_motion;
+pub mod pagination;
 pub mod password_field;
 pub mod progress;
 pub mod radio_cards;
@@ -64,6 +65,7 @@ pub enum StoryId {
     Skeleton,
     Alert,
     Breadcrumb,
+    Pagination,
 }
 
 impl StoryId {
@@ -97,6 +99,7 @@ impl StoryId {
         StoryId::Skeleton,
         StoryId::Alert,
         StoryId::Breadcrumb,
+        StoryId::Pagination,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -130,6 +133,7 @@ impl StoryId {
             Self::Skeleton => "story-skeleton",
             Self::Alert => "story-alert",
             Self::Breadcrumb => "story-breadcrumb",
+            Self::Pagination => "story-pagination",
         }
     }
 
@@ -164,6 +168,7 @@ impl StoryId {
             Self::Skeleton => "P2",
             Self::Alert => "P2",
             Self::Breadcrumb => "P2",
+            Self::Pagination => "P2",
         }
     }
 
@@ -200,6 +205,7 @@ impl StoryId {
             Self::Skeleton => locale.text("骨架屏 Skeleton", "Skeleton"),
             Self::Alert => locale.text("提示条 Alert", "Alert"),
             Self::Breadcrumb => locale.text("面包屑 Breadcrumb", "Breadcrumb"),
+            Self::Pagination => locale.text("分页 Pagination", "Pagination"),
         }
     }
 
@@ -320,6 +326,10 @@ impl StoryId {
             Self::Breadcrumb => locale.text(
                 "面包屑：当前页强调、可点击回溯，新增层级从左滑入。",
                 "Breadcrumb: accented current page, clickable ancestors, and left-sliding new crumbs.",
+            ),
+            Self::Pagination => locale.text(
+                "分页：五页窗口跟随当前页，共享标记以 spring.morph 在页码间滑行。",
+                "Pagination: a five-page window follows the current page while one mark glides between slots.",
             ),
         }
     }

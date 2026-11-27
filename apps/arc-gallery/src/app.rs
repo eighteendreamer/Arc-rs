@@ -20,8 +20,8 @@ use crate::stories::{
     breadcrumb::BreadcrumbStory, button::ButtonStory, button_group::ButtonGroupStory,
     checkbox::CheckboxStory, copy_button::CopyButtonStory, elastic_slider::ElasticSliderStory,
     icon_morph::IconMorphStory, input::InputStory, p0_motion::P0MotionStory,
-    password_field::PasswordFieldStory, progress::ProgressStory, radio_cards::RadioCardsStory,
-    radio_group::RadioGroupStory, search_field::SearchFieldStory,
+    pagination::PaginationStory, password_field::PasswordFieldStory, progress::ProgressStory,
+    radio_cards::RadioCardsStory, radio_group::RadioGroupStory, search_field::SearchFieldStory,
     segmented_control::SegmentedControlStory, skeleton::SkeletonStory,
     split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory, textarea::TextareaStory,
     theme_switch::ThemeSwitchStory, toast_stack::ToastStackStory, toggle_group::ToggleGroupStory,
@@ -63,6 +63,7 @@ pub struct GalleryApp {
     pub skeleton_story: Entity<SkeletonStory>,
     pub alert_story: Entity<AlertStory>,
     pub breadcrumb_story: Entity<BreadcrumbStory>,
+    pub pagination_story: Entity<PaginationStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -105,6 +106,7 @@ impl GalleryApp {
             skeleton_story: cx.new(|_| SkeletonStory::new()),
             alert_story: cx.new(|_| AlertStory::new()),
             breadcrumb_story: cx.new(|_| BreadcrumbStory::new()),
+            pagination_story: cx.new(|_| PaginationStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -568,6 +570,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.breadcrumb_story.clone()),
+            StoryId::Pagination => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.pagination_story.clone()),
         };
 
         let toc_items = [

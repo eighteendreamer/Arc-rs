@@ -2,4 +2,5 @@
 //! Disclosure & navigation components (`tabs`, etc.).
 
 pub mod breadcrumb;
+pub mod pagination;
 pub mod tabs;

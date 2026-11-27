@@ -19,7 +19,7 @@
 - [x] `toast-stack` — Toast stack (`crates/arc-ui/src/feedback/toast_stack.rs`)
 - [x] P1 样板组件模板归档（`docs/porting/COMPONENT-TEMPLATE.md`）
 
-## P2 基础动作与轻量输入（进行中：27 / 34）
+## P2 基础动作与轻量输入（进行中：28 / 34）
 
 - [x] `button` — Button (`crates/arc-ui/src/actions/button.rs`)
 - [x] `action-button` — Action button (`crates/arc-ui/src/actions/action_button.rs`)
@@ -48,6 +48,7 @@
 - [x] `skeleton` — Skeleton (`crates/arc-ui/src/feedback/skeleton.rs`)
 - [x] `alert` — Alert (`crates/arc-ui/src/feedback/alert.rs`)
 - [x] `breadcrumb` — Breadcrumb (`crates/arc-ui/src/disclosure/breadcrumb.rs`)
+- [x] `pagination` — Pagination (`crates/arc-ui/src/disclosure/pagination.rs`)
 
 ## P3–P7（按序推进）
 

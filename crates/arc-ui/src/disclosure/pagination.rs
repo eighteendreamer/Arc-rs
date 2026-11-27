@@ -7,28 +7,21 @@
 //!   (`start = clamp(current - 2, 1, count - 4)`).
 //! - One shared mark (`surface` fill + `1px border`) travels to the current page via
 //!   `sample_shared_layout` (`motion.spring.morph`), also following the window when it shifts.
-//! - Local design: the belt-style slide/fade of page numbers when the window shifts is omitted;
-//!   only the mark glides.
+//! - Local design: the belt-style slide/fade of page numbers when the window shifts is omitted
+//!   (only the mark glides), and the 0.96 press-in of the arrow steppers is replaced by the
+//!   standard hover/press surface response (no element transform on non-SVG elements).
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-use arc_motion::{
-    LayoutSnapshot, layout::layout_scope_key, sample_shared_layout,
-};
-use arc_tokens::{ActiveArcTheme as _, ControlHeights, Radii, Spacing, Typography};
+use arc_motion::{LayoutSnapshot, layout::layout_scope_key, sample_shared_layout};
+use arc_tokens::{ActiveArcTheme as _, ControlHeights, Radii, Shadows, Spacing, Typography};
 use gpui_kit::{
     App, BorderStyle, Bounds, Edges, ElementId, IntoElement, ParentElement, Pixels, RenderOnce,
-    SharedString, Styled, Window,
-    assets::IconName,
-    base::{Button as BaseButton, StyledExt as _},
-    bounds, canvas,
-    component::Icon,
-    div,
-    prelude::*,
-    px, quad,
+    Role, SharedString, Styled, TestSupportExt as _, Window, assets::IconName,
+    base::Button as BaseButton, bounds, canvas, component::Icon, div, prelude::*, px, quad,
 };
 
-type PageHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+type PageHandler = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
 
 /// First page of the visible 5-page window (`1` when there are no pages).
 pub fn window_start(current: usize, page_count: usize) -> usize {
@@ -71,7 +64,7 @@ impl Pagination {
 
     pub fn on_page_change(
         mut self,
-        handler: impl Fn(usize, &mut Window, &mut App) + 'static,
+        handler: impl Fn(&usize, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_page_change = Some(Rc::new(handler));
         self
@@ -103,6 +96,7 @@ impl RenderOnce for Pagination {
         let morph = motion.spring.morph;
         let mark_bg = colors.surface;
         let mark_border = colors.border;
+        let mark_shadows = Shadows::resting(theme.mode);
         let mark = canvas(
             |_, _, _| {},
             move |nav_rect, _, window, cx| {
@@ -112,13 +106,12 @@ impl RenderOnce for Pagination {
                 };
                 let local = bounds(btn.origin - nav_rect.origin, btn.size);
                 let target = LayoutSnapshot::uniform_radius(local, Radii::CONTROL);
-                let flip = sample_shared_layout(
-                    scope.clone(),
-                    "mark",
-                    target,
-                    Some(morph),
-                    window,
-                    cx,
+                let flip =
+                    sample_shared_layout(scope.clone(), "mark", target, Some(morph), window, cx);
+                window.paint_drop_shadows(
+                    bounds(nav_rect.origin + flip.bounds.origin, flip.bounds.size),
+                    flip.corner_radii,
+                    &mark_shadows,
                 );
                 window.paint_quad(quad(
                     bounds(nav_rect.origin + flip.bounds.origin, flip.bounds.size),
@@ -146,7 +139,7 @@ impl RenderOnce for Pagination {
                 .accessibility_label(label)
                 .on_click(move |_, window, cx| {
                     if !disabled && let Some(h) = &handler {
-                        h(target, window, cx);
+                        h(&target, window, cx);
                     }
                 })
                 .w(ControlHeights::SM)
@@ -167,6 +160,9 @@ impl RenderOnce for Pagination {
 
         let mut nav = div()
             .id(self.id.clone())
+            .test_support()
+            .role(Role::Group)
+            .aria_label(self.label.clone())
             .relative()
             .flex()
             .flex_row()
@@ -204,7 +200,7 @@ impl RenderOnce for Pagination {
                 .accessibility_label(format!("Page {number}"))
                 .on_click(move |_, window, cx| {
                     if let Some(h) = &handler {
-                        h(number, window, cx);
+                        h(&number, window, cx);
                     }
                 })
                 .relative()
@@ -262,7 +258,7 @@ mod tests {
             let last = self.last.clone();
             div().w(px(420.0)).p(Spacing::S4).child(
                 Pagination::new("pager", self.page, 10).on_page_change(cx.listener(
-                    move |this, _: &(), _, cx| {
+                    move |this, _: &usize, _, cx| {
                         let _ = (&last, this, cx);
                     },
                 )),
@@ -290,7 +286,7 @@ mod tests {
             let picked = self.picked.clone();
             div().w(px(420.0)).p(Spacing::S4).child(
                 Pagination::new("pager2", self.page, 10)
-                    .on_page_change(move |p, _, _| picked.set(p)),
+                    .on_page_change(move |p, _, _| picked.set(*p)),
             )
         }
     }
@@ -317,5 +313,27 @@ mod tests {
             window.pointer_up(pos, MouseButton::Left, cx);
         });
         assert_eq!(picked.get(), 2);
+    }
+
+    #[gpui_kit::test]
+    fn pagination_page_button_reports_its_number(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+        });
+        let picked = Rc::new(Cell::new(0));
+        let (_view, cx) = cx.add_window_view(|_, _| SimpleHost {
+            page: 1,
+            picked: picked.clone(),
+        });
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let page = window.find_by_label("Page 4");
+            let pos = page.bounds().center();
+            window.pointer_down(pos, MouseButton::Left, cx);
+            window.pointer_up(pos, MouseButton::Left, cx);
+        });
+        assert_eq!(picked.get(), 4);
     }
 }
