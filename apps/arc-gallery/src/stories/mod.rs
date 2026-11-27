@@ -4,6 +4,7 @@
 use arc_tokens::Locale;
 
 pub mod action_button;
+pub mod action_swap;
 pub mod button;
 pub mod button_group;
 pub mod copy_button;
@@ -28,6 +29,7 @@ pub enum StoryId {
     SplitButton,
     ButtonGroup,
     IconMorph,
+    ActionSwap,
 }
 
 impl StoryId {
@@ -43,6 +45,7 @@ impl StoryId {
         StoryId::SplitButton,
         StoryId::ButtonGroup,
         StoryId::IconMorph,
+        StoryId::ActionSwap,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -58,6 +61,7 @@ impl StoryId {
             Self::SplitButton => "story-split-button",
             Self::ButtonGroup => "story-button-group",
             Self::IconMorph => "story-icon-morph",
+            Self::ActionSwap => "story-action-swap",
         }
     }
 
@@ -74,6 +78,7 @@ impl StoryId {
             Self::SplitButton => "P2",
             Self::ButtonGroup => "P2",
             Self::IconMorph => "P2",
+            Self::ActionSwap => "P2",
         }
     }
 
@@ -90,6 +95,7 @@ impl StoryId {
             Self::SplitButton => locale.text("分裂按钮 Split button", "Split button"),
             Self::ButtonGroup => locale.text("按钮组 Button group", "Button group"),
             Self::IconMorph => locale.text("图标变形 Icon morph", "Icon morph"),
+            Self::ActionSwap => locale.text("状态切换胶囊 Action swap", "Action swap"),
         }
     }
 
@@ -138,6 +144,10 @@ impl StoryId {
             Self::IconMorph => locale.text(
                 "8 组矢量变形图标：Menu、Play、Plus、Copy、Theme、Chevron、Bell 响铃与 Heart 火花。",
                 "8 vector morphing icons including Play quad-morph, Bell ring, and Heart burst.",
+            ),
+            Self::ActionSwap => locale.text(
+                "多状态形变胶囊：宽度/内边距折叠为圆形加载器、色调图标切换与定时复位。",
+                "Multi-state morphing pill folding into a circle spinner with tone swaps and hold timers.",
             ),
         }
     }

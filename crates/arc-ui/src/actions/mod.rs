@@ -2,6 +2,7 @@
 //! Action components (`button`, `action-button`, `copy-button`, `split-button`, ...).
 
 pub mod action_button;
+pub mod action_swap;
 pub mod button;
 pub mod button_group;
 pub mod copy_button;

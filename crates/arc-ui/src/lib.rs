@@ -7,6 +7,7 @@ pub mod feedback;
 pub mod inputs;
 
 pub use actions::action_button::{ActionButton, ActionButtonState};
+pub use actions::action_swap::{ActionSwap, ActionSwapSize, ActionSwapState, ActionSwapTone};
 pub use actions::button::{Button, ButtonSize, ButtonVariant};
 pub use actions::button_group::{
     ButtonGroup, ButtonGroupItem, ButtonGroupMenu, ButtonGroupMenuItem, ButtonGroupOrientation,
