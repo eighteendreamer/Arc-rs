@@ -5,6 +5,7 @@ use arc_tokens::Locale;
 
 pub mod action_button;
 pub mod action_swap;
+pub mod alert;
 pub mod avatar;
 pub mod avatar_group;
 pub mod badge;
@@ -60,6 +61,7 @@ pub enum StoryId {
     AvatarGroup,
     Progress,
     Skeleton,
+    Alert,
 }
 
 impl StoryId {
@@ -91,6 +93,7 @@ impl StoryId {
         StoryId::AvatarGroup,
         StoryId::Progress,
         StoryId::Skeleton,
+        StoryId::Alert,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -122,6 +125,7 @@ impl StoryId {
             Self::AvatarGroup => "story-avatar-group",
             Self::Progress => "story-progress",
             Self::Skeleton => "story-skeleton",
+            Self::Alert => "story-alert",
         }
     }
 
@@ -154,6 +158,7 @@ impl StoryId {
             Self::AvatarGroup => "P2",
             Self::Progress => "P2",
             Self::Skeleton => "P2",
+            Self::Alert => "P2",
         }
     }
 
@@ -188,6 +193,7 @@ impl StoryId {
             Self::AvatarGroup => locale.text("头像组 Avatar group", "Avatar group"),
             Self::Progress => locale.text("进度条 Progress", "Progress"),
             Self::Skeleton => locale.text("骨架屏 Skeleton", "Skeleton"),
+            Self::Alert => locale.text("提示条 Alert", "Alert"),
         }
     }
 
@@ -300,6 +306,10 @@ impl StoryId {
             Self::Skeleton => locale.text(
                 "骨架屏：逐块错开 90ms 的有限呼吸占位，加载结束淡入真实内容。",
                 "Skeleton: finite staggered pulse placeholder that crossfades into real content.",
+            ),
+            Self::Alert => locale.text(
+                "提示条：语义色图标、可关闭并以弹簧折叠高度，内容平滑补位。",
+                "Alert: tone icon with a dismiss that springs its height closed so content reflows smoothly.",
             ),
         }
     }

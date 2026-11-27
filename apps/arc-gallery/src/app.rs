@@ -15,8 +15,8 @@ use gpui_kit::{
 };
 
 use crate::stories::{
-    StoryId, action_button::ActionButtonStory, action_swap::ActionSwapStory, avatar::AvatarStory,
-    avatar_group::AvatarGroupStory, badge::BadgeStory, button::ButtonStory,
+    StoryId, action_button::ActionButtonStory, action_swap::ActionSwapStory, alert::AlertStory,
+    avatar::AvatarStory, avatar_group::AvatarGroupStory, badge::BadgeStory, button::ButtonStory,
     button_group::ButtonGroupStory, checkbox::CheckboxStory, copy_button::CopyButtonStory,
     elastic_slider::ElasticSliderStory, icon_morph::IconMorphStory, input::InputStory,
     p0_motion::P0MotionStory, password_field::PasswordFieldStory, progress::ProgressStory,
@@ -60,6 +60,7 @@ pub struct GalleryApp {
     pub avatar_group_story: Entity<AvatarGroupStory>,
     pub progress_story: Entity<ProgressStory>,
     pub skeleton_story: Entity<SkeletonStory>,
+    pub alert_story: Entity<AlertStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -100,6 +101,7 @@ impl GalleryApp {
             avatar_group_story: cx.new(|_| AvatarGroupStory::new()),
             progress_story: cx.new(|_| ProgressStory::new()),
             skeleton_story: cx.new(|_| SkeletonStory::new()),
+            alert_story: cx.new(|_| AlertStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -551,6 +553,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.skeleton_story.clone()),
+            StoryId::Alert => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.alert_story.clone()),
         };
 
         let toc_items = [

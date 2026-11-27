@@ -21,6 +21,7 @@ pub use actions::theme_switch::{ThemeSwitch, ThemeSwitchVariant};
 pub use data::avatar::{Avatar, AvatarSize, AvatarStatus, initials_for};
 pub use data::avatar_group::{AvatarGroup, AvatarGroupMember};
 pub use disclosure::tabs::{TabItem, Tabs};
+pub use feedback::alert::{Alert, AlertTone};
 pub use feedback::badge::{Badge, BadgeColor, BadgeSize, BadgeTone};
 pub use feedback::progress::{Progress, progress_percentage};
 pub use feedback::skeleton::{Skeleton, pulse_opacity};
