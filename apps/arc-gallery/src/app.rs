@@ -24,8 +24,9 @@ use crate::stories::{
     progress::ProgressStory, radio_cards::RadioCardsStory, radio_group::RadioGroupStory,
     search_field::SearchFieldStory, segmented_control::SegmentedControlStory,
     skeleton::SkeletonStory, slot_text::SlotTextStory, split_button::SplitButtonStory,
-    switch::SwitchStory, tabs::TabsStory, text_reveal::TextRevealStory, textarea::TextareaStory,
-    theme_switch::ThemeSwitchStory, toast_stack::ToastStackStory, toggle_group::ToggleGroupStory,
+    switch::SwitchStory, tabs::TabsStory, text_reveal::TextRevealStory,
+    text_shimmer::TextShimmerStory, textarea::TextareaStory, theme_switch::ThemeSwitchStory,
+    toast_stack::ToastStackStory, toggle_group::ToggleGroupStory,
 };
 
 pub struct GalleryApp {
@@ -68,6 +69,7 @@ pub struct GalleryApp {
     pub animated_counter_story: Entity<AnimatedCounterStory>,
     pub slot_text_story: Entity<SlotTextStory>,
     pub text_reveal_story: Entity<TextRevealStory>,
+    pub text_shimmer_story: Entity<TextShimmerStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -114,6 +116,7 @@ impl GalleryApp {
             animated_counter_story: cx.new(|_| AnimatedCounterStory::new()),
             slot_text_story: cx.new(|_| SlotTextStory::new()),
             text_reveal_story: cx.new(|_| TextRevealStory::new()),
+            text_shimmer_story: cx.new(|_| TextShimmerStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -601,6 +604,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.text_reveal_story.clone()),
+            StoryId::TextShimmer => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.text_shimmer_story.clone()),
         };
 
         let toc_items = [

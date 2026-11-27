@@ -32,6 +32,7 @@ pub mod split_button;
 pub mod switch;
 pub mod tabs;
 pub mod text_reveal;
+pub mod text_shimmer;
 pub mod textarea;
 pub mod theme_switch;
 pub mod toast_stack;
@@ -72,6 +73,7 @@ pub enum StoryId {
     AnimatedCounter,
     SlotText,
     TextReveal,
+    TextShimmer,
 }
 
 impl StoryId {
@@ -109,6 +111,7 @@ impl StoryId {
         StoryId::AnimatedCounter,
         StoryId::SlotText,
         StoryId::TextReveal,
+        StoryId::TextShimmer,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -146,6 +149,7 @@ impl StoryId {
             Self::AnimatedCounter => "story-animated-counter",
             Self::SlotText => "story-slot-text",
             Self::TextReveal => "story-text-reveal",
+            Self::TextShimmer => "story-text-shimmer",
         }
     }
 
@@ -184,6 +188,7 @@ impl StoryId {
             Self::AnimatedCounter => "P2",
             Self::SlotText => "P2",
             Self::TextReveal => "P2",
+            Self::TextShimmer => "P2",
         }
     }
 
@@ -224,6 +229,7 @@ impl StoryId {
             Self::AnimatedCounter => locale.text("数字滚动 Animated counter", "Animated counter"),
             Self::SlotText => locale.text("老虎机文字 Slot text", "Slot text"),
             Self::TextReveal => locale.text("文字揭示 Text reveal", "Text reveal"),
+            Self::TextShimmer => locale.text("状态扫光 Text shimmer", "Text shimmer"),
         }
     }
 
@@ -360,6 +366,10 @@ impl StoryId {
             Self::TextReveal => locale.text(
                 "文字揭示：逐词从裁剪框升起、淡入并变清晰，一次性入场。",
                 "Text reveal: words rise out of their clips, fade in and sharpen once on mount.",
+            ),
+            Self::TextShimmer => locale.text(
+                "状态扫光：光带扫过状态行，结束后落回实色。",
+                "Text shimmer: a calm band sweeps the status line, then settles to solid.",
             ),
         }
     }

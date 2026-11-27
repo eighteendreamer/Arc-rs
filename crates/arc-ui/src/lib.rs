@@ -49,3 +49,7 @@ pub use text::animated_counter::{
 };
 pub use text::slot_text::{SlotAlign, SlotText, SlotValue, group_en_us, reel_keys, strip_for};
 pub use text::text_reveal::{RevealSample, TextReveal, TextRevealLevel, stagger_step, word_delay};
+pub use text::text_shimmer::{
+    BAND_EM, TextShimmer, bell_strength, glyph_advance, shimmer_base, shimmer_glyph_color,
+    sweep_position,
+};
