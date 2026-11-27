@@ -19,8 +19,8 @@ use crate::stories::{
     avatar_group::AvatarGroupStory, badge::BadgeStory, button::ButtonStory,
     button_group::ButtonGroupStory, checkbox::CheckboxStory, copy_button::CopyButtonStory,
     elastic_slider::ElasticSliderStory, icon_morph::IconMorphStory, input::InputStory,
-    p0_motion::P0MotionStory, password_field::PasswordFieldStory, radio_cards::RadioCardsStory,
-    radio_group::RadioGroupStory, search_field::SearchFieldStory,
+    p0_motion::P0MotionStory, password_field::PasswordFieldStory, progress::ProgressStory,
+    radio_cards::RadioCardsStory, radio_group::RadioGroupStory, search_field::SearchFieldStory,
     segmented_control::SegmentedControlStory, split_button::SplitButtonStory, switch::SwitchStory,
     tabs::TabsStory, textarea::TextareaStory, theme_switch::ThemeSwitchStory,
     toast_stack::ToastStackStory, toggle_group::ToggleGroupStory,
@@ -58,6 +58,7 @@ pub struct GalleryApp {
     pub badge_story: Entity<BadgeStory>,
     pub avatar_story: Entity<AvatarStory>,
     pub avatar_group_story: Entity<AvatarGroupStory>,
+    pub progress_story: Entity<ProgressStory>,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -96,6 +97,7 @@ impl GalleryApp {
             badge_story: cx.new(|_| BadgeStory::new()),
             avatar_story: cx.new(|_| AvatarStory::new()),
             avatar_group_story: cx.new(|_| AvatarGroupStory::new()),
+            progress_story: cx.new(|_| ProgressStory::new()),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
@@ -535,6 +537,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.avatar_group_story.clone()),
+            StoryId::Progress => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.progress_story.clone()),
         };
 
         let toc_items = [

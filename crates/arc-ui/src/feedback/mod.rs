@@ -2,4 +2,5 @@
 //! Feedback components (`toast-stack`, etc.).
 
 pub mod badge;
+pub mod progress;
 pub mod toast_stack;

@@ -17,6 +17,7 @@ pub mod icon_morph;
 pub mod input;
 pub mod p0_motion;
 pub mod password_field;
+pub mod progress;
 pub mod radio_cards;
 pub mod radio_group;
 pub mod search_field;
@@ -56,6 +57,7 @@ pub enum StoryId {
     Badge,
     Avatar,
     AvatarGroup,
+    Progress,
 }
 
 impl StoryId {
@@ -85,6 +87,7 @@ impl StoryId {
         StoryId::Badge,
         StoryId::Avatar,
         StoryId::AvatarGroup,
+        StoryId::Progress,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -114,6 +117,7 @@ impl StoryId {
             Self::Badge => "story-badge",
             Self::Avatar => "story-avatar",
             Self::AvatarGroup => "story-avatar-group",
+            Self::Progress => "story-progress",
         }
     }
 
@@ -144,6 +148,7 @@ impl StoryId {
             Self::Badge => "P2",
             Self::Avatar => "P2",
             Self::AvatarGroup => "P2",
+            Self::Progress => "P2",
         }
     }
 
@@ -176,6 +181,7 @@ impl StoryId {
             Self::Badge => locale.text("徽章 Badge", "Badge"),
             Self::Avatar => locale.text("头像 Avatar", "Avatar"),
             Self::AvatarGroup => locale.text("头像组 Avatar group", "Avatar group"),
+            Self::Progress => locale.text("进度条 Progress", "Progress"),
         }
     }
 
@@ -280,6 +286,10 @@ impl StoryId {
             Self::AvatarGroup => locale.text(
                 "头像组：-6px 叠放团队栈、零位移悬停姓名胶囊与方向性 +N 溢出计数。",
                 "Overlapping avatar stack with hover tooltips and directional +N overflow count.",
+            ),
+            Self::Progress => locale.text(
+                "进度条：单弹簧同时驱动填充与计数，完成时渐变为成功色并落下对勾。",
+                "Progress bar: one spring drives fill and count; turns success-green with a check on completion.",
             ),
         }
     }
