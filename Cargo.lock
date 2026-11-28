@@ -244,6 +244,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "arc-gpui"
+version = "0.1.0"
+dependencies = [
+ "arc-flow",
+ "arc-flow-core",
+ "arc-motion",
+ "arc-tokens",
+ "arc-ui",
+ "gpui-kit",
+]
+
+[[package]]
 name = "arc-motion"
 version = "0.1.0"
 dependencies = [

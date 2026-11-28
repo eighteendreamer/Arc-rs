@@ -81,16 +81,33 @@ Arc-rs/
 
 | Crate | Path | Description |
 | :--- | :--- | :--- |
+| **`arc-gpui`** | `crates/arc-gpui` | **Recommended all-in-one facade crate**: single-line install re-exporting `tokens`, `motion`, `ui` (120+ components & charts at crate root), `flow` / `flow_core` (default feature), `gpui_kit`, `prelude`, and `init_arc(...)`. |
 | **`arc-tokens`** | `crates/arc-tokens` | Zero-allocation token definitions: `ArcColors`, `ThemeMode` (`Light`/`Dark`), `Accent` (8 presets), `SpringSpec`, `CubicBezierSpec`, `Spacing`, `Radii`, `Shadows`, `Typography`, `Locale` (`ZhCn`/`EnUs`), and `install_arc_theme`. |
 | **`arc-motion`** | `crates/arc-motion` | Frame-accurate motion primitives: `arc_spring`, `arc_spring_with_options`, `arc_transition`, `ArcPresence`, `SharedLayoutRegistry` (FLIP), `DragTracker`, `InertiaSolver`, `rubber_band_signed`, `morph_svg_paths`, `BlurFallback`, and `MotionClock`. |
-| **`arc-ui`** | `crates/arc-ui` | Complete UI component library organized into 7 domain modules (`actions`, `inputs`, `disclosure`, `overlay`, `feedback`, `data`, `text`) plus a window-level `ArcOverlay` portal layer. |
+| **`arc-ui`** | `crates/arc-ui` | Complete UI component library organized into 8 domain modules (`actions`, `inputs`, `disclosure`, `overlay`, `feedback`, `data`, `text`, `chart`), also re-exporting `tokens` and `motion`, plus a window-level `ArcOverlay` portal layer. |
 | **`arc-flow-core`** | `crates/arc-flow-core` | UI-agnostic directed graph kernel: `Graph`, `GraphOp` atomic transactions, undo/redo `History`, xyflow-compatible Bezier/SmoothStep edge paths, 2D `SpatialGrid` culling, and JSON serialization. |
 | **`arc-flow`** | `crates/arc-flow` | GPUI `FlowCanvas` entity supporting pan/zoom about cursor, port-to-port connection dragging with live validation, multi-node drag with grid snap, clipboard copy/paste, and in-node focusable inputs. |
-| **`arc-gallery`** | `apps/arc-gallery` | Native desktop gallery application featuring live FPS telemetry, theme/accent/locale/slow-mo/reduced-motion toggles, global `Shift + Wheel` horizontal scrolling, and 92 interactive stories. |
+| **`arc-gallery`** | `apps/arc-gallery` | Native desktop gallery application featuring live FPS telemetry, theme/accent/locale/slow-mo/reduced-motion toggles, global `Shift + Wheel` horizontal scrolling, and interactive documentation stories. |
 
 ---
 
 ## Getting Started
+
+### Installation (Single Crate)
+
+Add **`arc-gpui`** to your `Cargo.toml` to get UI components, charts, design tokens, physics motion, and the node workflow canvas in one dependency:
+
+```toml
+[dependencies]
+arc-gpui = "0.1"
+```
+
+If you do not need the node workflow canvas (`arc-flow`), disable default features:
+
+```toml
+[dependencies]
+arc-gpui = { version = "0.1", default-features = false }
+```
 
 ### Prerequisites
 

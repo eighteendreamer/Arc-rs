@@ -1,6 +1,13 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
 //! Arc UI components for GPUI Kit, organized by Arc category.
 
+/// Re-exported design tokens (`arc-tokens`) so consumers can access theme, colors, radii,
+/// spacing, typography, i18n, and spring specs without adding a separate dependency.
+pub use arc_tokens as tokens;
+/// Re-exported physics & animation primitives (`arc-motion`) for springs, presence, FLIP layout,
+/// drag/inertia, and motion clock controls.
+pub use arc_motion as motion;
+
 pub mod actions;
 pub mod chart;
 pub mod data;

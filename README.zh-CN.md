@@ -89,16 +89,33 @@ Arc-rs/
 
 | Crate 名称 | 路径 | 核心职责说明 |
 | :--- | :--- | :--- |
+| **`arc-gpui`** | `crates/arc-gpui` | **推荐一站式总入口包（Facade）**：单行依赖即可引入全部 `tokens`、`motion`、`ui`（120+ 组件与图表直接根导出）、`flow` / `flow_core`（默认开启）、`gpui_kit`、`prelude` 及 `init_arc(...)`。 |
 | **`arc-tokens`** | `crates/arc-tokens` | 零分配设计令牌定义：`ArcColors`、`ThemeMode` (`Light`/`Dark`)、`Accent` (8 套预设)、`SpringSpec`、`CubicBezierSpec`、`Spacing`、`Radii`、`Shadows`、`Typography`、`Locale` (`ZhCn`/`EnUs`) 及 `install_arc_theme`。 |
 | **`arc-motion`** | `crates/arc-motion` | 帧级精确动效原语：`arc_spring`、`arc_spring_with_options`、`arc_transition`、`ArcPresence`、`SharedLayoutRegistry` (FLIP)、`DragTracker`、`InertiaSolver`、`rubber_band_signed`、`morph_svg_paths`、`BlurFallback` 及 `MotionClock`。 |
-| **`arc-ui`** | `crates/arc-ui` | 完整 UI 组件库，按 7 大领域模块组织（`actions`、`inputs`、`disclosure`、`overlay`、`feedback`、`data`、`text`），并提供窗口级 `ArcOverlay` 浮层传送门（Portal）。 |
+| **`arc-ui`** | `crates/arc-ui` | 完整 UI 组件库，按 8 大领域模块组织（`actions`、`inputs`、`disclosure`、`overlay`、`feedback`、`data`、`text`、`chart`），同时重导出 `tokens` 与 `motion`，并提供窗口级 `ArcOverlay` 浮层传送门（Portal）。 |
 | **`arc-flow-core`** | `crates/arc-flow-core` | 与 UI 解耦的有向图内核：`Graph`、`GraphOp` 原子可逆操作、Undo/Redo `History`、xyflow 兼容的 Bezier/SmoothStep 边路径计算、2D `SpatialGrid` 空间索引与 JSON 持久化。 |
 | **`arc-flow`** | `crates/arc-flow` | GPUI `FlowCanvas` 画布实体：支持绕光标中心缩放平移、带实时合法性校验的端口拖拽连线、网格对齐多节点拖拽、剪贴板复制粘贴及节点内焦点路由。 |
-| **`arc-gallery`** | `apps/arc-gallery` | 原生桌面画廊应用：内置实时 FPS 帧率遥测、主题/强调色/中英文/0.25x 慢动作/减弱动画切换开关、全局 `Shift + 滚轮` 横向滚动，以及 92 个交互式组件文档页。 |
+| **`arc-gallery`** | `apps/arc-gallery` | 原生桌面画廊应用：内置实时 FPS 帧率遥测、主题/强调色/中英文/0.25x 慢动作/减弱动画切换开关、全局 `Shift + 滚轮` 横向滚动，以及全套交互式组件文档页。 |
 
 ---
 
 ## 快速上手（Getting Started）
+
+### 安装依赖（单包一键引入）
+
+在 `Cargo.toml` 中只需添加 **`arc-gpui`** 一个依赖，即可同时使用全部 UI 组件、图表、设计令牌、物理动效引擎与节点工作流画布：
+
+```toml
+[dependencies]
+arc-gpui = "0.1"
+```
+
+如果只需要 UI 组件与动效、不需要节点画布（`arc-flow`），可关闭默认特性：
+
+```toml
+[dependencies]
+arc-gpui = { version = "0.1", default-features = false }
+```
 
 ### 环境要求
 

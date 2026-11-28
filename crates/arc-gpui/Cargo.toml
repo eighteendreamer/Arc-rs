@@ -1,0 +1,24 @@
+[package]
+name = "arc-gpui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+readme = "../../README.md"
+description = "All-in-one facade crate for Arc-rs: physics-first native Rust desktop UI components, OKLCH design tokens, ODE spring motion engine, and node workflow canvas for GPUI."
+keywords = ["gpui", "ui", "components", "desktop", "workflow"]
+categories = ["gui", "graphics", "visualization"]
+
+[features]
+default = ["flow"]
+flow = ["dep:arc-flow", "dep:arc-flow-core"]
+
+[dependencies]
+gpui-kit.workspace = true
+arc-tokens.workspace = true
+arc-motion.workspace = true
+arc-ui.workspace = true
+arc-flow-core = { workspace = true, optional = true }
+arc-flow = { workspace = true, optional = true }
