@@ -1,0 +1,22 @@
+[workspace]
+
+[package]
+name = "arc-gallery-setup"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+flate2 = "1"
+winreg = "0.56"
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"
+flate2 = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
