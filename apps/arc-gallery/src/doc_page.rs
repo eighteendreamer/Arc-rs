@@ -7,7 +7,7 @@
 //! 3. 预览 (Preview) & 4. 代码 (Code) — interactive Preview / Code tab showcase
 //! 5. 何时使用 (When to use)
 //! 6. 何时不使用 (When not to use)
-//! 7. 安装 (Installation — intentionally left empty per project spec)
+//! 7. 安装 (Installation — Cargo CLI & Cargo.toml commands for `arc-gpui` / individual crate)
 //! 8. 用途 (Usage)
 //! 9. API 参考 (API Reference)
 //! 10. 键盘交互 (Keyboard interaction)
@@ -79,13 +79,98 @@ pub struct ComponentDoc {
     pub ai_notes: &'static [Bilingual],
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+enum InstallTab {
+    #[default]
+    Cli,
+    CargoToml,
+}
+
 #[derive(Clone, Default)]
 struct DocPageState {
     show_code: bool,
+    install_tab: InstallTab,
     copied_preview: bool,
+    copied_install: bool,
     copied_usage: bool,
     preview_code_scroll: ScrollHandle,
+    install_code_scroll: ScrollHandle,
     usage_code_scroll: ScrollHandle,
+}
+
+/// 根据组件元数据生成对应的安装命令（统一入口 `arc-gpui` + 按需子包）。
+fn install_snippets(doc: &ComponentDoc, locale: Locale) -> (&'static str, String, String) {
+    match doc.id {
+        "flow-canvas" => {
+            let cli = match locale {
+                Locale::ZhCn => {
+                    "# 推荐：统一入口包（默认包含节点工作流画布）\ncargo add arc-gpui\n\n# 或仅安装工作流画布与图内核\ncargo add arc-flow arc-flow-core"
+                        .to_string()
+                }
+                Locale::EnUs => {
+                    "# Recommended: all-in-one facade crate (includes flow canvas by default)\ncargo add arc-gpui\n\n# Or install the flow canvas & graph kernel directly\ncargo add arc-flow arc-flow-core"
+                        .to_string()
+                }
+            };
+            let toml = match locale {
+                Locale::ZhCn => {
+                    "# 推荐：单包一键引入（含 UI 组件、令牌、动效与工作流画布）\n[dependencies]\narc-gpui = \"0.1\"\n\n# 或按需仅引入工作流子包\n# arc-flow = \"0.1\"\n# arc-flow-core = \"0.1\""
+                        .to_string()
+                }
+                Locale::EnUs => {
+                    "# Recommended: all-in-one facade (UI, tokens, motion & flow canvas)\n[dependencies]\narc-gpui = \"0.1\"\n\n# Or depend on the flow crates directly\n# arc-flow = \"0.1\"\n# arc-flow-core = \"0.1\""
+                        .to_string()
+                }
+            };
+            ("arc-gpui / arc-flow", cli, toml)
+        }
+        "p0-motion" => {
+            let cli = match locale {
+                Locale::ZhCn => {
+                    "# 推荐：统一入口包（包含动效引擎与全部 UI 组件）\ncargo add arc-gpui\n\n# 或仅安装动效引擎与设计令牌\ncargo add arc-motion arc-tokens"
+                        .to_string()
+                }
+                Locale::EnUs => {
+                    "# Recommended: all-in-one facade crate (motion + UI + tokens)\ncargo add arc-gpui\n\n# Or install motion primitives & design tokens only\ncargo add arc-motion arc-tokens"
+                        .to_string()
+                }
+            };
+            let toml = match locale {
+                Locale::ZhCn => {
+                    "# 推荐：单包一键引入\n[dependencies]\narc-gpui = \"0.1\"\n\n# 或按需仅引入物理动效与设计令牌\n# arc-motion = \"0.1\"\n# arc-tokens = \"0.1\""
+                        .to_string()
+                }
+                Locale::EnUs => {
+                    "# Recommended: all-in-one facade\n[dependencies]\narc-gpui = \"0.1\"\n\n# Or depend on motion & tokens directly\n# arc-motion = \"0.1\"\n# arc-tokens = \"0.1\""
+                        .to_string()
+                }
+            };
+            ("arc-gpui / arc-motion", cli, toml)
+        }
+        _ => {
+            let cli = match locale {
+                Locale::ZhCn => format!(
+                    "# 推荐：统一入口包（含 {} 及全部 120+ 组件与画布）\ncargo add arc-gpui\n\n# 或仅安装 UI 组件库（已重导出 tokens 与 motion）\ncargo add arc-ui",
+                    doc.registry_id
+                ),
+                Locale::EnUs => format!(
+                    "# Recommended: all-in-one facade (includes {} & all 120+ components)\ncargo add arc-gpui\n\n# Or install the UI component crate directly (re-exports tokens & motion)\ncargo add arc-ui",
+                    doc.registry_id
+                ),
+            };
+            let toml = match locale {
+                Locale::ZhCn => format!(
+                    "# 推荐：单包一键引入（含 {}）\n[dependencies]\narc-gpui = \"0.1\"\n\n# 或仅引入 UI 组件库（无需工作流画布时更轻量）\n# arc-ui = \"0.1\"",
+                    doc.registry_id
+                ),
+                Locale::EnUs => format!(
+                    "# Recommended: all-in-one facade (includes {})\n[dependencies]\narc-gpui = \"0.1\"\n\n# Or install arc-ui directly without the flow canvas\n# arc-ui = \"0.1\"",
+                    doc.registry_id
+                ),
+            };
+            ("arc-gpui / arc-ui", cli, toml)
+        }
+    }
 }
 
 /// Reusable `uiarc.dev`-style documentation page element wrapping any live component preview.
@@ -138,7 +223,8 @@ impl ComponentDocPage {
     }
 
     fn code_block(
-        code: &'static str,
+        code: impl Into<String>,
+        lang_label: &'static str,
         copy_id: ElementId,
         scroll_handle: ScrollHandle,
         copied: bool,
@@ -146,6 +232,8 @@ impl ComponentDocPage {
         colors: arc_tokens::ArcColors,
         on_copy: impl Fn(&mut Window, &mut App) + 'static,
     ) -> AnyElement {
+        let code = code.into();
+        let copy_payload = code.clone();
         let hover_bg = colors.surface;
         let scroll_id = ElementId::NamedChild(copy_id.clone().into(), "code-scroll".into());
         let scroll_handle_on_scroll = scroll_handle.clone();
@@ -170,7 +258,7 @@ impl ComponentDocPage {
                         div()
                             .text_size(Typography::TEXT_XS)
                             .text_color(colors.text_muted)
-                            .child("Rust · GPUI Kit"),
+                            .child(lang_label),
                     )
                     .child(
                         div()
@@ -195,7 +283,9 @@ impl ComponentDocPage {
                             })
                             .cursor_pointer()
                             .on_click(move |_, window, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(code.to_string()));
+                                cx.write_to_clipboard(ClipboardItem::new_string(
+                                    copy_payload.clone(),
+                                ));
                                 on_copy(window, cx);
                             })
                             .child(if copied {
@@ -240,7 +330,7 @@ impl ComponentDocPage {
                         div().whitespace_nowrap().child(if line.is_empty() {
                             SharedString::from(" ")
                         } else {
-                            SharedString::from(line)
+                            SharedString::from(line.to_string())
                         })
                     })),
             )
@@ -261,16 +351,26 @@ impl RenderOnce for ComponentDocPage {
         let preview_tab_id =
             ElementId::Name(SharedString::from(format!("doc-tab-preview-{}", doc.id)));
         let code_tab_id = ElementId::Name(SharedString::from(format!("doc-tab-code-{}", doc.id)));
+        let install_cli_tab_id =
+            ElementId::Name(SharedString::from(format!("doc-install-cli-{}", doc.id)));
+        let install_toml_tab_id =
+            ElementId::Name(SharedString::from(format!("doc-install-toml-{}", doc.id)));
         let copy_preview_id =
             ElementId::Name(SharedString::from(format!("doc-copy-preview-{}", doc.id)));
+        let copy_install_id =
+            ElementId::Name(SharedString::from(format!("doc-copy-install-{}", doc.id)));
         let copy_usage_id =
             ElementId::Name(SharedString::from(format!("doc-copy-usage-{}", doc.id)));
 
         let state_preview = state.clone();
         let state_code = state.clone();
+        let state_install_cli = state.clone();
+        let state_install_toml = state.clone();
         let state_copy_preview = state.clone();
+        let state_copy_install = state.clone();
         let state_copy_usage = state.clone();
         let tab_hover = colors.surface_muted;
+        let (install_pkg_badge, install_cli_cmd, install_toml_cmd) = install_snippets(doc, locale);
 
         div()
             .w_full()
@@ -407,6 +507,7 @@ impl RenderOnce for ComponentDocPage {
                     .child(if snap.show_code {
                         Self::code_block(
                             doc.preview_code,
+                            "Rust · GPUI Kit",
                             copy_preview_id,
                             snap.preview_code_scroll.clone(),
                             snap.copied_preview,
@@ -480,25 +581,145 @@ impl RenderOnce for ComponentDocPage {
                             )),
                     ),
             )
-            // 7. 安装 (Installation — intentionally blank per user spec)
+            // 7. 安装 (Installation — Cargo CLI & Cargo.toml commands)
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(Spacing::S2)
-                    .child(Self::section_heading(
-                        locale.text("安装", "Installation"),
-                        colors,
-                    ))
+                    .gap(Spacing::S3)
                     .child(
                         div()
-                            .w_full()
-                            .min_h(px(48.0))
-                            .rounded(Radii::CONTROL)
-                            .border_1()
-                            .border_color(colors.border_subtle)
-                            .bg(colors.surface_muted),
-                    ),
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .gap(Spacing::S3)
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap(Spacing::S2)
+                                    .child(Self::section_heading(
+                                        locale.text("安装", "Installation"),
+                                        colors,
+                                    ))
+                                    .child(
+                                        div()
+                                            .px(Spacing::S2)
+                                            .py(px(2.0))
+                                            .rounded(Radii::PILL)
+                                            .border_1()
+                                            .border_color(colors.border)
+                                            .bg(colors.surface_muted)
+                                            .text_size(Typography::TEXT_XS)
+                                            .text_color(colors.text_muted)
+                                            .child(install_pkg_badge),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap(Spacing::S1)
+                                    .p(px(3.0))
+                                    .rounded(Radii::CONTROL)
+                                    .border_1()
+                                    .border_color(colors.border)
+                                    .bg(colors.surface_muted)
+                                    .child(
+                                        div()
+                                            .id(install_cli_tab_id)
+                                            .test_support()
+                                            .px(Spacing::S3)
+                                            .py(Spacing::S1)
+                                            .rounded(px(6.0))
+                                            .bg(if snap.install_tab == InstallTab::Cli {
+                                                colors.surface
+                                            } else {
+                                                gpui_kit::Hsla::transparent_black()
+                                            })
+                                            .when(snap.install_tab != InstallTab::Cli, |this| {
+                                                this.hover(move |s| s.bg(tab_hover))
+                                            })
+                                            .text_size(Typography::TEXT_XS)
+                                            .font_semibold()
+                                            .text_color(if snap.install_tab == InstallTab::Cli {
+                                                colors.foreground
+                                            } else {
+                                                colors.text_muted
+                                            })
+                                            .cursor_pointer()
+                                            .on_click(move |_, window, cx| {
+                                                state_install_cli.update(cx, |s, _| {
+                                                    s.install_tab = InstallTab::Cli;
+                                                    s.copied_install = false;
+                                                });
+                                                window.refresh();
+                                            })
+                                            .child("Cargo CLI"),
+                                    )
+                                    .child(
+                                        div()
+                                            .id(install_toml_tab_id)
+                                            .test_support()
+                                            .px(Spacing::S3)
+                                            .py(Spacing::S1)
+                                            .rounded(px(6.0))
+                                            .bg(if snap.install_tab == InstallTab::CargoToml {
+                                                colors.surface
+                                            } else {
+                                                gpui_kit::Hsla::transparent_black()
+                                            })
+                                            .when(
+                                                snap.install_tab != InstallTab::CargoToml,
+                                                |this| this.hover(move |s| s.bg(tab_hover)),
+                                            )
+                                            .text_size(Typography::TEXT_XS)
+                                            .font_semibold()
+                                            .text_color(
+                                                if snap.install_tab == InstallTab::CargoToml {
+                                                    colors.foreground
+                                                } else {
+                                                    colors.text_muted
+                                                },
+                                            )
+                                            .cursor_pointer()
+                                            .on_click(move |_, window, cx| {
+                                                state_install_toml.update(cx, |s, _| {
+                                                    s.install_tab = InstallTab::CargoToml;
+                                                    s.copied_install = false;
+                                                });
+                                                window.refresh();
+                                            })
+                                            .child("Cargo.toml"),
+                                    ),
+                            ),
+                    )
+                    .child(Self::code_block(
+                        if snap.install_tab == InstallTab::Cli {
+                            install_cli_cmd
+                        } else {
+                            install_toml_cmd
+                        },
+                        if snap.install_tab == InstallTab::Cli {
+                            "Shell · Cargo"
+                        } else {
+                            "Cargo.toml"
+                        },
+                        copy_install_id,
+                        snap.install_code_scroll.clone(),
+                        snap.copied_install,
+                        locale,
+                        colors,
+                        move |window, cx| {
+                            state_copy_install.update(cx, |s, _| {
+                                s.copied_install = true;
+                            });
+                            window.refresh();
+                        },
+                    )),
             )
             // 8. 用途 (Usage)
             .child(
@@ -515,6 +736,7 @@ impl RenderOnce for ComponentDocPage {
                     )
                     .child(Self::code_block(
                         doc.usage_code,
+                        "Rust · GPUI Kit",
                         copy_usage_id,
                         snap.usage_code_scroll.clone(),
                         snap.copied_usage,
