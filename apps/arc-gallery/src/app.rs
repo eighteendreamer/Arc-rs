@@ -147,7 +147,7 @@ pub struct GalleryApp {
 impl GalleryApp {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self {
-            active_story: StoryId::Switch,
+            active_story: StoryId::FlowCanvas,
             mode: ThemeMode::Light,
             accent: Accent::Neutral,
             locale: cx.arc_locale(),
@@ -439,7 +439,7 @@ impl Render for GalleryApp {
                                 div()
                                     .text_size(Typography::TEXT_XS)
                                     .text_color(colors.text_muted)
-                                    .child("GPUI Kit 0.11.0 · P0–P4"),
+                                    .child("GPUI Kit 0.11.0 · Flow + P0–P4"),
                             ),
                     )
                     .children(StoryId::ALL.iter().copied().map(|story| {
@@ -1298,6 +1298,7 @@ mod tests {
         let (view, cx) = cx.add_window_view(GalleryApp::new);
         cx.update(|window, cx| {
             window.render_frame(cx);
+            window.click(StoryId::Switch.id(), cx);
             // Toggle Preview <-> Code tab on Switch doc page and back to Preview
             window.click("doc-tab-code-switch", cx);
             window.click("doc-copy-preview-switch", cx);

@@ -174,6 +174,7 @@ pub enum StoryId {
 
 impl StoryId {
     pub const ALL: &'static [StoryId] = &[
+        StoryId::FlowCanvas,
         StoryId::P0Motion,
         StoryId::Switch,
         StoryId::Tabs,
@@ -210,7 +211,6 @@ impl StoryId {
         StoryId::TextShimmer,
         StoryId::TextMorph,
         StoryId::InViewTitle,
-        StoryId::FlowCanvas,
         StoryId::Tooltip,
         StoryId::Popover,
         StoryId::HoverCard,
@@ -690,8 +690,8 @@ impl StoryId {
                 "In-view title: reveals once at 45% visibility in five styles.",
             ),
             Self::FlowCanvas => locale.text(
-                "工作流画布（arc-flow F3）：平移缩放、选择与框选、拖拽吸附、连线校验与重新连接、剪贴板与撤销。",
-                "Flow canvas (arc-flow F3): pan and zoom, selection, snapping drag, validated connect and reconnect, clipboard and undo.",
+                "工作流画布（arc-flow F2–F5）：平移缩放、选择与框选、拖拽吸附与对齐参考线、连线校验与重新连接、小地图与控件栏、剪贴板与撤销。",
+                "Flow canvas (arc-flow F2–F5): pan and zoom, selection, snapping drag with alignment guides, validated connect and reconnect, minimap and controls, clipboard and undo.",
             ),
             Self::Tooltip => locale.text(
                 "工具提示：悬停 250ms 浮起，相邻触发器共享 300ms 预热窗口。",
