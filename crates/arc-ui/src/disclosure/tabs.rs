@@ -39,11 +39,11 @@ use gpui_kit::{
 type ValueChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type ContentBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
-/// Trigger pill radius = `calc(var(--radius-control) - 3px)` = `15px`.
-const TRIGGER_RADIUS: Pixels = px(15.0);
-const TRIGGER_MIN_WIDTH: Pixels = px(88.0); // 5.5rem
-const SCROLL_BUTTON_WIDTH: Pixels = px(33.0);
-const EDGE_FADE_EXTENT: Pixels = px(35.0);
+/// Trigger pill radius = `calc(var(--radius-control) - 2px)` = `6px` (shadcn TabsTrigger).
+const TRIGGER_RADIUS: Pixels = px(6.0);
+const TRIGGER_MIN_WIDTH: Pixels = px(72.0);
+const SCROLL_BUTTON_WIDTH: Pixels = px(28.0);
+const EDGE_FADE_EXTENT: Pixels = px(28.0);
 
 /// One tab trigger + panel definition inside [`Tabs`].
 pub struct TabItem {

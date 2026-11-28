@@ -114,9 +114,53 @@
 - [x] `rich-text-editor` — Rich text editor (`crates/arc-ui/src/inputs/rich_text_editor.rs`)
 - [x] P4 全部 28 个复杂输入组件完成
 
-## P5–P7（按序推进）
-- P5 手势与反馈（10 个）：待启动
-- P6 数据展示与图表（28 个）：待启动
+## P5 手势与反馈（已完成：10 / 10）
+
+- [x] `hold-to-confirm` — Hold to confirm (`crates/arc-ui/src/actions/hold_to_confirm.rs`)
+- [x] `swipe-actions` — Swipe actions (`crates/arc-ui/src/actions/swipe_actions.rs`)
+- [x] `reactions` — Reactions (`crates/arc-ui/src/actions/reactions.rs`)
+- [x] `confirm-morph` — Confirm morph (`crates/arc-ui/src/actions/confirm_morph.rs`)
+- [x] `stepper` — Stepper (`crates/arc-ui/src/feedback/stepper.rs`)
+- [x] `countdown` — Countdown (`crates/arc-ui/src/feedback/countdown.rs`)
+- [x] `usage-meter` — Usage meter (`crates/arc-ui/src/feedback/usage_meter.rs`)
+- [x] `onboarding-checklist` — Onboarding checklist (`crates/arc-ui/src/feedback/onboarding_checklist.rs`)
+- [x] `announcement-bar` — Announcement bar (`crates/arc-ui/src/feedback/announcement_bar.rs`)
+- [x] `cookie-consent` — Cookie consent (`crates/arc-ui/src/feedback/cookie_consent.rs`)
+- [x] P5 全部 10 个手势与反馈组件完成
+
+## P6 数据展示与图表（已完成：28 / 28）
+
+- [x] `card` — Card (`crates/arc-ui/src/data/card.rs`)
+- [x] `metric-card` — Metric card (`crates/arc-ui/src/data/metric_card.rs`)
+- [x] `empty-state` — Empty state (`crates/arc-ui/src/data/empty_state.rs`)
+- [x] `tree-view` — Tree view (`crates/arc-ui/src/data/tree_view.rs`)
+- [x] `tree-table` — Tree table (`crates/arc-ui/src/data/tree_table.rs`)
+- [x] `sortable-data-table` — Sortable data table (`crates/arc-ui/src/data/sortable_data_table.rs`)
+- [x] `filter-toolbar` — Filter toolbar (`crates/arc-ui/src/data/filter_toolbar.rs`)
+- [x] `reorderable-list` — Reorderable list (`crates/arc-ui/src/data/reorderable_list.rs`)
+- [x] `timeline` — Timeline (`crates/arc-ui/src/data/timeline.rs`)
+- [x] `code-block` — Code block (`crates/arc-ui/src/data/code_block.rs`)
+- [x] `json-viewer` — JSON viewer (`crates/arc-ui/src/data/json_viewer.rs`)
+- [x] `image-compare` — Image compare (`crates/arc-ui/src/data/image_compare.rs`)
+- [x] `carousel` — Carousel (`crates/arc-ui/src/data/carousel.rs`)
+- [x] `card-stack` — Card stack (`crates/arc-ui/src/data/card_stack.rs`)
+- [x] `chat-thread` — Chat thread (`crates/arc-ui/src/data/chat_thread.rs`)
+- [x] `comment-thread` — Comment thread (`crates/arc-ui/src/data/comment_thread.rs`)
+- [x] `sparkline` — Sparkline (`crates/arc-ui/src/chart/sparkline.rs`)
+- [x] `gauge` — Gauge (`crates/arc-ui/src/chart/gauge.rs`)
+- [x] `bar-chart` — Bar chart (`crates/arc-ui/src/chart/bar_chart.rs`)
+- [x] `line-chart` — Line chart (`crates/arc-ui/src/chart/line_chart.rs`)
+- [x] `donut-chart` — Donut chart (`crates/arc-ui/src/chart/donut_chart.rs`)
+- [x] `streamgraph` — Streamgraph (`crates/arc-ui/src/chart/streamgraph.rs`)
+- [x] `brush-chart` — Brush chart (`crates/arc-ui/src/chart/brush_chart.rs`)
+- [x] `ridgeline` — Ridgeline (`crates/arc-ui/src/chart/ridgeline.rs`)
+- [x] `treemap` — Treemap (`crates/arc-ui/src/chart/treemap.rs`)
+- [x] `waffle-chart` — Waffle chart (`crates/arc-ui/src/chart/waffle_chart.rs`)
+- [x] `slope-chart` — Slope chart (`crates/arc-ui/src/chart/slope_chart.rs`)
+- [x] `activity-heatmap` — Activity heatmap (`crates/arc-ui/src/chart/activity_heatmap.rs`)
+- [x] P6 全部 28 个数据展示与图表组件完成
+
+## P7–P8（按序推进）
 - P7 桌面端区块（8 个）：待启动
 - P8 官网营销类区块（14 个）：按方案默认不做
 
@@ -132,4 +176,11 @@
   - 未完成：与 xyflow 的截图逐形对比（无显示器，未做）；悬停高亮；自定义边渲染器
 - [ ] F5 外围（部分完成：不依赖浮层的部分已做）：对齐参考线（左 / 中 / 右、上 / 中 / 下，6 px 吸附，优先于网格；`core::align`）、小地图（`core::MinimapTransform`，点击 / 拖动移动视口，按下时冻结变换）、控件栏（arc-ui Button：放大、缩小、适配、锁定编辑）、锁定模式（只允许平移缩放）、右键回调 `on_context_menu(ContextTarget)`；gallery 连线被拒用 toast-stack 提示；core 3 项 + 窗口 4 项测试
   - 未完成：右键菜单本体（等 P3 `context-menu`）；控件栏 tooltip（等 P3 `tooltip`）
-- [ ] F6 Arc 动效 · [ ] F7 布局 · [ ] F8 LOD / 性能 · [ ] F9 无障碍
+- [x] F6 Arc 动效（`arc-flow/src/motion.rs`，时长 / 缓动 / 弹簧全部取自 arc-tokens）：松手弹簧落位（拖拽跟手，`spring.responsive` 归零，落位中连线跟随）、节点进场 0.96→1 + 透明度与删除残影淡出、新连线按弧长绘入、吸附目标端口 `spring.snappy` 放大 + 光晕、非法目标抖动、运行中边虚线流动（`core::dash_polyline` 自行切段）、Running 节点边框呼吸、适配 / 缩放视口 `spring.smooth` 过渡（滚轮等输入打断）；reduced motion 下位移瞬时、只留 120 ms 透明度、虚线静止；core 2 项 + motion 5 项 + 窗口 4 项测试
+  - 未完成：曲线与 Arc 网页版逐帧对比（DoD“误差 <5%”，无显示器）；120 fps 实测 → F8；自动布局交错移动 → F7；状态色渐变过渡
+- [ ] F7 布局（待合入 `arc-flow-f7.patch`）
+- [ ] F8 LOD / 性能（部分完成）：LOD 外壳 / 点（≥500 节点且缩放 ≤0.2，或节点屏幕高 <12 px 画外壳、<4 px 画点，批量 quad，外壳模式下边画直线、去箭头与标签）；拖拽降级（暂停边标签与节点阴影，`NodeRenderCtx::interacting`）；静态层缓存（图与视口不变时复用可见集合）；增量缓存（结构不变时只更新移动过的节点和相连的边，几何按输入复用）；可见边走空间索引；普通边合并为一条路径批量绘制；gallery 压力测试加 5,000 节点 / 8,000 边；无窗口帧耗时基准 `bench_frame_times`（`--release -- --ignored --nocapture`）
+  - 基准（沙箱 release，仅 CPU 侧布局 + 场景构建，不含 GPU 光栅化）：1,000 节点 1:1 平移 1.5 ms、全景 8.2 ms；5,000 / 8,000 1:1 平移 1.7 ms、0.4 倍 10.8 ms、全景 LOD 18.4 ms（无边时 5.3 ms，边路径是主要开销）；拖动 200 个节点 10.5 ms
+  - 未完成：真机帧率（M 系列 Mac / 中端 Windows）待实测；全景 LOD 下 8,000 边的路径开销仍超 60 fps 预算（下一步：边路径按视口平移缓存、或改 GPU 实例化线段）
+- [x] F9 无障碍（`arc-flow/src/a11y.rs`）：画布 `Application` 角色，名称可配（`.aria_label`），描述含规模与键盘用法、`aria_keyshortcuts`；节点 `Group` 带标题、状态与上下游描述（中英双语，跟随 arc 语言）、选中状态、阅读顺序位置（拓扑序）；视口外被裁剪的节点以合成 `ListItem` 挂在画布下（仅在辅助技术连接时构建）；Tab / Shift+Tab 按阅读顺序切换、Alt+← / → 沿连线到上游 / 下游、Alt+↑ / ↓ 在同组相邻节点间切换，锁定模式下仍可用；当前节点为 active descendant、强制完整渲染、移出视口时画布跟随；a11y 2 项 + 窗口 3 项测试
+  - 未验证：真实读屏（VoiceOver / NVDA / Orca）实测；合成节点在测试平台不构建（`is_a11y_active` 为假），未被自动化测试覆盖；连线本身没有独立的可聚焦节点（信息在两端节点的描述里）

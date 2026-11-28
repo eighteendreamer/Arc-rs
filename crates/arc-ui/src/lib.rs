@@ -2,6 +2,7 @@
 //! Arc UI components for GPUI Kit, organized by Arc category.
 
 pub mod actions;
+pub mod chart;
 pub mod data;
 pub mod disclosure;
 pub mod feedback;
@@ -15,6 +16,10 @@ pub use actions::button::{Button, ButtonSize, ButtonVariant};
 pub use actions::button_group::{
     ButtonGroup, ButtonGroupItem, ButtonGroupMenu, ButtonGroupMenuItem, ButtonGroupOrientation,
     ButtonGroupSize, ButtonGroupVariant,
+};
+pub use actions::confirm_morph::{
+    CONFIRM_MORPH_ARM_SECS, ConfirmMorph, ConfirmMorphMode, ConfirmMorphState, ConfirmMorphTone,
+    confirm_morph_countdown_metrics, confirm_morph_done_check_sample,
 };
 pub use actions::copy_button::{CopyButton, CopyButtonVariant, CopyFeedbackState};
 pub use actions::expanding_button_group::{
@@ -32,14 +37,134 @@ pub use actions::hold_to_confirm::{
     hold_linear_progress,
 };
 pub use actions::icon_morph::{ChevronPointing, IconMorph, IconMorphName};
+pub use actions::reactions::{
+    REACTION_KICK_SPRING, REACTION_PICKER_OPTION_GAP_PX, REACTION_PICKER_OPTION_SIZE_PX, Reaction,
+    ReactionChange, ReactionOption, Reactions, reaction_picker_highlight_x, toggle_reaction_list,
+};
 pub use actions::shortcut_recorder::{
     Shortcut, ShortcutBinding, ShortcutPlatform, ShortcutRecorder, ShortcutToken, format_shortcut,
     normalize_shortcut, shortcut_from_event, shortcut_reserved_bindings, shortcut_tokens,
 };
 pub use actions::split_button::{SplitButton, SplitButtonAction, SplitButtonVariant};
+pub use actions::swipe_actions::{
+    SWIPE_ACTION_WIDTH_PX, SWIPE_FLICK_VELOCITY, SWIPE_PROJECTION_SECS, SWIPE_SLOP_PX, SwipeAction,
+    SwipeActionTone, SwipeActions, SwipeActionsRow, SwipeSide, swipe_action_layer_metrics,
+    swipe_constrain_x, swipe_full_threshold, swipe_rubber_band,
+};
 pub use actions::theme_switch::{ThemeSwitch, ThemeSwitchVariant};
+pub use chart::activity_heatmap::{
+    ActivityDay, ActivityHeatmap, ActivityHeatmapModel, ActivityUnit, build_activity_heatmap_model,
+    civil_from_day, format_iso_day, parse_iso_day, weekday_of_day,
+};
+pub use chart::bar_chart::{
+    BAR_CHART_FILL_RATIO, BAR_CHART_MAX_BAR_W, BAR_CHART_RADIUS, BAR_CHART_TOP_PAD, BarChart,
+    BarChartDatum, bar_chart_index_at, bar_chart_stats, bar_chart_visible_axis_indices,
+};
+pub use chart::brush_chart::{
+    BrushChart, BrushChartAnnotation, BrushChartDatum, SmoothedPoint, brush_fit_range,
+    brush_lower_bound, brush_smooth_series, brush_time_ticks, format_utc_date,
+};
+pub use chart::common::{
+    ChartTone, NiceScale, build_annular_sector_fill, build_area_fill, build_band_fill,
+    build_circle_fill, build_clock_arc_stroke, build_dashed_polyline, build_polyline_stroke,
+    chart_other_color, chart_series_color, format_compact, format_grouped, format_share,
+    nice_scale, nice_scale_positive, sample_curve_at, sample_monotone_curve,
+    slice_polyline_by_progress,
+};
+pub use chart::donut_chart::{
+    DONUT_GAP_PX, DONUT_GROW_PX, DONUT_LIFT_PX, DONUT_MARGIN_PX, DONUT_OTHER_KEY, DonutChart,
+    DonutChartDatum, DonutLegendAction, DonutSlice, donut_group_slices, donut_hit_test,
+    donut_layout_arcs,
+};
+pub use chart::gauge::{
+    GAUGE_SPAN_DEG, GAUGE_START_DEG, Gauge, GaugeThreshold, gauge_fraction, gauge_resolve_threshold,
+};
+pub use chart::line_chart::{
+    LINE_CHART_TOP_PAD, LineChart, LineChartDatum, LineChartSeries, LineCurve,
+    line_chart_axis_picks, line_chart_index_at, line_chart_visible_extents,
+};
+pub use chart::ridgeline::{
+    Ridgeline, RidgelineSeries, RidgelineStats, ridgeline_kde, ridgeline_quantile,
+    ridgeline_silverman_bandwidth, ridgeline_stats,
+};
+pub use chart::slope_chart::{
+    SlopeChart, SlopeItem, slope_ranks, slope_spread_labels,
+};
+pub use chart::sparkline::{SPARKLINE_INSET_PX, Sparkline, sparkline_curve, sparkline_index_at};
+pub use chart::streamgraph::{
+    Streamgraph, StreamgraphDatum, StreamgraphOffset, StreamgraphSeries, streamgraph_axis_picks,
+    streamgraph_baseline, streamgraph_resample, streamgraph_stack_order,
+};
+pub use chart::treemap::{
+    Treemap, TreemapFlatNode, TreemapNode, TreemapRect, treemap_carry, treemap_flatten,
+    treemap_layout_from, treemap_nearest_neighbor, treemap_squarify,
+};
+pub use chart::waffle_chart::{
+    WaffleCategory, WaffleCell, WaffleCellShape, WaffleChart, waffle_allocate, waffle_reassign,
+};
 pub use data::avatar::{Avatar, AvatarSize, AvatarStatus, initials_for};
 pub use data::avatar_group::{AvatarGroup, AvatarGroupMember};
+pub use data::card::{
+    CARD_HOVER_LIFT_PX, CARD_QUICK_LOOK_MAX_W, CARD_STATUS_WORD_STAGGER_SECS, Card,
+    card_details_reveal_sample, card_status_exit_sample, card_status_word_sample,
+};
+pub use data::card_stack::{
+    CARD_STACK_FLICK_PX_S, CARD_STACK_FREE_Y, CARD_STACK_LIFT, CARD_STACK_LIFT_DISTANCE,
+    CARD_STACK_PEEK_PX, CARD_STACK_SHRINK_STEP, CARD_STACK_STRETCH_Y, CARD_STACK_VISIBLE,
+    CardDecision, CardStack, CardStackItem, card_stack_resist_y, card_stack_should_commit,
+    card_stack_slot_metrics, card_stack_stamp_opacities,
+};
+pub use data::carousel::{
+    CAROUSEL_DOT_PX, CAROUSEL_FLICK_PX_S, CAROUSEL_NEIGHBOUR_DIM, CAROUSEL_NEIGHBOUR_SCALE,
+    CAROUSEL_PILL_PX, Carousel, carousel_dot_metrics, carousel_project, carousel_resolve_release,
+    carousel_rubber, carousel_slide_emphasis,
+};
+pub use data::chat_thread::{
+    CHAT_DEFAULT_GROUP_WINDOW_MS, CHAT_DEFAULT_REACTIONS, ChatAttachment, ChatAttachmentKind,
+    ChatMessage, ChatMessageStatus, ChatParticipant, ChatReaction, ChatRow, ChatThread,
+    build_chat_rows, format_chat_bytes, format_chat_day, format_chat_time, toggle_chat_reaction,
+};
+pub use data::comment_thread::{
+    COMMENT_DEFAULT_REACTIONS, CommentAuthor, CommentReaction, CommentThread, ThreadComment,
+    append_comment_reply, collect_comment_authors, count_comment_tree, delete_comment_in_tree,
+    edit_comment_in_tree, path_to_comment, split_comment_mentions, toggle_comment_reaction,
+};
+pub use data::empty_state::{EmptyState, empty_state_copy_sample, empty_state_icon_sample};
+pub use data::filter_toolbar::{
+    FilterChip, FilterField, FilterOption, FilterToolbar, upsert_filter_chip,
+};
+pub use data::metric_card::{
+    MetricCard, MetricTrend, metric_card_extract_number, metric_card_swap_direction,
+    metric_card_swap_sample, metric_card_trend,
+};
+pub use data::reorderable_list::{
+    REORDER_ROW_PITCH_PX, ReorderableItem, ReorderableList, reorder_move_item,
+};
+pub use data::sortable_data_table::{
+    DataCellValue, DataColumn, DataTableRow, SortDirection, SortState, SortableDataTable,
+    sort_data_table_rows,
+};
+pub use data::code_block::{CodeBlock, CodeSpan, CodeTokenKind, tokenize_code_line};
+pub use data::image_compare::{
+    ImageCompare, ImageCompareOrientation, clamp_compare_position, image_compare_rubber,
+};
+pub use data::json_viewer::{
+    JsonFlatRow, JsonValue, JsonViewer, flatten_json_rows, json_all_branches,
+    json_branches_to_depth, json_child_path, search_json_tree,
+};
+pub use data::timeline::{
+    Timeline, TimelineDayGroup, TimelineEvent, TimelineTone, format_timeline_relative,
+    group_timeline_events,
+};
+pub use data::tree_table::{
+    TREE_TABLE_INDENT_PX, TREE_TABLE_ROW_HEIGHT_PX, TreeTable, TreeTableAlign, TreeTableCellValue,
+    TreeTableColumn, TreeTableRow, TreeTableSort, TreeTableSortDir, VisibleTreeTableRow,
+    collect_tree_table_expandable_ids, flatten_tree_table_rows, normalize_tree_table_selection,
+};
+pub use data::tree_view::{
+    TREE_INDENT_STEP_PX, TREE_ROW_HEIGHT_PX, TREE_ROW_PITCH_PX, TREE_STAGGER_SECS, TreeNode,
+    TreeView, VisibleTreeNode, flatten_tree, tree_file_tone_color, tree_row_reveal_sample,
+};
 pub use disclosure::accordion::{
     Accordion, AccordionItem, AccordionSize, accordion_content_sample,
 };
@@ -66,16 +191,48 @@ pub use disclosure::scroll_area::{
 };
 pub use disclosure::tabs::{TabItem, Tabs};
 pub use feedback::alert::{Alert, AlertTone};
+pub use feedback::announcement_bar::{
+    ANNOUNCEMENT_DEFAULT_INTERVAL_SECS, Announcement, AnnouncementAction, AnnouncementBar,
+    AnnouncementBarTone, AnnouncementCountdown, AnnouncementCountdownParts,
+    announcement_countdown_parts, announcement_wrap_index, clear_announcement_dismissal,
+    format_announcement_countdown, is_announcement_dismissed, remember_announcement_dismissal,
+};
 pub use feedback::badge::{Badge, BadgeColor, BadgeSize, BadgeTone};
+pub use feedback::cookie_consent::{
+    COOKIE_CONSENT_BAR_MAX_W, COOKIE_CONSENT_CHIP_SIZE, COOKIE_CONSENT_PANEL_MAX_W,
+    CookieCategory, CookieConsent, CookieConsentAction, CookieConsentLabels, CookieConsentMode,
+    CookieConsentPosition, CookieConsentSide, CookieConsentValue, StoredCookieConsent,
+    clear_cookie_consent, cookie_consent_baseline, cookie_consent_surface_metrics,
+    default_cookie_categories, read_cookie_consent, write_cookie_consent,
+};
+pub use feedback::countdown::{
+    Countdown, CountdownUnit, CountdownVariant, countdown_split_units, countdown_wheel_bases,
+    countdown_wheel_digit_offset, countdown_wheel_shortest_target,
+};
+pub use feedback::onboarding_checklist::{
+    ONBOARDING_SETTLE_SECS, OnboardingChecklist, OnboardingStep, onboarding_next_expanded_id,
+    onboarding_ordered_ids, onboarding_strike_progress,
+};
 pub use feedback::progress::{Progress, progress_percentage};
 pub use feedback::skeleton::{Skeleton, pulse_opacity};
+pub use feedback::stepper::{
+    STEPPER_HALO_PX, STEPPER_MARKER_SIZE_PX, Stepper, StepperDetails, StepperOrientation,
+    StepperStatus, StepperStep, stepper_glyph_draw_sample, stepper_ring_delay,
+    stepper_step_stagger_delay,
+};
 pub use feedback::toast::{
-    TOAST_DEFAULT_DURATION_SECS, TOAST_MAX_WIDTH, TOAST_SWIPE_DISTANCE, TOAST_SWIPE_VELOCITY,
-    Toast, resolve_toast_swipe_release, toast_copy_target_height,
+    TOAST_DEFAULT_DURATION_SECS, TOAST_MAX_WIDTH, TOAST_MIN_WIDTH, TOAST_SWIPE_DISTANCE,
+    TOAST_SWIPE_VELOCITY, Toast, resolve_toast_swipe_release, toast_copy_target_height,
+    toast_copy_target_height_for_width, toast_target_width,
 };
 pub use feedback::toast_stack::{
-    ToastAction, ToastOptions, ToastPatch, ToastPosition, ToastRecord, ToastStack, ToastStackStore,
-    ToastType,
+    TOAST_STACK_MAX_WIDTH, TOAST_STACK_MIN_WIDTH, ToastAction, ToastOptions, ToastPatch,
+    ToastPosition, ToastRecord, ToastStack, ToastStackStore, ToastType, toast_stack_item_width,
+};
+pub use feedback::usage_meter::{
+    USAGE_METER_SEGMENT_GAP_PX, USAGE_METER_TRACK_HEIGHT_PX, UsageMeter, UsageMeterBarGeometry,
+    UsageMeterSegment, UsageMeterStatus, usage_meter_bar_geometry, usage_meter_hit_segment_id,
+    usage_meter_status,
 };
 pub use gpui_kit::component::input::{InputState, TextareaState};
 pub use inputs::billing_toggle::{

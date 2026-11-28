@@ -68,9 +68,9 @@ impl ButtonSize {
 
     pub const fn padding_x(self) -> Pixels {
         match self {
-            Self::Sm => Spacing::S3,
-            Self::Md => Spacing::S4,
-            Self::Lg => Spacing::S5,
+            Self::Sm => px(10.0),
+            Self::Md => Spacing::S3,
+            Self::Lg => Spacing::S4,
         }
     }
 }

@@ -22,7 +22,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use arc_motion::{is_reduced_motion, motion_now};
-use arc_tokens::{ActiveArcTheme as _, Radii, Spacing, Typography, oklab_mix};
+use arc_tokens::{ActiveArcTheme as _, ControlHeights, Radii, Spacing, Typography, oklab_mix};
 use gpui_kit::{
     App, Bounds, ClipboardItem, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderOnce,
@@ -838,9 +838,9 @@ impl RenderOnce for ColorPicker {
             });
             window.refresh();
         })
-        .h(px(44.0))
+        .h(ControlHeights::MD)
         .pl(px(6.0))
-        .pr(px(16.0))
+        .pr(px(12.0))
         .flex()
         .items_center()
         .gap(px(10.0))
@@ -957,7 +957,7 @@ impl RenderOnce for ColorPicker {
                 .w(px(276.0))
                 .h(px(164.0))
                 .overflow_hidden()
-                .rounded(px(14.0))
+                .rounded(Radii::CONTROL)
                 .border_1()
                 .border_color(colors.border)
                 .cursor_crosshair()
@@ -1356,7 +1356,7 @@ impl RenderOnce for ColorPicker {
                     .flex()
                     .items_center()
                     .overflow_hidden()
-                    .rounded(px(12.0))
+                    .rounded(px(6.0))
                     .border_1()
                     .border_color(colors.border)
                     .bg(colors.surface_muted)

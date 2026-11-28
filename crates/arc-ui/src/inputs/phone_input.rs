@@ -61,15 +61,15 @@ use super::field_message::render_field_message;
 type PhoneValueChangeHandler = Rc<dyn Fn(&PhoneValueEvent, &mut Window, &mut App)>;
 type PhoneCountryChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
-/// One surface for both picker states: closed trigger radius (`17px`), open panel radius (`22px`).
-pub const PHONE_CLOSED_RADIUS: f32 = 17.0;
-pub const PHONE_OPEN_RADIUS: f32 = 22.0;
-/// Max width (`340px`) of the open country panel.
-pub const PHONE_PANEL_MAX: f32 = 340.0;
+/// One surface for both picker states: closed trigger radius (`8px`), open panel radius (`10px`).
+pub const PHONE_CLOSED_RADIUS: f32 = 8.0;
+pub const PHONE_OPEN_RADIUS: f32 = 10.0;
+/// Max width (`310px`) of the open country panel.
+pub const PHONE_PANEL_MAX: f32 = 310.0;
 /// Page size (`8` rows) for `PageUp` / `PageDown` in the country list.
 pub const PHONE_PAGE: usize = 8;
-/// Max height (`280px`) of the country list viewport.
-pub const PHONE_LIST_MAX_H: f32 = 280.0;
+/// Max height (`240px`) of the country list viewport.
+pub const PHONE_LIST_MAX_H: f32 = 240.0;
 
 /// The panel springs open on `physical(0.4, 0)` and closed on `physical(0.32, 0)`.
 pub const fn phone_grow_spring() -> SpringSpec {
@@ -1122,7 +1122,7 @@ impl RenderOnce for PhoneInput {
                         .flex_row()
                         .items_center()
                         .gap(px(10.0))
-                        .rounded(px(16.0))
+                        .rounded(px(6.0))
                         .text_size(Typography::TEXT_SM)
                         .text_color(row_fg)
                         .cursor_pointer()
@@ -1453,7 +1453,7 @@ impl RenderOnce for PhoneInput {
                         .child(
                             div()
                                 .relative()
-                                .h(px(42.0))
+                                .h(ControlHeights::MD)
                                 .flex()
                                 .flex_row()
                                 .items_center()
@@ -1525,7 +1525,7 @@ impl RenderOnce for PhoneInput {
                                             .right_0()
                                             .top(px(pill_y))
                                             .h(px(36.0))
-                                            .rounded(px(16.0))
+                                            .rounded(px(6.0))
                                             .bg(highlight_bg),
                                     )
                                     .children(section_els)

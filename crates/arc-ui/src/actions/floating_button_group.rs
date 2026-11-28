@@ -61,41 +61,41 @@ pub enum FloatingButtonGroupSize {
 impl FloatingButtonGroupSize {
     pub const fn item_height(self) -> Pixels {
         match self {
-            Self::Sm => px(30.0),
-            Self::Md => px(36.0),
+            Self::Sm => px(28.0),
+            Self::Md => px(32.0),
         }
     }
 
     pub const fn tray_pad(self) -> Pixels {
         match self {
             Self::Sm => px(3.0),
-            Self::Md => px(4.0),
+            Self::Md => px(3.0),
         }
     }
 
     pub const fn item_gap(self) -> Pixels {
         match self {
-            Self::Sm => px(3.0),
-            Self::Md => px(4.0),
+            Self::Sm => px(2.0),
+            Self::Md => px(3.0),
         }
     }
 
     pub const fn item_pad_x(self) -> Pixels {
         match self {
-            Self::Sm => px(10.0),
-            Self::Md => px(12.0),
+            Self::Sm => px(8.0),
+            Self::Md => px(10.0),
         }
     }
 
     pub fn outer_radius(self) -> Pixels {
         match self {
-            Self::Sm => Radii::CONTROL - px(3.0),
-            Self::Md => Radii::CONTROL,
+            Self::Sm => Radii::CONTROL,
+            Self::Md => Radii::PANEL,
         }
     }
 
     pub fn inner_radius(self) -> Pixels {
-        (self.outer_radius() - self.tray_pad() - px(1.0)).max(px(6.0))
+        (self.outer_radius() - self.tray_pad()).max(px(5.0))
     }
 }
 

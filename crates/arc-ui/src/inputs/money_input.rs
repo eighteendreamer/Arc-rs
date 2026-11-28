@@ -1258,7 +1258,7 @@ impl RenderOnce for MoneyInput {
                             .flex_row()
                             .items_center()
                             .gap(px(10.0))
-                            .rounded(px(14.0))
+                            .rounded(Radii::CONTROL)
                             .text_size(Typography::TEXT_SM)
                             .text_color(row_fg)
                             .cursor_pointer()
@@ -1389,7 +1389,7 @@ impl RenderOnce for MoneyInput {
                                             .right_0()
                                             .top(px(pill_y))
                                             .h(px(36.0))
-                                            .rounded(px(14.0))
+                                            .rounded(Radii::CONTROL)
                                             .bg(hi_bg),
                                     )
                                     .children(option_rows),

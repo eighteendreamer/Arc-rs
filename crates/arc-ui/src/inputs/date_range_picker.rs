@@ -1017,7 +1017,7 @@ impl RenderOnce for DateRangePicker {
                         .left_0()
                         .w(px(716.0))
                         .p(px(14.0))
-                        .rounded(px(26.0))
+                        .rounded(Radii::PANEL)
                         .border_1()
                         .border_color(colors.border)
                         .bg(colors.surface_raised)

@@ -237,6 +237,7 @@ dependencies = [
  "arc-motion",
  "arc-tokens",
  "arc-ui",
+ "embed-resource",
  "gpui-kit",
  "serde",
  "serde_json",

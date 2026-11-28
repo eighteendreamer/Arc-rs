@@ -3,6 +3,13 @@ name = "arc-motion"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+readme = "../../README.md"
+description = "Physics-first animation & motion engine for GPUI: analytical ODE springs, cubic bezier, FLIP shared layout, presence, drag/rubber-band, inertia, and SVG path morphing."
+keywords = ["gpui", "animation", "spring", "motion", "physics"]
+categories = ["gui", "graphics"]
 
 [dependencies]
 gpui-kit.workspace = true

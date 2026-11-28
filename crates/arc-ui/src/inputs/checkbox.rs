@@ -19,7 +19,7 @@ use arc_motion::{
     PathPoint, PolylinePath, TransformOrigin, arc_spring, arc_transition, is_reduced_motion,
     scaled_bounds,
 };
-use arc_tokens::{ActiveArcTheme as _, ControlHeights, Radii, Spacing, Typography};
+use arc_tokens::{ActiveArcTheme as _, Radii, Spacing, Typography};
 use gpui_kit::{
     App, BorderStyle, Corners, Edges, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent,
     KeyUpEvent, MouseButton, ParentElement, RenderOnce, SharedString, Styled, Window,
@@ -241,13 +241,13 @@ impl RenderOnce for Checkbox {
             move |rect, _, window, _| {
                 let cx = f32::from(rect.origin.x + rect.size.width * 0.5);
                 let cy = f32::from(rect.origin.y + rect.size.height * 0.5);
-                let base_rect = bounds(point(px(cx - 9.0), px(cy - 9.0)), size(px(18.0), px(18.0)));
+                let base_rect = bounds(point(px(cx - 8.0), px(cy - 8.0)), size(px(16.0), px(16.0)));
                 let box_rect =
                     scaled_bounds(base_rect, press_scale, press_scale, TransformOrigin::CENTER);
 
                 window.paint_quad(quad(
                     box_rect,
-                    Corners::all(px(5.0)),
+                    Corners::all(px(4.0)),
                     box_bg,
                     Edges::all(px(1.0)),
                     box_border,
@@ -259,7 +259,7 @@ impl RenderOnce for Checkbox {
                         scaled_bounds(box_rect, fill_scale, fill_scale, TransformOrigin::CENTER);
                     window.paint_quad(quad(
                         fill_rect,
-                        Corners::all(px(5.0)),
+                        Corners::all(px(4.0)),
                         fill_bg,
                         Edges::default(),
                         Hsla::transparent_black(),
@@ -284,7 +284,7 @@ impl RenderOnce for Checkbox {
                         PathPoint::new(p2.0, p2.1),
                     ]);
                     let sliced = poly.slice(0.0, path_length);
-                    if let Some(b) = sliced.to_stroke_builder(ox, oy, px(1.75))
+                    if let Some(b) = sliced.to_stroke_builder(ox, oy, px(1.6))
                         && let Ok(path) = b.build()
                     {
                         window.paint_path(path, mark_color);
@@ -292,8 +292,8 @@ impl RenderOnce for Checkbox {
                 }
             },
         )
-        .w(ControlHeights::MD)
-        .h(ControlHeights::MD)
+        .w(px(28.0))
+        .h(px(28.0))
         .flex_none();
 
         let int_change = internal.clone();
@@ -336,7 +336,7 @@ impl RenderOnce for Checkbox {
                     .flex()
                     .flex_col()
                     .gap(px(2.0))
-                    .pt(px(12.0))
+                    .pt(px(5.0))
                     .pr(Spacing::S2)
                     .when_some(self.label, |this, text| {
                         this.child(

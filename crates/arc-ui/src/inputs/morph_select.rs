@@ -46,16 +46,16 @@ use gpui_kit::{
 
 type MorphSelectChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
-/// Default open panel width (`272px`).
-pub const MORPH_SELECT_DEFAULT_PANEL_W: f32 = 272.0;
-/// Default maximum scrollable list height (`296px`).
-pub const MORPH_SELECT_DEFAULT_MAX_LIST_H: f32 = 296.0;
-/// Lid height (`44px`, `ControlHeights::MD`).
-pub const MORPH_SELECT_LID_H: f32 = 44.0;
-/// Option row height (`36px`).
-pub const MORPH_SELECT_OPTION_H: f32 = 36.0;
-/// Group header height (`28px`).
-pub const MORPH_SELECT_GROUP_HEADER_H: f32 = 28.0;
+/// Default open panel width (`248px`).
+pub const MORPH_SELECT_DEFAULT_PANEL_W: f32 = 248.0;
+/// Default maximum scrollable list height (`260px`).
+pub const MORPH_SELECT_DEFAULT_MAX_LIST_H: f32 = 260.0;
+/// Lid height (`36px`, `ControlHeights::MD`).
+pub const MORPH_SELECT_LID_H: f32 = 36.0;
+/// Option row height (`32px`).
+pub const MORPH_SELECT_OPTION_H: f32 = 32.0;
+/// Group header height (`24px`).
+pub const MORPH_SELECT_GROUP_HEADER_H: f32 = 24.0;
 
 /// Spring preset matching upstream `GROW = physical(0.40, 0)`.
 pub const fn morph_select_grow_spring() -> SpringSpec {
@@ -1399,7 +1399,7 @@ impl RenderOnce for MorphSelect {
                             .flex_row()
                             .items_center()
                             .gap(Spacing::S2)
-                            .rounded(px(16.0))
+                            .rounded(px(6.0))
                             .text_size(Typography::TEXT_SM)
                             .text_color(row_fg)
                             .opacity(if opt_disabled { 0.6 } else { 1.0 })
@@ -1533,7 +1533,7 @@ impl RenderOnce for MorphSelect {
                                 .right_0()
                                 .top(px(pill_y))
                                 .h(px(pill_h))
-                                .rounded(px(16.0))
+                                .rounded(px(6.0))
                                 .bg(hi_bg)
                                 .opacity(hi_op),
                         )
@@ -1688,7 +1688,7 @@ impl RenderOnce for MorphSelect {
             .when(align_end, |this| this.right_0())
             .w(px(shape_w))
             .h(px(shape_h))
-            .rounded(px(22.0))
+            .rounded(Radii::PANEL)
             .border_1()
             .border_color(shape_border)
             .bg(shape_bg)

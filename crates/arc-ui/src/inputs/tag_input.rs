@@ -51,8 +51,8 @@ type TagRectMap = Rc<RefCell<HashMap<SharedString, (f32, f32, f32, f32)>>>;
 
 /// Duration (`360ms` = `duration.standard 240ms + duration.instant 120ms`) of the duplicate tag pulse.
 pub const TAG_DUPLICATE_PULSE_SECS: f64 = 0.36;
-/// Minimum content height (`42px`, inside `1px` top/bottom border = `44px` control height).
-pub const TAG_INPUT_MIN_CONTENT_H_PX: f32 = 42.0;
+/// Minimum content height (`34px`, inside `1px` top/bottom border = `36px` control height).
+pub const TAG_INPUT_MIN_CONTENT_H_PX: f32 = 34.0;
 
 /// Evaluates the `[1.0 -> 1.06 -> 1.0]` scale pulse at `elapsed` seconds after a duplicate tag
 /// commit (`360ms`, `ease.inOut`).

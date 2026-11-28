@@ -40,8 +40,8 @@ pub const DRAWER_WIDTH: f32 = 480.0;
 pub const DRAWER_CONTAINED_WIDTH: f32 = 352.0;
 /// Maximum height for `Top`/`Bottom` drawers (`32rem = 512px`).
 pub const DRAWER_MAX_VERTICAL_SIZE: f32 = 512.0;
-/// Corner radius on the inner face of the drawer (`22px`).
-pub const DRAWER_INNER_RADIUS: f32 = 22.0;
+/// Corner radius on the inner face of the drawer (`12px`, shadcn Sheet).
+pub const DRAWER_INNER_RADIUS: f32 = 12.0;
 /// Fling velocity threshold (`500 px/s`) toward the anchored edge.
 pub const DRAWER_FLING_VELOCITY: f32 = 500.0;
 
@@ -431,9 +431,10 @@ impl RenderOnce for Drawer {
             } else {
                 DRAWER_WIDTH
             };
-            (f32::from(viewport.width) - 16.0).clamp(220.0, max_w)
+            (f32::from(viewport.width) - 16.0).clamp(220.0_f32.min(max_w), max_w)
         } else {
-            (f32::from(viewport.height) - 32.0).clamp(200.0, DRAWER_MAX_VERTICAL_SIZE)
+            (f32::from(viewport.height) - 32.0)
+                .clamp(200.0_f32.min(DRAWER_MAX_VERTICAL_SIZE), DRAWER_MAX_VERTICAL_SIZE)
         };
 
         // Slide spring (`0.0` when open, `edge_sign * base_extent` when closed) plus active drag offset.

@@ -359,7 +359,7 @@ impl RenderOnce for SplitButton {
         } else {
             ControlHeights::MD
         };
-        let trigger_w = if is_secondary { px(32.0) } else { px(38.0) };
+        let trigger_w = if is_secondary { px(28.0) } else { px(32.0) };
 
         let (base_bg, border_color, fg, divider_color, primary_bg, trigger_bg) = if is_secondary {
             let hover_bg = colors.surface_muted;
@@ -727,8 +727,8 @@ impl RenderOnce for SplitButton {
                     .items_center()
                     .gap(px(10.0))
                     .min_h(ControlHeights::SM)
-                    .px(px(11.0))
-                    .rounded(px(20.0))
+                    .px(px(10.0))
+                    .rounded(px(6.0))
                     .text_size(Typography::TEXT_SM)
                     .text_color(item_fg)
                     .bg(if is_hi && !item_disabled {

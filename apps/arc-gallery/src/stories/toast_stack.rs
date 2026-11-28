@@ -200,8 +200,8 @@ store.update(cx, |s, _| {
     ],
     responsive: &[
         Bilingual::new(
-            "卡片默认宽度 `360px`，支持左下 / 底中 / 右下三种锚点，并可通过 `.contained(true)` 完美嵌入局部面板或抽屉。",
-            "Default `360px` card width supports BottomLeft / BottomCenter / BottomRight placement and `.contained(true)` embedded previewing.",
+            "卡片宽度随当前可见通知的标题、描述与动作按钮文本内容自适应（`200px–420px`，沿 `spring.smooth` 平滑过渡），支持左下 / 底中 / 右下三种锚点，并可通过 `.contained(true)` 嵌入局部面板或抽屉。",
+            "Card width adapts smoothly to visible toast copy and action labels (`200px–420px` on `spring.smooth`), supports BottomLeft / BottomCenter / BottomRight placement, and embeds cleanly with `.contained(true)`.",
         ),
         Bilingual::new(
             "堆叠容器高度随展开/折叠与卡片数量动态弹簧过渡，空队列时立即提前返回零高度节点。",

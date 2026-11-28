@@ -20,7 +20,7 @@
 
 use std::rc::Rc;
 
-use arc_tokens::{ActiveArcTheme as _, Spacing, Typography, oklab_mix};
+use arc_tokens::{ActiveArcTheme as _, Radii, Spacing, Typography, oklab_mix};
 use gpui_kit::{
     AnyElement, App, ElementId, ExternalPaths, IntoElement, ParentElement, PathPromptOptions,
     Pixels, RenderOnce, Role, SharedString, Styled, TestSupportExt as _, Window,
@@ -356,9 +356,13 @@ impl RenderOnce for FileDropzone {
             if any_uploading {
                 window.request_animation_frame();
             }
-            if finished_any && let Some(ref cb) = self.on_items_change {
+            if finished_any
+                && let Some(cb) = self.on_items_change.clone()
+            {
                 let latest = internal.read(cx).items.clone();
-                cb(&latest, window, cx);
+                window.defer(cx, move |window, cx| {
+                    cb(&latest, window, cx);
+                });
             }
         }
 
@@ -590,7 +594,7 @@ impl RenderOnce for FileDropzone {
                     .items_center()
                     .justify_center()
                     .gap(px(6.0))
-                    .rounded(px(18.0))
+                    .rounded(Radii::PANEL)
                     .border_1()
                     .border_color(if dragging {
                         colors.control_fill

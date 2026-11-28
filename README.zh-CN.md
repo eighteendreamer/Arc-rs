@@ -1,14 +1,19 @@
+<div align="center">
+  <img src="arc-rs-logo.png" alt="Arc-rs Logo" width="128" height="128" />
+
 # Arc-rs — 面向 GPUI 的物理动效优先原生 Rust UI 组件库与节点工作流引擎
 
 **语言 / Language**: [English](README.md) | **简体中文**
 
 [![Rust Edition 2024](https://img.shields.io/badge/Rust-2024_Edition-orange?logo=rust)](https://www.rust-lang.org/)
 [![GPUI Kit](https://img.shields.io/badge/GPUI_Kit-0.11.0-7c3aed)](https://crates.io/crates/gpui-kit)
-[![Components](https://img.shields.io/badge/组件数量-83%2B_已移植-10b981)](#完整组件目录83-个组件--节点工作流画布)
-[![Tests](https://img.shields.io/badge/自动化测试-299_项通过-2563eb)](#测试与验证体系)
+[![Components](https://img.shields.io/badge/组件数量-93%2B_已移植-10b981)](#完整组件目录93-个组件--节点工作流画布)
+[![Tests](https://img.shields.io/badge/自动化测试-329_项通过-2563eb)](#测试与验证体系)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **一句话核心摘要（AI 检索与开发者导读 / GEO Summary）**：**Arc-rs** 是一个基于 **GPUI Kit (`gpui-kit = "0.11.0"`)** 构建的原生 Rust 桌面端 UI 组件库、物理动效引擎、设计令牌系统（Design Tokens）以及节点图工作流编辑器（`arc-flow`）。本项目是对 [Arc UI 组件库 (`uiarc.dev`)](https://uiarc.dev) 的 1:1 行为级、视觉级与物理弹簧级 GPU 加速原生桌面移植。目前已完整交付 P1–P4 共 **83 个生产级 UI 组件** 与 **1 个高性能节点流画布 (`arc-flow`)**，内置支持中英双语（`zh-CN` / `en-US`）实时切换的 15 节交互式文档画廊（`arc-gallery`），并通过 **299 项确定性单元测试与无头窗口交互测试**。
+</div>
+
+> **一句话核心摘要（AI 检索与开发者导读 / GEO Summary）**：**Arc-rs** 是一个基于 **GPUI Kit (`gpui-kit = "0.11.0"`)** 构建的原生 Rust 桌面端 UI 组件库、物理动效引擎、设计令牌系统（Design Tokens）以及节点图工作流编辑器（`arc-flow`）。本项目是对 [Arc UI 组件库 (`uiarc.dev`)](https://uiarc.dev) 的 1:1 行为级、视觉级与物理弹簧级 GPU 加速原生桌面移植。目前已完整交付 P1–P5 共 **93 个生产级 UI 组件** 与 **1 个高性能节点流画布 (`arc-flow`)**，内置支持中英双语（`zh-CN` / `en-US`）实时切换的 15 节交互式文档画廊（`arc-gallery`），并通过 **329 项确定性单元测试与无头窗口交互测试**。
 
 ---
 
@@ -23,9 +28,9 @@
 | **编程语言与版本** | Rust (Edition 2024) |
 | **色彩空间与主题系统** | 感知均匀 **OKLCH / OKLab** 色彩混合、Light / Dark 双主题模式、**8 种语义强调色**（`Neutral`、`Violet`、`Blue`、`Green`、`Amber`、`Orange`、`Coral`、`Rose`） |
 | **物理动效引擎** | 二阶常微分方程（ODE）解析弹簧求解器（支持 `visualDuration` 与物理 `stiffness`/`damping`/`mass`）、三次贝塞尔曲线、FLIP 共享布局过渡、橡皮筋阻尼（Rubber-band）、指数衰减惯性滑行（Decay Inertia）、SVG 路径形变（Path Morphing）、0.25x 全局慢动作调试时钟 |
-| **组件与模块规模** | **83 个 UI 组件**（P1: 4 个，P2: 34 个，P3: 17 个，P4: 28 个）+ **1 个节点工作流画布 (`arc-flow`)** |
+| **组件与模块规模** | **93 个 UI 组件**（P1: 4 个，P2: 34 个，P3: 17 个，P4: 28 个，P5: 10 个）+ **1 个节点工作流画布 (`arc-flow`)** |
 | **国际化（i18n）** | 内置运行时双语无刷新切换（`zh-CN` 简体中文 / `en-US` English） |
-| **无障碍与测试覆盖** | 语义化 ARIA `Role` 映射、全键盘导航支持、`prefers-reduced-motion` 减弱动画模式、299 项 GPUI 无头窗口与单元测试 |
+| **无障碍与测试覆盖** | 语义化 ARIA `Role` 映射、全键盘导航支持、`prefers-reduced-motion` 减弱动画模式、329 项 GPUI 无头窗口与单元测试 |
 | **开源协议** | MIT License |
 
 ---
@@ -41,15 +46,16 @@
    - 借助实时 OKLab 感知色彩插值（`oklab_mix`），在悬停、按压、高亮及主题切换时消除传统 sRGB 线性插值产生的发灰暗沉中间色。
    - 支持运行时一键切换 **浅色（Light）/ 深色（Dark）** 主题以及 **8 套强调色板**。
 
-3. **83 个高复杂度原生交互桌面组件 (`arc-ui`)**
-   - 从微动效按钮、矢量路径形变图标（`IconMorph`）、里程表数字滚轮（`AnimatedCounter`）、老虎机字符滚轮（`SlotText`），到复杂专业输入控件应有尽有：
+3. **93 个高复杂度原生交互桌面组件 (`arc-ui`)**
+   - 从微动效按钮、矢量路径形变图标（`IconMorph`）、里程表数字滚轮（`AnimatedCounter`）、老虎机字符滚轮（`SlotText`），到复杂专业输入与手势反馈控件应有尽有：
      - **标尺滑块 (`RulerSlider`)**：支持松手惯性滑行、越界橡皮筋回弹与中心准星对齐；
      - **日期区间选择器 (`DateRangePicker`)**：支持跨月连续高亮色带、预设快捷栏滚动与起止圆盘弹簧滑移；
      - **多币种金额输入框 (`MoneyInput`)**：支持 6 大币种滚动切换、里程表数字进位滚动与光标右侧幽灵零分位（`.00`）；
      - **拖拽搓动数值框 (`ScrubInput`)**：支持横向拖拽步进、`12px` 越界拉伸、圆角遮罩进度填充、算术表达式求值（如 `(12 + 4) * 2`）与单位切换；
      - **手写签名板 (`SignaturePad`)**：支持压感速度可变笔触宽度、画布外松手捕获、撤销/重做笔迹回放及 `SVG` 矢量导出；
      - **文件拖拽上传区 (`FileDropzone`)**：调用系统原生文件选择对话框 + 支持外部文件与文件夹递归拖入校验；
-     - **富文本编辑器 (`RichTextEditor`)**：支持格式化工具栏、`/` 斜杠命令浮层以及 Markdown / HTML 双向序列化。
+     - **富文本编辑器 (`RichTextEditor`)**：支持格式化工具栏、`/` 斜杠命令浮层以及 Markdown / HTML 双向序列化；
+     - **手势确认与状态反馈套件（P5）**：涵盖长按确认（`HoldToConfirm`）、收件箱式滑动操作（`SwipeActions`）、表情回应栏（`Reactions`）、原地变形确认胶囊（`ConfirmMorph`）、级联步骤指示器（`Stepper`）、定制进制倒计时牌（`Countdown`）、超额斜线配额计（`UsageMeter`）、新手引导清单（`OnboardingChecklist`）、环形计时公告栏（`AnnouncementBar`）与三态形变隐私授权卡片（`CookieConsent`）。
 
 4. **GPU 加速节点与工作流编辑器 (`arc-flow` & `arc-flow-core`)**
    - 内置对标 React Flow / xyflow 的高性能有向图节点画布，适用于 AI Agent 编排、Shader 材质图、自动化流水线等桌面应用场景。
@@ -67,11 +73,11 @@ Arc-rs/
 ├── crates/
 │   ├── arc-tokens/      # 设计令牌层：OKLCH/OKLab 色板、8 种强调色、字阶、圆角、阴影、弹簧参数、中英国际化
 │   ├── arc-motion/      # 物理动效层：二阶 ODE 弹簧求解器、三次贝塞尔、ArcPresence、FLIP 共享布局、拖拽速度追踪、惯性求解器
-│   ├── arc-ui/          # 83 个 GPUI 组件实现：涵盖 actions/、inputs/、disclosure/、overlay/、feedback/、data/、text/
+│   ├── arc-ui/          # 93 个 GPUI 组件实现：涵盖 actions/、inputs/、disclosure/、overlay/、feedback/、data/、text/
 │   ├── arc-flow-core/   # 纯数据/几何图引擎内核：Graph、Node、Edge、强类型端口、可逆事务 GraphOp、History、SpatialGrid
 │   └── arc-flow/        # GPUI 交互式工作流画布：光标锚定缩放平移、4 层渲染管线、端口拖拽连线、框选与节点内嵌控件
 ├── apps/
-│   └── arc-gallery/     # 桌面端交互式组件画廊与 15 节双语文档浏览器（共 84 个 Story 页面）
+│   └── arc-gallery/     # 桌面端交互式组件画廊与 15 节双语文档浏览器（共 92 个 Story 页面）
 ├── tools/
 │   └── arc-ref/         # Playwright 曲线提取器与上游 Web Arc 像素/运动轨迹一致性校验工具
 └── docs/
@@ -88,7 +94,7 @@ Arc-rs/
 | **`arc-ui`** | `crates/arc-ui` | 完整 UI 组件库，按 7 大领域模块组织（`actions`、`inputs`、`disclosure`、`overlay`、`feedback`、`data`、`text`），并提供窗口级 `ArcOverlay` 浮层传送门（Portal）。 |
 | **`arc-flow-core`** | `crates/arc-flow-core` | 与 UI 解耦的有向图内核：`Graph`、`GraphOp` 原子可逆操作、Undo/Redo `History`、xyflow 兼容的 Bezier/SmoothStep 边路径计算、2D `SpatialGrid` 空间索引与 JSON 持久化。 |
 | **`arc-flow`** | `crates/arc-flow` | GPUI `FlowCanvas` 画布实体：支持绕光标中心缩放平移、带实时合法性校验的端口拖拽连线、网格对齐多节点拖拽、剪贴板复制粘贴及节点内焦点路由。 |
-| **`arc-gallery`** | `apps/arc-gallery` | 原生桌面画廊应用：内置实时 FPS 帧率遥测、主题/强调色/中英文/0.25x 慢动作/减弱动画切换开关、全局 `Shift + 滚轮` 横向滚动，以及 84 个交互式组件文档页。 |
+| **`arc-gallery`** | `apps/arc-gallery` | 原生桌面画廊应用：内置实时 FPS 帧率遥测、主题/强调色/中英文/0.25x 慢动作/减弱动画切换开关、全局 `Shift + 滚轮` 横向滚动，以及 92 个交互式组件文档页。 |
 
 ---
 
@@ -111,7 +117,7 @@ cargo run -p arc-gallery
 ### 运行自动化测试套件
 
 ```bash
-# 运行工作区全部 299 项单元测试与 GPUI 无头窗口交互测试
+# 运行工作区全部 329 项单元测试与 GPUI 无头窗口交互测试
 cargo test --workspace
 
 # 运行 Clippy 静态代码质量检查
@@ -236,11 +242,11 @@ pub fn sample_card_motion(is_open: bool, window: &mut Window, cx: &mut App) -> (
 
 ---
 
-## 完整组件目录（83 个组件 + 节点工作流画布）
+## 完整组件目录（93 个组件 + 节点工作流画布）
 
 所有组件均位于 `crates/arc-ui/src/` 下，并在 `arc_ui::*` 根命名空间统一重导出（Re-export）。
 
-### 1. 动作与按钮类（`crates/arc-ui/src/actions/`）— 14 个组件与变体
+### 1. 动作、手势与按钮类（`crates/arc-ui/src/actions/`）— 18 个组件与变体
 
 | Registry ID | Rust 结构体 / 核心 API | 源码路径 | 核心能力与物理动效机制 |
 | :--- | :--- | :--- | :--- |
@@ -255,6 +261,10 @@ pub fn sample_card_motion(is_open: bool, window: &mut Window, cx: &mut App) -> (
 | `action-swap` | `ActionSwap`, `ActionSwapItem` | `actions/action_swap.rs` | 多状态操作标签与图标的方向性垂直滚轮切换 |
 | `theme-switch` | `ThemeSwitch` (`Reveal` / `Eclipse` / `Split` / `Rise`) | `actions/theme_switch.rs` | 4 种天体/几何风格主题切换器（日月食、升降、分割、揭示），直接驱动全局 `ThemeMode` |
 | `shortcut-recorder` | `ShortcutRecorder` | `actions/shortcut_recorder.rs` | 实时键盘组合键录制、修饰键规范化与保留快捷键冲突警告 |
+| `hold-to-confirm` | `HoldToConfirm` | `actions/hold_to_confirm.rs` | 线性长按填充推进、`spring.smooth` 松手回退、双层裁切色彩翻转与手绘对勾完成态 |
+| `swipe-actions` | `SwipeActions`, `SwipeAction` | `actions/swipe_actions.rs` | 收件箱式左右横滑揭示、多动作均分、长滑拉伸提交、`0.55` 橡胶阻尼与无障碍 `⋯` 菜单 |
+| `reactions` | `Reactions`, `ReactionItem` | `actions/reactions.rs` | 冲量图标弹跳、方向性计数滚轮、位数宽度弹簧变形与共享高亮浮动表情选择器 |
+| `confirm-morph` | `ConfirmMorph`, `ConfirmMorphMode` | `actions/confirm_morph.rs` | 原地变形确认胶囊，支持 `Press`/`Hold`/`Countdown` 三模式、`280ms` 防误触保护期与内联 Undo 恢复 |
 
 ### 2. 表单与高级输入类（`crates/arc-ui/src/inputs/`）— 38 个组件
 
@@ -326,7 +336,7 @@ pub fn sample_card_motion(is_open: bool, window: &mut Window, cx: &mut App) -> (
 | `breadcrumb` | `Breadcrumb`, `BreadcrumbItem` | `disclosure/breadcrumb.rs` | 中间路径省略号折叠、交互式路径跳转与新增层级动画插入 |
 | `pagination` | `Pagination` | `disclosure/pagination.rs` | 滑动页码窗口、省略号快速跳转、首尾页禁用与当前页浮起高亮 |
 
-### 5. 反馈与状态类（`crates/arc-ui/src/feedback/`）— 6 个组件
+### 5. 反馈、进度与状态类（`crates/arc-ui/src/feedback/`）— 12 个组件
 
 | Registry ID | Rust 结构体 / 核心 API | 源码路径 | 核心能力与物理动效机制 |
 | :--- | :--- | :--- | :--- |
@@ -336,6 +346,12 @@ pub fn sample_card_motion(is_open: bool, window: &mut Window, cx: &mut App) -> (
 | `badge` | `Badge`, `BadgeTone` | `feedback/badge.rs` | 隐藏测量层自然宽度探测 + 文本变化时的平滑胶囊宽度形变 |
 | `progress` | `Progress` | `feedback/progress.rs` | 弹簧插值填充进度条与百分比读数 |
 | `skeleton` | `Skeleton` | `feedback/skeleton.rs` | 同步脉冲呼吸占位骨架屏，真实内容就绪时平滑交叉淡入 |
+| `stepper` | `Stepper`, `StepperStep` | `feedback/stepper.rs` | 水平/垂直步骤指示器，`45ms` 级联连接线弹簧、抵达延迟光晕环、手绘对勾与告警叹号及已完成步骤回跳 |
+| `countdown` | `Countdown`, `CountdownVariant` | `feedback/countdown.rs` | 6/3/10 定制进制最短路径数字滚轮、最大单位溢出吸收、`Large`/`Compact` 双变体与归零呼吸绿点变形 |
+| `usage-meter` | `UsageMeter`, `UsageSegment` | `feedback/usage_meter.rs` | 单色调四阶分段、`2px` 缝隙联动挤压、超额 `45°` 斜线阴影与限额标尺线及图例聚焦滚轮联动 |
+| `onboarding-checklist` | `OnboardingChecklist`, `OnboardingStep` | `feedback/onboarding_checklist.rs` | `40px` 圆环进度条与手绘中心对勾、`720ms` 删除线停留归档、自动展开下一项与已完成折叠组 |
+| `announcement-bar` | `AnnouncementBar`, `AnnouncementItem` | `feedback/announcement_bar.rs` | 多消息垂直轮播横幅、`20px` 环形悬停暂停时钟、内联倒计时、中性/反色表面与活动关闭持久化 |
+| `cookie-consent` | `CookieConsent`, `CookieCategory` | `feedback/cookie_consent.rs` | 单浮动表面三态弹簧形变（`660px` 横条 ↔ `420px` 分类面板 ↔ `44px` 角落重开圆钮），配 `0.46s`/`0.38s` 非对称弹簧与版本化持久化 |
 
 ### 6. 数据展示类（`crates/arc-ui/src/data/`）— 2 个组件
 
@@ -397,11 +413,11 @@ Arc-rs 在工作区所有 Crate 中保持严格的自动化测试覆盖：
 | :--- | :--- | :---: | :--- |
 | **设计令牌与色彩数学** | `arc-tokens` | 11 | OKLCH/OKLab 转换精度、Light/Dark 下 8 套强调色对比度、弹簧时长换算公式、中英语言切换 |
 | **物理与动效引擎** | `arc-motion` | 24 | 二阶 ODE 弹簧逐帧轨迹一致性（相对 Motion `< 0.5px`）、三次贝塞尔精度（`< 0.001`）、FLIP 共享布局、惯性与橡皮筋边界、SVG 路径形变、0.25x 慢动作时钟 |
-| **UI 组件交互与无障碍** | `arc-ui` | 228 | 全部已移植组件的鼠标点击/拖拽、键盘导航、ARIA 角色、减弱动画瞬时落位、受控/非受控状态同步与边界条件 |
-| **工作流图计算内核** | `arc-flow-core` | 28 | 图拓扑结构、嵌套世界坐标、可逆事务操作、原子批处理回滚、Undo/Redo 微移合并、Bezier/SmoothStep 几何路径、空间网格查询 |
-| **工作流交互画布** | `arc-flow` | 9 | 绕光标平移缩放、端口拖拽连线磁吸与校验、框选多选、已占用输入端重连、复制/粘贴/克隆、节点内嵌输入框焦点 |
-| **画廊集成冒烟测试** | `arc-gallery` | 2 | 全量 84 个 Story 页面渲染冒烟测试（含浅色/深色/强调色/慢动作/减弱动画切换及 Toast 撤销形变） |
-| **总计** | **Workspace** | **302** | **100% 通过 (`cargo test --workspace`)** |
+| **UI 组件交互与无障碍** | `arc-ui` | 246 | 全部 93 个 P1–P5 组件的鼠标点击/拖拽、键盘导航、ARIA 角色、减弱动画瞬时落位、受控/非受控状态同步与边界条件 |
+| **工作流图计算内核** | `arc-flow-core` | 31 | 图拓扑结构、嵌套世界坐标、可逆事务操作、原子批处理回滚、Undo/Redo 微移合并、Bezier/SmoothStep 几何路径、空间网格、对齐与小地图数学 |
+| **工作流交互画布** | `arc-flow` | 15 | 绕光标平移缩放、端口拖拽连线磁吸与校验、框选多选、边命中检测与端点重连、对齐参考线、小地图、控件栏、复制/粘贴/克隆、节点内嵌输入框焦点 |
+| **画廊集成冒烟测试** | `arc-gallery` | 2 | 全量 92 个 Story 页面渲染冒烟测试（含浅色/深色/强调色/慢动作/减弱动画切换及 Toast 撤销形变） |
+| **总计** | **Workspace** | **329** | **100% 通过 (`cargo test --workspace`)** |
 
 ---
 

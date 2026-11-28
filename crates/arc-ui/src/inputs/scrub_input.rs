@@ -323,15 +323,15 @@ pub enum ScrubInputSize {
 impl ScrubInputSize {
     pub fn height(self) -> Pixels {
         match self {
-            Self::Sm => px(30.0),
+            Self::Sm => px(26.0),
             Self::Md => ControlHeights::SM,
         }
     }
 
     pub fn radius(self) -> Pixels {
         match self {
-            Self::Sm => px(9.0),
-            Self::Md => Radii::CONTROL - px(6.0),
+            Self::Sm => px(6.0),
+            Self::Md => Radii::CONTROL,
         }
     }
 
@@ -705,14 +705,19 @@ impl RenderOnce for ScrubInput {
                         });
                         if let Some(ref u) = parsed_unit
                             && u != &current_unit
-                            && let Some(cb_u) = &self.on_unit_change
+                            && let Some(cb_u) = self.on_unit_change.clone()
                         {
-                            cb_u(u, window, cx);
+                            let u_owned = u.clone();
+                            window.defer(cx, move |window, cx| {
+                                cb_u(&u_owned, window, cx);
+                            });
                         }
                         if (next_v - current).abs() > 1e-9
-                            && let Some(cb) = &self.on_value_change
+                            && let Some(cb) = self.on_value_change.clone()
                         {
-                            cb(&next_v, window, cx);
+                            window.defer(cx, move |window, cx| {
+                                cb(&next_v, window, cx);
+                            });
                         }
                     } else {
                         internal.update(cx, |s, _| {

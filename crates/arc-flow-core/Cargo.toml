@@ -3,7 +3,13 @@ name = "arc-flow-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+readme = "../../README.md"
 description = "Framework-free graph model for arc-flow: nodes, typed ports, edges, reversible ops, history, validation, edge geometry and spatial index."
+keywords = ["graph", "workflow", "node-editor", "dag", "spatial-index"]
+categories = ["data-structures", "algorithms"]
 
 [dependencies]
 serde = { workspace = true, features = ["rc"] }

@@ -697,7 +697,7 @@ impl RenderOnce for DropdownMenu {
                         .gap(px(10.0))
                         .min_h(ControlHeights::SM)
                         .px(px(11.0))
-                        .rounded(px(20.0))
+                        .rounded(px(6.0))
                         .text_size(Typography::TEXT_SM)
                         .text_color(item_fg)
                         .mt(px(item_dy))
@@ -752,7 +752,7 @@ impl RenderOnce for DropdownMenu {
                 .right(px(5.0))
                 .top(px(pill_top))
                 .h(px(pill_h))
-                .rounded(px(20.0))
+                .rounded(px(6.0))
                 .bg(pill_bg)
                 .opacity(hi_op.clamp(0.0, 1.0));
 

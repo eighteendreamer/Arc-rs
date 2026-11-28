@@ -22,7 +22,7 @@
 
 use std::rc::Rc;
 
-use arc_tokens::{ActiveArcTheme as _, Shadows, Spacing, Typography, oklab_mix};
+use arc_tokens::{ActiveArcTheme as _, Radii, Shadows, Spacing, Typography, oklab_mix};
 use gpui_kit::{
     AnyElement, App, ElementId, Entity, FocusHandle, Focusable as _, Hsla, IntoElement,
     KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString, Styled,
@@ -514,8 +514,11 @@ impl RenderOnce for MentionInput {
                 s.value = next_val.clone();
                 s.last_caret = next_val.text.chars().count();
             });
-            if let Some(handler) = &self.on_change {
-                handler(&next_val, window, cx);
+            if let Some(handler) = self.on_change.clone() {
+                let next_for_cb = next_val.clone();
+                window.defer(cx, move |window, cx| {
+                    handler(&next_for_cb, window, cx);
+                });
             }
         } else if let Some(ext) = self.value.clone()
             && ext.text != stored_val.text
@@ -771,7 +774,7 @@ impl RenderOnce for MentionInput {
                         .left_0()
                         .w(px(MENTION_POPOVER_WIDTH))
                         .p(px(6.0))
-                        .rounded(px(12.0))
+                        .rounded(Radii::CONTROL)
                         .border_1()
                         .border_color(colors.border)
                         .bg(colors.surface_raised)
@@ -964,7 +967,7 @@ impl RenderOnce for MentionInput {
                     .flex_col()
                     .justify_between()
                     .gap(px(8.0))
-                    .rounded(px(12.0))
+                    .rounded(Radii::CONTROL)
                     .border_1()
                     .border_color(if is_input_focused || open {
                         colors.control_fill

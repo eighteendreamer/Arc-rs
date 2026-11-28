@@ -45,7 +45,7 @@ impl Textarea {
             state: state.clone(),
             description: None,
             error: None,
-            min_height: 110.0,
+            min_height: 84.0,
             disabled: false,
         }
     }

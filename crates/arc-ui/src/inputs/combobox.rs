@@ -48,12 +48,12 @@ type ComboboxChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
 /// Base font size (`14px`, `--text-sm`) used for the `0.35em` settled value rise.
 pub const COMBOBOX_TEXT_EM_PX: f32 = 14.0;
-/// Row height (`36px`) for each option inside the combobox listbox.
-pub const COMBOBOX_OPTION_HEIGHT_PX: f32 = 36.0;
-/// Empty-state row height (`44px`) when no options match the query.
-pub const COMBOBOX_EMPTY_HEIGHT_PX: f32 = 44.0;
-/// Maximum viewport height (`300px`) of the scrollable listbox.
-pub const COMBOBOX_MAX_LISTBOX_HEIGHT_PX: f32 = 300.0;
+/// Row height (`32px`) for each option inside the combobox listbox.
+pub const COMBOBOX_OPTION_HEIGHT_PX: f32 = 32.0;
+/// Empty-state row height (`38px`) when no options match the query.
+pub const COMBOBOX_EMPTY_HEIGHT_PX: f32 = 38.0;
+/// Maximum viewport height (`260px`) of the scrollable listbox.
+pub const COMBOBOX_MAX_LISTBOX_HEIGHT_PX: f32 = 260.0;
 
 /// Filters `options` by matching `query` (case-insensitive, trimmed) against `option.label` and
 /// `option.keywords`. Returns the matching indices into `options`.
@@ -1049,7 +1049,7 @@ impl RenderOnce for Combobox {
                             .items_center()
                             .justify_between()
                             .gap(Spacing::S3)
-                            .rounded(Radii::PANEL - px(5.0))
+                            .rounded((Radii::PANEL - px(4.0)).max(px(4.0)))
                             .bg(row_bg)
                             .text_size(Typography::TEXT_SM)
                             .text_color(colors.foreground)

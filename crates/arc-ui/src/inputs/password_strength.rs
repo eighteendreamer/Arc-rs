@@ -329,8 +329,11 @@ impl RenderOnce for PasswordStrength {
                 self.short_length,
                 &self.levels,
             );
-            if let Some(handler) = &self.on_value_change {
-                handler(&(next_shared.clone(), est.level, est.met), window, cx);
+            if let Some(handler) = self.on_value_change.clone() {
+                let payload = (next_shared.clone(), est.level, est.met);
+                window.defer(cx, move |window, cx| {
+                    handler(&payload, window, cx);
+                });
             }
             next_shared
         } else {

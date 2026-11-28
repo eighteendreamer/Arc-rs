@@ -596,7 +596,7 @@ impl RenderOnce for HoldToConfirm {
                 );
 
             div()
-                .px(Spacing::S5)
+                .px(Spacing::S4)
                 .h(ControlHeights::MD)
                 .flex_none()
                 .flex()

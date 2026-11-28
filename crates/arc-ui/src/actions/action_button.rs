@@ -552,7 +552,7 @@ impl RenderOnce for ActionButton {
             .justify_center()
             .gap(Spacing::S2)
             .min_h(ControlHeights::MD)
-            .px(Spacing::S5)
+            .px(Spacing::S4)
             .rounded(Radii::CONTROL)
             .overflow_hidden()
             .text_size(Typography::TEXT_SM)

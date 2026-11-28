@@ -24,7 +24,7 @@ use arc_motion::{
     ArcPresence, ArcPresenceConfig, BlurFallback, CubicBezier, arc_spring, is_reduced_motion,
     motion_now,
 };
-use arc_tokens::{ActiveArcTheme as _, Shadows, Spacing, Typography, oklab_mix};
+use arc_tokens::{ActiveArcTheme as _, Radii, Shadows, Spacing, Typography, oklab_mix};
 use gpui_kit::{
     AnyElement, App, Bounds, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent,
     MouseDownEvent, ParentElement, PathBuilder, Pixels, RenderOnce, Role, SharedString, Styled,
@@ -545,7 +545,7 @@ impl RenderOnce for TimePicker {
                         .left_0()
                         .w(px(180.0))
                         .p(px(6.0))
-                        .rounded(px(12.0))
+                        .rounded(Radii::CONTROL)
                         .border_1()
                         .border_color(colors.border)
                         .bg(colors.surface_raised)

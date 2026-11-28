@@ -592,21 +592,22 @@ impl RenderOnce for Slider {
 
         let low_of = move |index: usize, cur: &[f32]| -> f32 {
             if index == 1 && is_range {
-                cur[0] + gap
+                (cur[0] + gap).clamp(min, max)
             } else {
                 min
             }
         };
         let high_of = move |index: usize, cur: &[f32]| -> f32 {
             if index == 0 && is_range {
-                cur[1] - gap
+                (cur[1] - gap).clamp(min, max)
             } else {
                 max
             }
         };
         let settle = move |index: usize, input: f32, cur: &[f32]| -> f32 {
-            slider_snap(input.clamp(min, max), min, max, step, decimals)
-                .clamp(low_of(index, cur), high_of(index, cur))
+            let lo = low_of(index, cur);
+            let hi = high_of(index, cur).max(lo);
+            slider_snap(input.clamp(min, max), min, max, step, decimals).clamp(lo, hi)
         };
 
         let large_step = self.large_step.unwrap_or_else(|| {
@@ -937,7 +938,8 @@ impl RenderOnce for Slider {
                                         * 100.0;
                                     let raw = at_pct - grab;
                                     let low_pct = slider_pct_of(low_of(index, &cur), min, span);
-                                    let high_pct = slider_pct_of(high_of(index, &cur), min, span);
+                                    let high_pct =
+                                        slider_pct_of(high_of(index, &cur), min, span).max(low_pct);
                                     let edge = raw.clamp(low_pct, high_pct);
                                     let over = if reduced {
                                         0.0

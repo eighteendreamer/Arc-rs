@@ -29,6 +29,9 @@ use gpui_kit::{
 
 type OpenChangeHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
+/// Minimum width of a standalone [`Toast`] so short copy still breathes comfortably.
+pub const TOAST_MIN_WIDTH: f32 = 220.0;
+
 /// Maximum width of a standalone [`Toast`] (`26rem = 416px`).
 pub const TOAST_MAX_WIDTH: f32 = 416.0;
 
@@ -42,6 +45,39 @@ pub const TOAST_SWIPE_VELOCITY: f32 = 480.0;
 pub const TOAST_DEFAULT_DURATION_SECS: f64 = 4.5;
 
 const TOAST_THROW_SPRING: SpringSpec = SpringSpec::visual(0.30, 0.0);
+
+/// Estimates the preferred pixel width of a standalone [`Toast`] from its `title` and optional
+/// `description`, clamped between [`TOAST_MIN_WIDTH`] and [`TOAST_MAX_WIDTH`] so short toasts hug
+/// their copy instead of stretching to a fixed full width while long copy wraps cleanly at `416px`.
+pub fn toast_target_width(title: &str, description: Option<&str>) -> f32 {
+    // 16px left pad + 30px badge + 12px gap + 12px gap + 32px close + 14px right pad + 2px border
+    const CHROME_W: f32 = 16.0 + 30.0 + 12.0 + 12.0 + 32.0 + 14.0 + 2.0 + 8.0;
+    let measure = |s: &str, char_px: f32| -> f32 {
+        s.lines()
+            .map(|line| {
+                line.chars()
+                    .map(|c| {
+                        if c.is_ascii() {
+                            if c.is_ascii_uppercase() || c == 'W' || c == 'M' {
+                                char_px * 1.12
+                            } else {
+                                char_px
+                            }
+                        } else {
+                            char_px * 1.85
+                        }
+                    })
+                    .sum::<f32>()
+            })
+            .fold(0.0_f32, f32::max)
+    };
+    let title_w = measure(title, 8.2);
+    let desc_w = description
+        .filter(|d| !d.is_empty())
+        .map(|d| measure(d, 7.6))
+        .unwrap_or(0.0);
+    (CHROME_W + title_w.max(desc_w)).clamp(TOAST_MIN_WIDTH, TOAST_MAX_WIDTH)
+}
 
 /// Resolves whether a horizontal drag release should throw-dismiss the toast (`Some(target_x)`)
 /// or snap back to center (`None`).
@@ -59,20 +95,27 @@ pub fn resolve_toast_swipe_release(
         velocity_x
     };
     let direction = if dir_src >= 0.0 { 1.0 } else { -1.0 };
-    Some(direction * (toast_width.max(240.0) + 48.0))
+    Some(direction * (toast_width.max(TOAST_MIN_WIDTH) + 48.0))
 }
 
 /// Estimates the copy column height in pixels from `title` and `description` so the `HeightFrame`
 /// springs smoothly on `motion.spring.smooth` when copy grows or shrinks.
 pub fn toast_copy_target_height(description: Option<&str>) -> f32 {
+    toast_copy_target_height_for_width(description, TOAST_MAX_WIDTH)
+}
+
+/// Estimates the copy column height given the resolved toast outer width.
+pub fn toast_copy_target_height_for_width(description: Option<&str>, toast_width: f32) -> f32 {
     match description {
         None | Some("") => 26.0,
         Some(desc) => {
+            let copy_w = (toast_width - 126.0).max(96.0);
+            let units_per_line = (copy_w / 7.6).max(12.0);
             let char_units: f32 = desc
                 .chars()
-                .map(|c| if c.is_ascii() { 1.0 } else { 1.8 })
+                .map(|c| if c.is_ascii() { 1.0 } else { 1.85 })
                 .sum();
-            let lines = ((char_units / 42.0).ceil() as usize).max(1);
+            let lines = ((char_units / units_per_line).ceil() as usize).max(1);
             26.0 + 4.0 + (lines as f32) * 20.0
         }
     }
@@ -225,8 +268,12 @@ impl RenderOnce for Toast {
             }
         });
 
-        if auto_timed_out && let Some(cb) = &self.on_open_change {
-            cb(&false, window, cx);
+        if auto_timed_out
+            && let Some(cb) = self.on_open_change.clone()
+        {
+            window.defer(cx, move |window, cx| {
+                cb(&false, window, cx);
+            });
         }
 
         let snap = internal.read(cx).clone();
@@ -302,8 +349,22 @@ impl RenderOnce for Toast {
             CubicBezier::from_spec(motion.ease.enter).sample(t)
         };
 
-        // HeightFrame smooth height spring + swap text crossfade
-        let target_copy_h = toast_copy_target_height(self.description.as_deref());
+        // Dynamic width & HeightFrame smooth springs + swap text crossfade
+        let target_w = toast_target_width(self.title.as_ref(), self.description.as_deref());
+        let animated_w = if reduced {
+            target_w
+        } else {
+            arc_spring_with_options(
+                (self.id.clone(), "toast-w"),
+                target_w,
+                SpringOptions::new(motion.spring.smooth).with_initial_value(target_w),
+                window,
+                cx,
+            )
+            .value
+        };
+        let target_copy_h =
+            toast_copy_target_height_for_width(self.description.as_deref(), target_w);
         let copy_h = if reduced {
             target_copy_h
         } else {
@@ -350,7 +411,7 @@ impl RenderOnce for Toast {
         let drag_probe = canvas(
             move |rect, _, cx| {
                 int_measure.update(cx, |s, _| {
-                    s.last_width = f32::from(rect.size.width).max(240.0);
+                    s.last_width = f32::from(rect.size.width).max(TOAST_MIN_WIDTH);
                 });
             },
             move |_, _, window, _| {
@@ -422,8 +483,8 @@ impl RenderOnce for Toast {
             .role(Role::Status)
             .aria_label(self.title.clone())
             .relative()
-            .w_full()
-            .max_w(px(TOAST_MAX_WIDTH))
+            .w(px(animated_w))
+            .max_w_full()
             .ml(px(x_offset))
             .mt(px(y_offset))
             .opacity(opacity)
@@ -570,6 +631,17 @@ mod tests {
         ));
         assert!(h_desc > h_short);
         assert!(h_long > h_desc);
+
+        // Dynamic width scales with copy length within [TOAST_MIN_WIDTH, TOAST_MAX_WIDTH]
+        let w_short = toast_target_width("Saved", None);
+        let w_mid = toast_target_width("Workspace preferences saved", None);
+        let w_long = toast_target_width(
+            "Deployment published to production",
+            Some("All 4 edge regions passed health checks and your live URL is ready."),
+        );
+        assert!((w_short - TOAST_MIN_WIDTH).abs() < 1e-3);
+        assert!(w_mid > w_short && w_mid < TOAST_MAX_WIDTH);
+        assert!((w_long - TOAST_MAX_WIDTH).abs() < 1e-3);
     }
 
     struct Host {

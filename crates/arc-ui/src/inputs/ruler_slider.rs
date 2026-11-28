@@ -355,8 +355,10 @@ impl RenderOnce for RulerSlider {
                     target = next;
                     opts = opts.with_initial_value(next).with_travel(false);
                     idle = true;
-                    if let Some(handler) = &on_commit {
-                        handler(&next, window, cx);
+                    if let Some(handler) = on_commit.clone() {
+                        window.defer(cx, move |window, cx| {
+                            handler(&next, window, cx);
+                        });
                     }
                 } else {
                     window.request_animation_frame();
@@ -371,8 +373,12 @@ impl RenderOnce for RulerSlider {
                             s.uncontrolled = tick;
                         }
                     });
-                    if tick_changed && let Some(handler) = &on_change {
-                        handler(&tick, window, cx);
+                    if tick_changed
+                        && let Some(handler) = on_change.clone()
+                    {
+                        window.defer(cx, move |window, cx| {
+                            handler(&tick, window, cx);
+                        });
                     }
                     target = pos_now;
                     opts = opts.with_initial_value(pos_now).with_travel(false);
@@ -393,8 +399,10 @@ impl RenderOnce for RulerSlider {
                 }
             });
             target = next;
-            if let Some(handler) = &on_commit {
-                handler(&next, window, cx);
+            if let Some(handler) = on_commit.clone() {
+                window.defer(cx, move |window, cx| {
+                    handler(&next, window, cx);
+                });
             }
         }
 

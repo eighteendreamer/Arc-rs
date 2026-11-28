@@ -29,9 +29,9 @@ use gpui_kit::{
     canvas, div, point, prelude::*, px, quad, size,
 };
 
-const THUMB_SIZE: f32 = 24.0;
-const TRACK_HEIGHT: f32 = 8.0;
-const STRETCH: f32 = 26.0;
+const THUMB_SIZE: f32 = 18.0;
+const TRACK_HEIGHT: f32 = 6.0;
+const STRETCH: f32 = 22.0;
 const DETENT_PX: f32 = 7.0;
 const BUMP_PX: f32 = 260.0;
 const LINGER_SECS: f64 = 0.7;
@@ -656,8 +656,10 @@ impl RenderOnce for ElasticSlider {
 
         let thumb_px_size = THUMB_SIZE * thumb_scale;
         let thumb_center_x = (THUMB_SIZE * 0.5) + rail_width * (shown_pct / 100.0) + over_px;
+        let bubble_min_x = 24.0_f32.min((rail_width + THUMB_SIZE) * 0.5);
+        let bubble_max_x = (rail_width + THUMB_SIZE - 24.0).max(bubble_min_x);
         let bubble_center_x = ((THUMB_SIZE * 0.5) + rail_width * (bubble_at_pct / 100.0) + over_px)
-            .clamp(24.0, rail_width + THUMB_SIZE - 24.0)
+            .clamp(bubble_min_x, bubble_max_x)
             + f32::from(bubble_swing.x);
         let bubble_y_offset =
             (1.0 - bubble_presence.progress) * 6.0 + f32::from(bubble_blur.offset_y);

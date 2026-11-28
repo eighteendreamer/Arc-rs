@@ -6,46 +6,69 @@ use arc_tokens::Locale;
 pub mod accordion;
 pub mod action_button;
 pub mod action_swap;
+pub mod activity_heatmap;
 pub mod alert;
 pub mod animated_counter;
+pub mod announcement_bar;
 pub mod avatar;
 pub mod avatar_group;
 pub mod badge;
+pub mod bar_chart;
 pub mod billing_toggle;
 pub mod bottom_sheet;
 pub mod breadcrumb;
+pub mod brush_chart;
 pub mod button;
 pub mod button_group;
 pub mod calendar;
+pub mod card;
+pub mod card_stack;
+pub mod carousel;
+pub mod chat_thread;
 pub mod checkbox;
 pub mod chip_group;
+pub mod code_block;
 pub mod color_picker;
 pub mod combobox;
+pub mod comment_thread;
+pub mod confirm_morph;
 pub mod context_menu;
+pub mod cookie_consent;
 pub mod copy_button;
+pub mod countdown;
 pub mod date_picker;
 pub mod date_range_picker;
 pub mod dialog;
+pub mod donut_chart;
 pub mod drawer;
 pub mod dropdown_menu;
 pub mod elastic_slider;
+pub mod empty_state;
 pub mod expandable_card;
 pub mod expandable_text;
 pub mod expanding_button_group;
 pub mod expanding_search;
 pub mod file_dropzone;
+pub mod filter_toolbar;
 pub mod floating_button_group;
 pub mod flow_canvas;
+pub mod gauge;
+pub mod hold_to_confirm;
 pub mod hover_card;
 pub mod icon_morph;
+pub mod image_compare;
 pub mod in_view_title;
 pub mod inline_edit;
 pub mod input;
+pub mod json_viewer;
+pub mod line_chart;
 pub mod mention_input;
+pub mod metric_card;
 pub mod money_input;
 pub mod morph_select;
 pub mod multi_select;
 pub mod number_field;
+pub mod onboarding_checklist;
 pub mod p0_motion;
 pub mod pagination;
 pub mod password_field;
@@ -57,8 +80,11 @@ pub mod radio_cards;
 pub mod radio_group;
 pub mod range_histogram_slider;
 pub mod rating;
+pub mod reactions;
+pub mod reorderable_list;
 pub mod resizable_panels;
 pub mod rich_text_editor;
+pub mod ridgeline;
 pub mod ruler_slider;
 pub mod scroll_area;
 pub mod scrub_input;
@@ -69,8 +95,14 @@ pub mod shortcut_recorder;
 pub mod signature_pad;
 pub mod skeleton;
 pub mod slider;
+pub mod slope_chart;
 pub mod slot_text;
+pub mod sortable_data_table;
+pub mod sparkline;
 pub mod split_button;
+pub mod stepper;
+pub mod streamgraph;
+pub mod swipe_actions;
 pub mod switch;
 pub mod tabs;
 pub mod tag_input;
@@ -80,11 +112,17 @@ pub mod text_shimmer;
 pub mod textarea;
 pub mod theme_switch;
 pub mod time_picker;
+pub mod timeline;
 pub mod toast;
 pub mod toast_stack;
 pub mod toggle_group;
 pub mod tooltip;
+pub mod tree_table;
+pub mod tree_view;
+pub mod treemap;
+pub mod usage_meter;
 pub mod user_menu;
+pub mod waffle_chart;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum StoryId {
@@ -170,6 +208,44 @@ pub enum StoryId {
     ColorPicker,
     BillingToggle,
     RichTextEditor,
+    HoldToConfirm,
+    SwipeActions,
+    Reactions,
+    ConfirmMorph,
+    Stepper,
+    Countdown,
+    UsageMeter,
+    OnboardingChecklist,
+    AnnouncementBar,
+    CookieConsent,
+    Card,
+    MetricCard,
+    EmptyState,
+    TreeView,
+    TreeTable,
+    SortableDataTable,
+    FilterToolbar,
+    ReorderableList,
+    Timeline,
+    CodeBlock,
+    JsonViewer,
+    ImageCompare,
+    Carousel,
+    CardStack,
+    ChatThread,
+    CommentThread,
+    Sparkline,
+    Gauge,
+    BarChart,
+    LineChart,
+    DonutChart,
+    Streamgraph,
+    BrushChart,
+    Ridgeline,
+    Treemap,
+    WaffleChart,
+    SlopeChart,
+    ActivityHeatmap,
 }
 
 impl StoryId {
@@ -256,6 +332,44 @@ impl StoryId {
         StoryId::ColorPicker,
         StoryId::BillingToggle,
         StoryId::RichTextEditor,
+        StoryId::HoldToConfirm,
+        StoryId::SwipeActions,
+        StoryId::Reactions,
+        StoryId::ConfirmMorph,
+        StoryId::Stepper,
+        StoryId::Countdown,
+        StoryId::UsageMeter,
+        StoryId::OnboardingChecklist,
+        StoryId::AnnouncementBar,
+        StoryId::CookieConsent,
+        StoryId::Card,
+        StoryId::MetricCard,
+        StoryId::EmptyState,
+        StoryId::TreeView,
+        StoryId::TreeTable,
+        StoryId::SortableDataTable,
+        StoryId::FilterToolbar,
+        StoryId::ReorderableList,
+        StoryId::Timeline,
+        StoryId::CodeBlock,
+        StoryId::JsonViewer,
+        StoryId::ImageCompare,
+        StoryId::Carousel,
+        StoryId::CardStack,
+        StoryId::ChatThread,
+        StoryId::CommentThread,
+        StoryId::Sparkline,
+        StoryId::Gauge,
+        StoryId::BarChart,
+        StoryId::LineChart,
+        StoryId::DonutChart,
+        StoryId::Streamgraph,
+        StoryId::BrushChart,
+        StoryId::Ridgeline,
+        StoryId::Treemap,
+        StoryId::WaffleChart,
+        StoryId::SlopeChart,
+        StoryId::ActivityHeatmap,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -342,6 +456,44 @@ impl StoryId {
             Self::ColorPicker => "story-color-picker",
             Self::BillingToggle => "story-billing-toggle",
             Self::RichTextEditor => "story-rich-text-editor",
+            Self::HoldToConfirm => "story-hold-to-confirm",
+            Self::SwipeActions => "story-swipe-actions",
+            Self::Reactions => "story-reactions",
+            Self::ConfirmMorph => "story-confirm-morph",
+            Self::Stepper => "story-stepper",
+            Self::Countdown => "story-countdown",
+            Self::UsageMeter => "story-usage-meter",
+            Self::OnboardingChecklist => "story-onboarding-checklist",
+            Self::AnnouncementBar => "story-announcement-bar",
+            Self::CookieConsent => "story-cookie-consent",
+            Self::Card => "story-card",
+            Self::MetricCard => "story-metric-card",
+            Self::EmptyState => "story-empty-state",
+            Self::TreeView => "story-tree-view",
+            Self::TreeTable => "story-tree-table",
+            Self::SortableDataTable => "story-sortable-data-table",
+            Self::FilterToolbar => "story-filter-toolbar",
+            Self::ReorderableList => "story-reorderable-list",
+            Self::Timeline => "story-timeline",
+            Self::CodeBlock => "story-code-block",
+            Self::JsonViewer => "story-json-viewer",
+            Self::ImageCompare => "story-image-compare",
+            Self::Carousel => "story-carousel",
+            Self::CardStack => "story-card-stack",
+            Self::ChatThread => "story-chat-thread",
+            Self::CommentThread => "story-comment-thread",
+            Self::Sparkline => "story-sparkline",
+            Self::Gauge => "story-gauge",
+            Self::BarChart => "story-bar-chart",
+            Self::LineChart => "story-line-chart",
+            Self::DonutChart => "story-donut-chart",
+            Self::Streamgraph => "story-streamgraph",
+            Self::BrushChart => "story-brush-chart",
+            Self::Ridgeline => "story-ridgeline",
+            Self::Treemap => "story-treemap",
+            Self::WaffleChart => "story-waffle-chart",
+            Self::SlopeChart => "story-slope-chart",
+            Self::ActivityHeatmap => "story-activity-heatmap",
         }
     }
 
@@ -429,6 +581,44 @@ impl StoryId {
             Self::ColorPicker => "P4",
             Self::BillingToggle => "P4",
             Self::RichTextEditor => "P4",
+            Self::HoldToConfirm => "P5",
+            Self::SwipeActions => "P5",
+            Self::Reactions => "P5",
+            Self::ConfirmMorph => "P5",
+            Self::Stepper => "P5",
+            Self::Countdown => "P5",
+            Self::UsageMeter => "P5",
+            Self::OnboardingChecklist => "P5",
+            Self::AnnouncementBar => "P5",
+            Self::CookieConsent => "P5",
+            Self::Card => "P6",
+            Self::MetricCard => "P6",
+            Self::EmptyState => "P6",
+            Self::TreeView => "P6",
+            Self::TreeTable => "P6",
+            Self::SortableDataTable => "P6",
+            Self::FilterToolbar => "P6",
+            Self::ReorderableList => "P6",
+            Self::Timeline => "P6",
+            Self::CodeBlock => "P6",
+            Self::JsonViewer => "P6",
+            Self::ImageCompare => "P6",
+            Self::Carousel => "P6",
+            Self::CardStack => "P6",
+            Self::ChatThread => "P6",
+            Self::CommentThread => "P6",
+            Self::Sparkline => "P6",
+            Self::Gauge => "P6",
+            Self::BarChart => "P6",
+            Self::LineChart => "P6",
+            Self::DonutChart => "P6",
+            Self::Streamgraph => "P6",
+            Self::BrushChart => "P6",
+            Self::Ridgeline => "P6",
+            Self::Treemap => "P6",
+            Self::WaffleChart => "P6",
+            Self::SlopeChart => "P6",
+            Self::ActivityHeatmap => "P6",
         }
     }
 
@@ -540,6 +730,68 @@ impl StoryId {
             Self::RichTextEditor => {
                 locale.text("富文本编辑器 Rich text editor", "Rich text editor")
             }
+            Self::HoldToConfirm => {
+                locale.text("长按确认按钮 Hold to confirm", "Hold to confirm")
+            }
+            Self::SwipeActions => {
+                locale.text("滑动操作列表 Swipe actions", "Swipe actions")
+            }
+            Self::Reactions => {
+                locale.text("表情回应栏 Reactions", "Reactions")
+            }
+            Self::ConfirmMorph => {
+                locale.text("原地变形确认胶囊 Confirm morph", "Confirm morph")
+            }
+            Self::Stepper => {
+                locale.text("步骤指示器 Stepper", "Stepper")
+            }
+            Self::Countdown => {
+                locale.text("倒计时牌 Countdown", "Countdown")
+            }
+            Self::UsageMeter => {
+                locale.text("配额用量计 Usage meter", "Usage meter")
+            }
+            Self::OnboardingChecklist => {
+                locale.text("新手引导清单 Onboarding checklist", "Onboarding checklist")
+            }
+            Self::AnnouncementBar => {
+                locale.text("顶部公告栏 Announcement bar", "Announcement bar")
+            }
+            Self::CookieConsent => {
+                locale.text("隐私与 Cookie 授权 Cookie consent", "Cookie consent")
+            }
+            Self::Card => locale.text("信息卡片 Card", "Card"),
+            Self::MetricCard => locale.text("指标卡片 Metric card", "Metric card"),
+            Self::EmptyState => locale.text("空状态 Empty state", "Empty state"),
+            Self::TreeView => locale.text("树形视图 Tree view", "Tree view"),
+            Self::TreeTable => locale.text("树形表格 Tree table", "Tree table"),
+            Self::SortableDataTable => {
+                locale.text("可排序数据表 Sortable data table", "Sortable data table")
+            }
+            Self::FilterToolbar => locale.text("筛选工具栏 Filter toolbar", "Filter toolbar"),
+            Self::ReorderableList => {
+                locale.text("可拖拽排序列表 Reorderable list", "Reorderable list")
+            }
+            Self::Timeline => locale.text("时间轴 Timeline", "Timeline"),
+            Self::CodeBlock => locale.text("代码块 Code block", "Code block"),
+            Self::JsonViewer => locale.text("JSON 查看器 JSON viewer", "JSON viewer"),
+            Self::ImageCompare => locale.text("图像对比 Image compare", "Image compare"),
+            Self::Carousel => locale.text("轮播图 Carousel", "Carousel"),
+            Self::CardStack => locale.text("堆叠卡片 Card stack", "Card stack"),
+            Self::ChatThread => locale.text("聊天消息流 Chat thread", "Chat thread"),
+            Self::CommentThread => locale.text("嵌套评论串 Comment thread", "Comment thread"),
+            Self::Sparkline => locale.text("迷你趋势图 Sparkline", "Sparkline"),
+            Self::Gauge => locale.text("仪表盘 Gauge", "Gauge"),
+            Self::BarChart => locale.text("柱状图 Bar chart", "Bar chart"),
+            Self::LineChart => locale.text("折线图 Line chart", "Line chart"),
+            Self::DonutChart => locale.text("环形图 Donut chart", "Donut chart"),
+            Self::Streamgraph => locale.text("河流图 Streamgraph", "Streamgraph"),
+            Self::BrushChart => locale.text("刷选时序图 Brush chart", "Brush chart"),
+            Self::Ridgeline => locale.text("山脊图 Ridgeline", "Ridgeline"),
+            Self::Treemap => locale.text("矩形树图 Treemap", "Treemap"),
+            Self::WaffleChart => locale.text("华夫饼图 Waffle chart", "Waffle chart"),
+            Self::SlopeChart => locale.text("斜率图 Slope chart", "Slope chart"),
+            Self::ActivityHeatmap => locale.text("活动热力图 Activity heatmap", "Activity heatmap"),
         }
     }
 
@@ -872,6 +1124,158 @@ impl StoryId {
             Self::RichTextEditor => locale.text(
                 "富文本编辑器：Markdown/HTML 双向转换、格式与链接双面工具栏、/ 斜杠块菜单与 300 步历史栈。",
                 "Rich text editor: bilateral Markdown/HTML conversion, 2-face format/link toolbar, / slash block menu, and 300-step undo/redo.",
+            ),
+            Self::HoldToConfirm => locale.text(
+                "长按确认按钮：线性填充推进、spring.smooth 释放倒带、双层遮罩颜色翻转与手绘对勾完成态。",
+                "Hold to confirm: linear fill progression, spring.smooth release rewind, dual-layer clip color flip, and self-drawing checkmark.",
+            ),
+            Self::SwipeActions => locale.text(
+                "滑动操作列表：收件箱式左右横滑揭示、多动作均分与长滑拉伸提交、0.55 橡胶阻力及无障碍 ⋯ 菜单。",
+                "Swipe actions: inbox-style leading/trailing swipe reveal, even action sharing, full-swipe stretch commit, 0.55 rubber band, and accessible ⋯ menu.",
+            ),
+            Self::Reactions => locale.text(
+                "表情回应栏：冲量图标弹跳、方向性计数滚轮、位数宽度弹簧变形与共享高亮浮动选择器。",
+                "Reactions: additive icon kick impulse, directional rolling counts, morphing digit width, and floating picker with gliding highlight.",
+            ),
+            Self::ConfirmMorph => locale.text(
+                "原地变形确认胶囊：Press / Hold / Countdown 三模式、280ms 防误触保护期、手绘对勾与内联 Undo 恢复。",
+                "Confirm morph: in-place Press / Hold / Countdown confirmation pill, 280ms arming guard, drawn tick, and inline Undo recovery.",
+            ),
+            Self::Stepper => locale.text(
+                "步骤指示器：水平/垂直布局、45ms 级联连接线弹簧、抵达延迟光晕环、手绘对勾与告警叹号及已完成步骤回跳。",
+                "Stepper: horizontal/vertical layouts, 45ms cascading connectors, arrival halo ring, drawn check/alert glyphs, and completed step revisit.",
+            ),
+            Self::Countdown => locale.text(
+                "倒计时牌：6/3/10 定制进制最短路径滚轮、最大单位溢出吸收、Large/Compact 双变体与归零呼吸绿点变形。",
+                "Countdown: shortest-path base-6/3/10 modular digit wheels, largest-unit overflow absorption, Large/Compact variants, and pulsing live morph.",
+            ),
+            Self::UsageMeter => locale.text(
+                "配额用量计：单色调四阶分段、2px 缝隙联动挤压、超额 45° 斜线阴影与标尺线及图例聚焦滚轮联动。",
+                "Usage meter: monochromatic 4-step segments, 2px coupled reflow, 45° overage hatch with limit line, and spotlight legend ticker.",
+            ),
+            Self::OnboardingChecklist => locale.text(
+                "新手引导清单：40px 圆环进度与手绘中心对勾、720ms 删除线停留归档、自动展开下一项与已完成折叠组。",
+                "Onboarding checklist: 40px progress ring with center tick, 720ms strikethrough settle, auto-advance panel, and completed disclosure row.",
+            ),
+            Self::AnnouncementBar => locale.text(
+                "顶部公告栏：多消息垂直轮播、20px 环形悬停暂停时钟、内联倒计时与反色横幅活动持久化关闭。",
+                "Announcement bar: vertical rotating banner with 20px pause ring clock, live countdown, inverted tone, and remembered dismissal.",
+            ),
+            Self::CookieConsent => locale.text(
+                "隐私与 Cookie 授权：单表面三态弹簧形变（660px 底部横条 ↔ 420px 分类面板 ↔ 44px 角落重开圆钮）与版本化持久化。",
+                "Cookie consent: single-surface 3-mode spring morph (660px bar ↔ 420px preferences panel ↔ 44px corner reopen chip) with versioned persistence.",
+            ),
+            Self::Card => locale.text(
+                "信息卡片：悬停 -2px 抬升与媒体微缩放、词级 40ms 状态切换及 480px 快速查看模态详情面板。",
+                "Card: -2px hover lift, subtle media zoom, 40ms word-staggered status swap, and 480px quick-look modal.",
+            ),
+            Self::MetricCard => locale.text(
+                "指标卡片：内置 AnimatedCounter 滚轮数字、语义涨跌胶囊自动着色与数值方向升降替换。",
+                "Metric card: AnimatedCounter rolling digits, semantic delta badge tinting, and numeric-direction text swap.",
+            ),
+            Self::EmptyState => locale.text(
+                "空状态：图标缩放交叉淡入、文案垂直替换与 spring.smooth 实测高度平滑形变。",
+                "Empty state: icon scale cross-fade, copy vertical swap, and spring.smooth measured height morph.",
+            ),
+            Self::TreeView => locale.text(
+                "树形视图：祖先参考线、后缀着色文件图标、旋转箭头、35ms 子节点错层与滑动选中胶囊及完整键盘树导航。",
+                "Tree view: ancestor guides, extension-colored file icons, rotating chevrons, 35ms child stagger, gliding selection pill, and full tree keyboard navigation.",
+            ),
+            Self::TreeTable => locale.text(
+                "树形表格：44px 行高、20px 缩进参考线、兄弟级不破层级排序、三态父子联动复选框与 treegrid 键盘导航。",
+                "Tree table: 44px rows, 20px ancestor rails, sibling-only sorting, tri-state parent/child checkboxes, and treegrid keyboard navigation.",
+            ),
+            Self::SortableDataTable => locale.text(
+                "可排序数据表：空值固定沉底稳定排序、排序列底色与旋转箭头、Shift 范围多选、Esc 清空与底部计数升降替换。",
+                "Sortable data table: stable empty-last sorting, tinted sorted column, rotating sort arrow, Shift range selection, Escape clear, and rolling footer count.",
+            ),
+            Self::FilterToolbar => locale.text(
+                "筛选工具栏：活动筛选胶囊条、Clear all、Field -> Value 两步浮层菜单与同字段原地替换。",
+                "Filter toolbar: active filter chips, clear-all button, two-step Field -> Value floating menu, and in-place field chip upsert.",
+            ),
+            Self::ReorderableList => locale.text(
+                "可拖拽排序列表：6 点抓握把手跨行中点拖拽交换、键盘 Up/Down 微调、抬升阴影与 01..NN 方向性滚轮序号。",
+                "Reorderable list: 6-dot grip midpoint drag swaps, ArrowUp/ArrowDown nudges, raised lift shadow, and directional 01..NN rank rolls.",
+            ),
+            Self::Timeline => locale.text(
+                "时间轴：按日倒序分组、语义节点与自绘连接线、60ms 错层显露与原地可展开详情。",
+                "Timeline: day-grouped reverse-chronological feed with semantic markers, animated rails, and expandable details.",
+            ),
+            Self::CodeBlock => locale.text(
+                "代码块：零依赖轻量词法高亮、文件名与语言角标、内置 CopyButton 剪贴板写入与长代码折叠条。",
+                "Code block: lightweight syntax highlighting, filename/language header, integrated CopyButton, and collapsible footer.",
+            ),
+            Self::JsonViewer => locale.text(
+                "JSON 查看器：按类型着色、搜索自动展开祖先分支、大数组分页、单行复制值/路径与完整键盘树导航。",
+                "JSON viewer: type-colored tree, search with ancestor auto-open, pagination, value/path copy, and keyboard tree nav.",
+            ),
+            Self::ImageCompare => locale.text(
+                "图像对比：水平/垂直双方向裁切、1:1 拖拽与 9px 边界橡胶阻力、胶囊延展、标签渐隐与双击复位 50%。",
+                "Image compare: horizontal/vertical split, 1:1 drag with 9px rubber edges, morphing handle, fading labels, and double-click reset.",
+            ),
+            Self::Carousel => locale.text(
+                "轮播图：居中窥视轨道、动量轻甩与边缘橡皮筋阻力、连续缩放淡化、圆点-胶囊形变与自动轮播暂停。",
+                "Carousel: centered peek track, momentum flick with rubber edges, continuous scale/fade, dot-to-pill morph, and auto-play pause.",
+            ),
+            Self::CardStack => locale.text(
+                "堆叠卡片：四层透视叠卡、拖拽抬升与方向印章、橡胶阻尼垂直偏移、轻甩提交及撤销恢复。",
+                "Card stack: 4-card deck with drag lift, directional stamps, vertical rubber damping, flick commit, and undo recovery.",
+            ),
+            Self::ChatThread => locale.text(
+                "聊天消息流：UTC 日期分组、5 分钟作者聚簇气泡、附件与表情回应、送达状态、打字呼吸点与圆角输入栏。",
+                "Chat thread: UTC day dividers, 5-minute author clustering, attachments, reactions, delivery ticks, typing dots, and composer.",
+            ),
+            Self::CommentThread => locale.text(
+                "嵌套评论串：左侧导轨嵌套、可折叠子回复与头像堆叠、@提及自动补全、原地编辑删除与 Resolve 折叠芯片。",
+                "Comment thread: nested rail replies, collapsible branches with avatar stacks, @mention autocomplete, inline edit/delete, and Resolve chip.",
+            ),
+            Self::Sparkline => locale.text(
+                "迷你趋势图：单调三次曲线、左至右笔触绘制、静默面积铺底、指针/键盘搓动游标与暗淡尾迹。",
+                "Sparkline: monotone cubic trend line, pen-draw entrance, area wash, pointer/keyboard scrub, and dimmed trail.",
+            ),
+            Self::Gauge => locale.text(
+                "仪表盘：270° 底部开口圆弧、无过冲弹簧扫弧、实时百分比读数与阈值色带状态标签。",
+                "Gauge: 270° open-bottom arc meter, spring sweep, synced readout, and threshold-driven tone/status labels.",
+            ),
+            Self::BarChart => locale.text(
+                "柱状图：整洁刻度网格、顶部圆角柱体、虚线均值参考线、区间切换弹簧重排与搓动高亮。",
+                "Bar chart: clean gridlines, rounded-top bars, dashed average line, animated range transitions, and scrubbing.",
+            ),
+            Self::LineChart => locale.text(
+                "折线图：多序列平滑/折线模式、虚线对照序列、可开关图例与纵轴重算、弹簧十字准星与自动翻边浮窗。",
+                "Line chart: multi-series smooth/linear curves, dashed baseline, interactive legend rescaling, spring crosshair, and flipping tooltip.",
+            ),
+            Self::DonutChart => locale.text(
+                "环形图：自动归并细小分片为 Other、等宽扇区缝隙、悬停/选中径向抬升、中心读数与联动图例。",
+                "Donut chart: auto Other grouping, uniform gaps, radial lift on hover/select, center readout, and interactive legend.",
+            ),
+            Self::Streamgraph => locale.text(
+                "河流图：Wiggle/Silhouette/Zero 三基线、97 点单调三次重采样、中心膨出动画与可隐藏图例。",
+                "Streamgraph: Wiggle/Silhouette/Zero baselines, 97-point monotone resampling, swell-in reveal, and interactive legend.",
+            ),
+            Self::BrushChart => locale.text(
+                "刷选时序图：焦点+总览双联动、7 点平滑包络带、放大渐显原始线、事件标注防碰撞与拖拽缩放。",
+                "Brush chart: focus-overview zoom, 7-point smoothed band, raw detail on zoom-in, event callouts, and interactive brushing.",
+            ),
+            Self::Ridgeline => locale.text(
+                "山脊图：纵向重叠高斯核密度分布、Silverman 自动带宽、中位数色阶、顶层透镜与 Q1–Q3 四分位带。",
+                "Ridgeline: overlapping Gaussian KDE rows, Silverman bandwidth, median tinting, elevated lens, and Q1–Q3 band.",
+            ),
+            Self::Treemap => locale.text(
+                "矩形树图：Squarified 层级矩形布局、点击下钻仿射缩放、面包屑导航、第二指标 5 阶着色与方向键聚焦。",
+                "Treemap: squarified hierarchy, click drill-down with affine morphing, breadcrumbs, 5-step metric shading, and spatial keys.",
+            ),
+            Self::WaffleChart => locale.text(
+                "华夫饼图：10×10 单位网格、最大余数法无偏分配、最小移动重排、无色差次级形状编码与交互图例。",
+                "Waffle chart: 10×10 unit grid, largest-remainder allocation, minimal cell reassignment, secondary shapes, and interactive legend.",
+            ),
+            Self::SlopeChart => locale.text(
+                "斜率图：双时刻数值与排名对比、一维标签防重叠扩散、细引导线、排名升降徽标与最近斜线命中。",
+                "Slope chart: two-moment rank/value shift, 1D collision-free labels, leader lines, rank-delta badges, and nearest-line hit.",
+            ),
+            Self::ActivityHeatmap => locale.text(
+                "活动热力图：GitHub 风格贡献日历、自动四分位 0–4 级强度着色、对角线波浪入场与等级筛选图例。",
+                "Activity heatmap: GitHub-style calendar grid, automatic quartile levels, diagonal wave reveal, and level filter legend.",
             ),
         }
     }

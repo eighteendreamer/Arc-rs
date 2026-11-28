@@ -6,7 +6,8 @@ use arc_ui::{Button, ButtonSize, ButtonVariant, HoldToConfirm, HoldToConfirmTone
 use gpui_kit::{
     Context, IntoElement, ParentElement, Render, Styled, Window,
     assets::IconName,
-    div, px,
+    div,
+    prelude::FluentBuilder as _,
 };
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
@@ -261,19 +262,17 @@ impl Render for HoldToConfirmStory {
                     )
                     .when(any_confirmed, |this| {
                         this.child(
-                            Button::new(
-                                "story-hold-reset",
-                                locale.text("重置全部状态", "Reset all"),
-                            )
-                            .variant(ButtonVariant::Ghost)
-                            .size(ButtonSize::Sm)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.danger_confirmed = false;
-                                this.danger_holding = false;
-                                this.accent_confirmed = false;
-                                this.neutral_confirmed = false;
-                                cx.notify();
-                            })),
+                            Button::new("story-hold-reset")
+                                .label(locale.text("重置全部状态", "Reset all"))
+                                .variant(ButtonVariant::Ghost)
+                                .size(ButtonSize::Sm)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.danger_confirmed = false;
+                                    this.danger_holding = false;
+                                    this.accent_confirmed = false;
+                                    this.neutral_confirmed = false;
+                                    cx.notify();
+                                })),
                         )
                     }),
             );

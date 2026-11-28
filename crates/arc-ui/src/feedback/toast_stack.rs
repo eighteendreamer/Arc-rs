@@ -33,10 +33,56 @@ const PEEK: f32 = 14.0;
 const GAP: f32 = 12.0;
 const STEP: f32 = 0.05;
 const SWIPE_FADE: f32 = 280.0;
-const DEFAULT_TOAST_WIDTH: f32 = 360.0;
+/// Minimum toast card width in [`ToastStack`] so short copy stays comfortable.
+pub const TOAST_STACK_MIN_WIDTH: f32 = 200.0;
+/// Maximum toast card width in [`ToastStack`] before long copy wraps cleanly.
+pub const TOAST_STACK_MAX_WIDTH: f32 = 420.0;
 const DEFAULT_TOAST_HEIGHT: f32 = 64.0;
 const DESCRIPTION_EXTRA_HEIGHT: f32 = 22.0;
 const THROW_SPRING: SpringSpec = SpringSpec::visual(0.32, 0.0);
+
+fn estimate_copy_line_width(text: &str, char_px: f32) -> f32 {
+    text.lines()
+        .map(|line| {
+            line.chars()
+                .map(|c| {
+                    if c.is_ascii() {
+                        if c.is_ascii_uppercase() || c == 'W' || c == 'M' {
+                            char_px * 1.12
+                        } else {
+                            char_px
+                        }
+                    } else {
+                        char_px * 1.85
+                    }
+                })
+                .sum::<f32>()
+        })
+        .fold(0.0_f32, f32::max)
+}
+
+/// Estimates the adaptive pixel width for a single toast record inside [`ToastStack`]
+/// from its title, optional description, and optional action button label, clamped within
+/// `[TOAST_STACK_MIN_WIDTH, TOAST_STACK_MAX_WIDTH]`.
+pub fn toast_stack_item_width(
+    title: &str,
+    description: Option<&str>,
+    action_label: Option<&str>,
+) -> f32 {
+    // 16px left pad + 18px icon + 12px gap + 12px gap + 28px close + 12px right pad + 2px border + breathing buffer
+    const BASE_CHROME_W: f32 = 16.0 + 18.0 + 12.0 + 12.0 + 28.0 + 12.0 + 2.0 + 12.0;
+    let title_w = estimate_copy_line_width(title, 8.2);
+    let desc_w = description
+        .filter(|d| !d.is_empty())
+        .map(|d| estimate_copy_line_width(d, 7.6))
+        .unwrap_or(0.0);
+    let action_w = action_label
+        .filter(|l| !l.is_empty())
+        .map(|l| 12.0 + 24.0 + estimate_copy_line_width(l, 8.0))
+        .unwrap_or(0.0);
+    (BASE_CHROME_W + title_w.max(desc_w) + action_w)
+        .clamp(TOAST_STACK_MIN_WIDTH, TOAST_STACK_MAX_WIDTH)
+}
 
 /// Visual & semantic toast variant matching Arc's `ToastType`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -168,12 +214,40 @@ pub struct ToastRecord {
 }
 
 impl ToastRecord {
+    pub fn estimated_width(&self) -> f32 {
+        toast_stack_item_width(
+            self.title.as_ref(),
+            self.description.as_deref(),
+            self.action.as_ref().map(|a| a.label.as_ref()),
+        )
+    }
+
     pub fn estimated_height(&self) -> f32 {
-        if self.description.is_some() {
-            DEFAULT_TOAST_HEIGHT + DESCRIPTION_EXTRA_HEIGHT
-        } else {
-            DEFAULT_TOAST_HEIGHT
-        }
+        self.estimated_height_for_width(self.estimated_width())
+    }
+
+    pub fn estimated_height_for_width(&self, card_width: f32) -> f32 {
+        let action_w = self
+            .action
+            .as_ref()
+            .map(|a| 12.0 + 24.0 + estimate_copy_line_width(a.label.as_ref(), 8.0))
+            .unwrap_or(0.0);
+        let copy_w = (card_width - 102.0 - action_w).max(88.0);
+        let title_lines = ((estimate_copy_line_width(self.title.as_ref(), 8.2) / copy_w).ceil()
+            as usize)
+            .max(1);
+        let title_extra = title_lines.saturating_sub(1) as f32 * 20.0;
+        let desc_extra = self
+            .description
+            .as_deref()
+            .filter(|d| !d.is_empty())
+            .map(|desc| {
+                let desc_w = estimate_copy_line_width(desc, 7.6);
+                let lines = ((desc_w / copy_w).ceil() as usize).max(1);
+                DESCRIPTION_EXTRA_HEIGHT + lines.saturating_sub(1) as f32 * 18.0
+            })
+            .unwrap_or(0.0);
+        DEFAULT_TOAST_HEIGHT + title_extra + desc_extra
     }
 }
 
@@ -589,6 +663,24 @@ impl RenderOnce for ToastStack {
             return div().id(self.id);
         }
 
+        let target_stack_width = toasts
+            .iter()
+            .take(self.visible_toasts)
+            .map(ToastRecord::estimated_width)
+            .chain(exiting.iter().map(|ex| ex.record.estimated_width()))
+            .fold(TOAST_STACK_MIN_WIDTH, f32::max);
+        let animated_stack_width = if reduced {
+            target_stack_width
+        } else {
+            arc_spring_with_options(
+                (self.id.clone(), "list-width"),
+                target_stack_width,
+                SpringOptions::new(motion.spring.smooth).with_initial_value(target_stack_width),
+                window,
+                cx,
+            )
+            .value
+        };
         let (targets, list_height) = layout_stack(&toasts, &heights, expanded, self.visible_toasts);
         let animated_list_height = arc_spring_with_options(
             (self.id.clone(), "list-height"),
@@ -622,6 +714,7 @@ impl RenderOnce for ToastStack {
         let view_up = view_state.clone();
         let store_up = self.store.clone();
         let visible_toasts = self.visible_toasts;
+        let drag_toast_width = animated_stack_width.max(TOAST_STACK_MIN_WIDTH);
 
         let drag_capture_canvas = canvas(
             |_, _, _| {},
@@ -647,7 +740,7 @@ impl RenderOnce for ToastStack {
                                 let clamped = if raw >= 0.0 {
                                     raw
                                 } else {
-                                    -rubber_band(-raw, DEFAULT_TOAST_WIDTH)
+                                    -rubber_band(-raw, drag_toast_width)
                                 };
                                 v.drag_x.insert(drag_id_m.clone(), clamped);
                             }
@@ -674,7 +767,7 @@ impl RenderOnce for ToastStack {
                         });
                         if offset > 0.0
                             && velocity > -200.0
-                            && offset + project_deceleration(velocity) > DEFAULT_TOAST_WIDTH * 0.4
+                            && offset + project_deceleration(velocity) > drag_toast_width * 0.4
                         {
                             su.update(cx, |s, _| {
                                 s.dismiss_with_swipe(
@@ -702,7 +795,7 @@ impl RenderOnce for ToastStack {
             .role(Role::Region)
             .aria_label(region_label)
             .relative()
-            .w(px(DEFAULT_TOAST_WIDTH))
+            .w(px(animated_stack_width))
             .h(px(animated_list_height.max(1.0)))
             .on_hover(move |hovered, window, cx| {
                 view_hover.update(cx, |v, _| v.hovered = *hovered);
@@ -852,8 +945,8 @@ impl RenderOnce for ToastStack {
             };
 
             // Top-center scaling geometry (`transform-origin: 50% 0`).
-            let scaled_w = DEFAULT_TOAST_WIDTH * scale;
-            let inset_x = (DEFAULT_TOAST_WIDTH - scaled_w) * 0.5;
+            let scaled_w = animated_stack_width * scale;
+            let inset_x = (animated_stack_width - scaled_w) * 0.5;
             let bottom_offset = -y;
 
             let tid = toast.id.clone();
@@ -1098,7 +1191,7 @@ impl RenderOnce for ToastStack {
                 let throw_x = arc_motion::SpringSolver::new(
                     THROW_SPRING.as_physical(),
                     0.0,
-                    f64::from(DEFAULT_TOAST_WIDTH + 40.0),
+                    f64::from(animated_stack_width + 40.0),
                     f64::from(ex.throw_velocity),
                 )
                 .sample(elapsed)
@@ -1112,8 +1205,8 @@ impl RenderOnce for ToastStack {
                 )
             };
 
-            let scaled_w = DEFAULT_TOAST_WIDTH * scale;
-            let inset_x = (DEFAULT_TOAST_WIDTH - scaled_w) * 0.5;
+            let scaled_w = animated_stack_width * scale;
+            let inset_x = (animated_stack_width - scaled_w) * 0.5;
             let ex_icon_color = match ex.record.kind {
                 ToastType::Success => colors.success,
                 ToastType::Info => colors.info,
@@ -1246,6 +1339,20 @@ mod tests {
         assert_eq!(expanded[1].content_opacity, 1.0);
         assert!(expanded[1].y < -DEFAULT_TOAST_HEIGHT);
         assert!(expanded_h > collapsed_h);
+    }
+
+    #[test]
+    fn toast_stack_item_width_adapts_to_copy_and_action() {
+        let w_short = toast_stack_item_width("已保存", None, None);
+        let w_mid = toast_stack_item_width("会话已归档", None, Some("撤销"));
+        let w_long = toast_stack_item_width(
+            "不能连接到自身或构成环路",
+            Some("请重新选择目标输入端口，确保工作流拓扑保持有向无环图。"),
+            None,
+        );
+        assert!((w_short - TOAST_STACK_MIN_WIDTH).abs() < 1e-3);
+        assert!(w_mid > w_short && w_mid < TOAST_STACK_MAX_WIDTH);
+        assert!((w_long - TOAST_STACK_MAX_WIDTH).abs() < 1e-3);
     }
 
     #[gpui_kit::test]

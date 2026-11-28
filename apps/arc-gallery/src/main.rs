@@ -12,7 +12,36 @@ use gpui_kit::{AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOpt
 
 use crate::app::GalleryApp;
 
+fn install_crash_logger() {
+    let prev = std::panic::take_hook();
+    let log_path = std::env::temp_dir().join("arc-gallery-crash.log");
+    // 每次启动清空上次运行日志，避免旧崩溃干扰；单次运行内采用追加写入，
+    // 防止 Windows `window_procedure` 不可展开二次 panic 覆盖真正的首次 panic 堆栈。
+    let _ = std::fs::remove_file(&log_path);
+    std::panic::set_hook(Box::new(move |info| {
+        let bt = std::backtrace::Backtrace::force_capture();
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let msg = format!(
+            "=== arc-gallery panic (epoch={ts}) ===\n{info}\n\nBacktrace:\n{bt}\n\n"
+        );
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&log_path)
+        {
+            use std::io::Write as _;
+            let _ = file.write_all(msg.as_bytes());
+        }
+        eprintln!("{msg}");
+        prev(info);
+    }));
+}
+
 fn main() {
+    install_crash_logger();
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
         .run(|cx| {

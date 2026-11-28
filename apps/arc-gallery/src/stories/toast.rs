@@ -133,8 +133,8 @@ Toast::new("save-toast", "Changes saved")
         ),
     ],
     responsive: &[Bilingual::new(
-        "最大宽度 `26rem`（`416px`），在小窄容器内自动收缩为 `100%` 宽度并保持左右安全内边距。",
-        "Caps width at `26rem` (`416px`) and shrinks fluidly to `100%` in narrower containers.",
+        "宽度按标题与描述文本内容自适应（范围 `220px–416px`），切换文案时沿 `spring.smooth` 平滑缩放；在更窄容器内自动限制为 `100%` 宽度。",
+        "Adapts width to title and description length (`220px–416px`) with a `spring.smooth` transition, and clamps cleanly to `100%` in narrower containers.",
     )],
     performance: &[Bilingual::new(
         "`DragTracker` 仅在指针按下拖拽期间采样水平速度，`HeightFrame` 仅在 `morphKey` 变化时驱动弹簧。",

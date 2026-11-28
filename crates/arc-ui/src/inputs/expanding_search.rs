@@ -43,10 +43,10 @@ use gpui_kit::{
 
 use super::field_message::render_field_message;
 
-/// Collapsed shell size (`44px` — `FALLBACK_SIZE`).
-pub const EXPANDING_SEARCH_COLLAPSED_PX: f32 = 44.0;
-/// Default expanded width (`360px`).
-pub const EXPANDING_SEARCH_EXPANDED_PX: f32 = 360.0;
+/// Collapsed shell size (`36px` — matches `ControlHeights::MD`).
+pub const EXPANDING_SEARCH_COLLAPSED_PX: f32 = 36.0;
+/// Default expanded width (`320px`).
+pub const EXPANDING_SEARCH_EXPANDED_PX: f32 = 320.0;
 /// Default result cap (`6`).
 pub const EXPANDING_SEARCH_MAX_RESULTS: usize = 6;
 

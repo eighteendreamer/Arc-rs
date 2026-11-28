@@ -32,9 +32,9 @@ use gpui_kit::{
 type SelectCallback = Rc<dyn Fn(&(), &mut Window, &mut App)>;
 
 /// Minimum width (`13rem = 208px`) and viewport margin (`8px`).
-pub const MENU_WIDTH: f32 = 208.0;
+pub const MENU_WIDTH: f32 = 192.0;
 pub const VIEWPORT_MARGIN: f32 = 8.0;
-pub const ROW_HEIGHT: f32 = 34.0;
+pub const ROW_HEIGHT: f32 = 30.0;
 pub const HIGHLIGHT_GRACE_SECS: f64 = 0.07;
 pub const ITEM_STAGGER_SECS: f64 = 0.035;
 pub const ITEM_STAGGER_CAP: usize = 4;
@@ -587,7 +587,7 @@ impl RenderOnce for ContextMenu {
                     .gap(px(9.0))
                     .min_h(px(ROW_HEIGHT))
                     .px(px(11.0))
-                    .rounded(px(20.0))
+                    .rounded(px(6.0))
                     .text_size(Typography::TEXT_SM)
                     .text_color(item_fg)
                     .when(is_pressed, |this| {
@@ -659,7 +659,7 @@ impl RenderOnce for ContextMenu {
                 .right(px(5.0))
                 .top(px(pill_top))
                 .h(px(pill_h))
-                .rounded(px(20.0))
+                .rounded(px(6.0))
                 .bg(pill_bg)
                 .opacity(hi_op.clamp(0.0, 1.0));
 

@@ -3,6 +3,13 @@ name = "arc-ui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+readme = "../../README.md"
+description = "Physics-first native Rust desktop UI component library & charts for GPUI (120+ interactive components ported from Arc)."
+keywords = ["gpui", "ui", "components", "desktop", "charts"]
+categories = ["gui"]
 
 [dependencies]
 gpui-kit.workspace = true

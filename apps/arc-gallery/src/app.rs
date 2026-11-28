@@ -16,36 +16,55 @@ use gpui_kit::{
 
 use crate::stories::{
     StoryId, accordion::AccordionStory, action_button::ActionButtonStory,
-    action_swap::ActionSwapStory, alert::AlertStory, animated_counter::AnimatedCounterStory,
-    avatar::AvatarStory, avatar_group::AvatarGroupStory, badge::BadgeStory,
-    billing_toggle::BillingToggleStory, bottom_sheet::BottomSheetStory,
-    breadcrumb::BreadcrumbStory, button::ButtonStory, button_group::ButtonGroupStory,
-    calendar::CalendarStory, checkbox::CheckboxStory, chip_group::ChipGroupStory,
-    color_picker::ColorPickerStory, combobox::ComboboxStory, context_menu::ContextMenuStory,
-    copy_button::CopyButtonStory, date_picker::DatePickerStory,
-    date_range_picker::DateRangePickerStory, dialog::DialogStory, drawer::DrawerStory,
+    action_swap::ActionSwapStory, activity_heatmap::ActivityHeatmapStory, alert::AlertStory,
+    animated_counter::AnimatedCounterStory,
+    announcement_bar::AnnouncementBarStory, avatar::AvatarStory, avatar_group::AvatarGroupStory,
+    badge::BadgeStory, bar_chart::BarChartStory, billing_toggle::BillingToggleStory,
+    bottom_sheet::BottomSheetStory,
+    breadcrumb::BreadcrumbStory, brush_chart::BrushChartStory, button::ButtonStory,
+    button_group::ButtonGroupStory,
+    calendar::CalendarStory, card::CardStory, card_stack::CardStackStory, carousel::CarouselStory,
+    chat_thread::ChatThreadStory, checkbox::CheckboxStory, chip_group::ChipGroupStory,
+    code_block::CodeBlockStory, color_picker::ColorPickerStory, combobox::ComboboxStory,
+    comment_thread::CommentThreadStory, confirm_morph::ConfirmMorphStory, context_menu::ContextMenuStory,
+    cookie_consent::CookieConsentStory,
+    copy_button::CopyButtonStory, countdown::CountdownStory, date_picker::DatePickerStory,
+    date_range_picker::DateRangePickerStory, dialog::DialogStory, donut_chart::DonutChartStory,
+    drawer::DrawerStory,
     dropdown_menu::DropdownMenuStory, elastic_slider::ElasticSliderStory,
-    expandable_card::ExpandableCardStory, expandable_text::ExpandableTextStory,
+    empty_state::EmptyStateStory, expandable_card::ExpandableCardStory, expandable_text::ExpandableTextStory,
     expanding_button_group::ExpandingButtonGroupStory, expanding_search::ExpandingSearchStory,
-    file_dropzone::FileDropzoneStory, floating_button_group::FloatingButtonGroupStory,
-    flow_canvas::FlowCanvasStory, hover_card::HoverCardStory, icon_morph::IconMorphStory,
+    file_dropzone::FileDropzoneStory, filter_toolbar::FilterToolbarStory,
+    floating_button_group::FloatingButtonGroupStory,
+    flow_canvas::FlowCanvasStory, gauge::GaugeStory, hold_to_confirm::HoldToConfirmStory,
+    hover_card::HoverCardStory, icon_morph::IconMorphStory, image_compare::ImageCompareStory,
     in_view_title::InViewTitleStory, inline_edit::InlineEditStory, input::InputStory,
-    mention_input::MentionInputStory, money_input::MoneyInputStory, morph_select::MorphSelectStory,
-    multi_select::MultiSelectStory, number_field::NumberFieldStory, p0_motion::P0MotionStory,
+    json_viewer::JsonViewerStory, line_chart::LineChartStory, mention_input::MentionInputStory, metric_card::MetricCardStory, money_input::MoneyInputStory, morph_select::MorphSelectStory,
+    multi_select::MultiSelectStory, number_field::NumberFieldStory,
+    onboarding_checklist::OnboardingChecklistStory, p0_motion::P0MotionStory,
     pagination::PaginationStory, password_field::PasswordFieldStory,
     password_strength::PasswordStrengthStory, phone_input::PhoneInputStory, popover::PopoverStory,
     progress::ProgressStory, radio_cards::RadioCardsStory, radio_group::RadioGroupStory,
     range_histogram_slider::RangeHistogramSliderStory, rating::RatingStory,
-    resizable_panels::ResizablePanelsStory, rich_text_editor::RichTextEditorStory,
+    reactions::ReactionsStory, reorderable_list::ReorderableListStory,
+    resizable_panels::ResizablePanelsStory,
+    rich_text_editor::RichTextEditorStory, ridgeline::RidgelineStory,
     ruler_slider::RulerSliderStory, scroll_area::ScrollAreaStory, scrub_input::ScrubInputStory,
     search_field::SearchFieldStory, segmented_control::SegmentedControlStory, select::SelectStory,
     shortcut_recorder::ShortcutRecorderStory, signature_pad::SignaturePadStory,
-    skeleton::SkeletonStory, slider::SliderStory, slot_text::SlotTextStory,
-    split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory, tag_input::TagInputStory,
+    skeleton::SkeletonStory, slider::SliderStory, slope_chart::SlopeChartStory,
+    slot_text::SlotTextStory,
+    sortable_data_table::SortableDataTableStory, sparkline::SparklineStory,
+    split_button::SplitButtonStory, stepper::StepperStory, streamgraph::StreamgraphStory,
+    swipe_actions::SwipeActionsStory,
+    switch::SwitchStory,
+    tabs::TabsStory, tag_input::TagInputStory,
     text_morph::TextMorphStory, text_reveal::TextRevealStory, text_shimmer::TextShimmerStory,
     textarea::TextareaStory, theme_switch::ThemeSwitchStory, time_picker::TimePickerStory,
-    toast::ToastStory, toast_stack::ToastStackStory, toggle_group::ToggleGroupStory,
-    tooltip::TooltipStory, user_menu::UserMenuStory,
+    timeline::TimelineStory, toast::ToastStory, toast_stack::ToastStackStory, toggle_group::ToggleGroupStory,
+    tooltip::TooltipStory, tree_table::TreeTableStory, tree_view::TreeViewStory,
+    treemap::TreemapStory, usage_meter::UsageMeterStory, user_menu::UserMenuStory,
+    waffle_chart::WaffleChartStory,
 };
 
 pub struct GalleryApp {
@@ -137,6 +156,44 @@ pub struct GalleryApp {
     pub color_picker_story: Entity<ColorPickerStory>,
     pub billing_toggle_story: Entity<BillingToggleStory>,
     pub rich_text_editor_story: Entity<RichTextEditorStory>,
+    pub hold_to_confirm_story: Entity<HoldToConfirmStory>,
+    pub swipe_actions_story: Entity<SwipeActionsStory>,
+    pub reactions_story: Entity<ReactionsStory>,
+    pub confirm_morph_story: Entity<ConfirmMorphStory>,
+    pub stepper_story: Entity<StepperStory>,
+    pub countdown_story: Entity<CountdownStory>,
+    pub usage_meter_story: Entity<UsageMeterStory>,
+    pub onboarding_checklist_story: Entity<OnboardingChecklistStory>,
+    pub announcement_bar_story: Entity<AnnouncementBarStory>,
+    pub cookie_consent_story: Entity<CookieConsentStory>,
+    pub card_story: Entity<CardStory>,
+    pub metric_card_story: Entity<MetricCardStory>,
+    pub empty_state_story: Entity<EmptyStateStory>,
+    pub tree_view_story: Entity<TreeViewStory>,
+    pub tree_table_story: Entity<TreeTableStory>,
+    pub sortable_data_table_story: Entity<SortableDataTableStory>,
+    pub filter_toolbar_story: Entity<FilterToolbarStory>,
+    pub reorderable_list_story: Entity<ReorderableListStory>,
+    pub timeline_story: Entity<TimelineStory>,
+    pub code_block_story: Entity<CodeBlockStory>,
+    pub json_viewer_story: Entity<JsonViewerStory>,
+    pub image_compare_story: Entity<ImageCompareStory>,
+    pub carousel_story: Entity<CarouselStory>,
+    pub card_stack_story: Entity<CardStackStory>,
+    pub chat_thread_story: Entity<ChatThreadStory>,
+    pub comment_thread_story: Entity<CommentThreadStory>,
+    pub sparkline_story: Entity<SparklineStory>,
+    pub gauge_story: Entity<GaugeStory>,
+    pub bar_chart_story: Entity<BarChartStory>,
+    pub line_chart_story: Entity<LineChartStory>,
+    pub donut_chart_story: Entity<DonutChartStory>,
+    pub streamgraph_story: Entity<StreamgraphStory>,
+    pub brush_chart_story: Entity<BrushChartStory>,
+    pub ridgeline_story: Entity<RidgelineStory>,
+    pub treemap_story: Entity<TreemapStory>,
+    pub waffle_chart_story: Entity<WaffleChartStory>,
+    pub slope_chart_story: Entity<SlopeChartStory>,
+    pub activity_heatmap_story: Entity<ActivityHeatmapStory>,
     pub stage_scroll_handle: ScrollHandle,
     pub sidebar_scroll_handle: ScrollHandle,
     pub inspector_scroll_handle: ScrollHandle,
@@ -235,6 +292,44 @@ impl GalleryApp {
             color_picker_story: cx.new(|_| ColorPickerStory::new()),
             billing_toggle_story: cx.new(|_| BillingToggleStory::new()),
             rich_text_editor_story: cx.new(|_| RichTextEditorStory::new()),
+            hold_to_confirm_story: cx.new(|_| HoldToConfirmStory::new()),
+            swipe_actions_story: cx.new(|_| SwipeActionsStory::new()),
+            reactions_story: cx.new(|_| ReactionsStory::new()),
+            confirm_morph_story: cx.new(|_| ConfirmMorphStory::new()),
+            stepper_story: cx.new(|_| StepperStory::new()),
+            countdown_story: cx.new(|_| CountdownStory::new()),
+            usage_meter_story: cx.new(|_| UsageMeterStory::new()),
+            onboarding_checklist_story: cx.new(OnboardingChecklistStory::new),
+            announcement_bar_story: cx.new(AnnouncementBarStory::new),
+            cookie_consent_story: cx.new(CookieConsentStory::new),
+            card_story: cx.new(CardStory::new),
+            metric_card_story: cx.new(MetricCardStory::new),
+            empty_state_story: cx.new(EmptyStateStory::new),
+            tree_view_story: cx.new(TreeViewStory::new),
+            tree_table_story: cx.new(TreeTableStory::new),
+            sortable_data_table_story: cx.new(SortableDataTableStory::new),
+            filter_toolbar_story: cx.new(FilterToolbarStory::new),
+            reorderable_list_story: cx.new(ReorderableListStory::new),
+            timeline_story: cx.new(TimelineStory::new),
+            code_block_story: cx.new(CodeBlockStory::new),
+            json_viewer_story: cx.new(JsonViewerStory::new),
+            image_compare_story: cx.new(ImageCompareStory::new),
+            carousel_story: cx.new(CarouselStory::new),
+            card_stack_story: cx.new(CardStackStory::new),
+            chat_thread_story: cx.new(ChatThreadStory::new),
+            comment_thread_story: cx.new(CommentThreadStory::new),
+            sparkline_story: cx.new(SparklineStory::new),
+            gauge_story: cx.new(GaugeStory::new),
+            bar_chart_story: cx.new(BarChartStory::new),
+            line_chart_story: cx.new(LineChartStory::new),
+            donut_chart_story: cx.new(DonutChartStory::new),
+            streamgraph_story: cx.new(StreamgraphStory::new),
+            brush_chart_story: cx.new(BrushChartStory::new),
+            ridgeline_story: cx.new(RidgelineStory::new),
+            treemap_story: cx.new(TreemapStory::new),
+            waffle_chart_story: cx.new(WaffleChartStory::new),
+            slope_chart_story: cx.new(SlopeChartStory::new),
+            activity_heatmap_story: cx.new(ActivityHeatmapStory::new),
             stage_scroll_handle: ScrollHandle::new(),
             sidebar_scroll_handle: ScrollHandle::new(),
             inspector_scroll_handle: ScrollHandle::new(),
@@ -262,7 +357,8 @@ impl GalleryApp {
         }
         let offset = handle.offset();
         let max_offset = handle.max_offset();
-        let next_x = (offset.x + dx).clamp(-max_offset.x, px(0.0));
+        let min_x = (-max_offset.x).min(px(0.0));
+        let next_x = (offset.x + dx).clamp(min_x, px(0.0));
         handle.set_offset(point(next_x, offset.y));
         true
     }
@@ -439,7 +535,7 @@ impl Render for GalleryApp {
                                 div()
                                     .text_size(Typography::TEXT_XS)
                                     .text_color(colors.text_muted)
-                                    .child("GPUI Kit 0.11.0 · Flow + P0–P4"),
+                                    .child("GPUI Kit 0.11.0 · Flow + P0–P6"),
                             ),
                     )
                     .children(StoryId::ALL.iter().copied().map(|story| {
@@ -1062,6 +1158,234 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.rich_text_editor_story.clone()),
+            StoryId::HoldToConfirm => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.hold_to_confirm_story.clone()),
+            StoryId::SwipeActions => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.swipe_actions_story.clone()),
+            StoryId::Reactions => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.reactions_story.clone()),
+            StoryId::ConfirmMorph => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.confirm_morph_story.clone()),
+            StoryId::Stepper => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.stepper_story.clone()),
+            StoryId::Countdown => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.countdown_story.clone()),
+            StoryId::UsageMeter => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.usage_meter_story.clone()),
+            StoryId::OnboardingChecklist => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.onboarding_checklist_story.clone()),
+            StoryId::AnnouncementBar => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.announcement_bar_story.clone()),
+            StoryId::CookieConsent => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.cookie_consent_story.clone()),
+            StoryId::Card => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.card_story.clone()),
+            StoryId::MetricCard => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.metric_card_story.clone()),
+            StoryId::EmptyState => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.empty_state_story.clone()),
+            StoryId::TreeView => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.tree_view_story.clone()),
+            StoryId::TreeTable => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.tree_table_story.clone()),
+            StoryId::SortableDataTable => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.sortable_data_table_story.clone()),
+            StoryId::FilterToolbar => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.filter_toolbar_story.clone()),
+            StoryId::ReorderableList => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.reorderable_list_story.clone()),
+            StoryId::Timeline => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.timeline_story.clone()),
+            StoryId::CodeBlock => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.code_block_story.clone()),
+            StoryId::JsonViewer => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.json_viewer_story.clone()),
+            StoryId::ImageCompare => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.image_compare_story.clone()),
+            StoryId::Carousel => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.carousel_story.clone()),
+            StoryId::CardStack => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.card_stack_story.clone()),
+            StoryId::ChatThread => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.chat_thread_story.clone()),
+            StoryId::CommentThread => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.comment_thread_story.clone()),
+            StoryId::Sparkline => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.sparkline_story.clone()),
+            StoryId::Gauge => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.gauge_story.clone()),
+            StoryId::BarChart => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.bar_chart_story.clone()),
+            StoryId::LineChart => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.line_chart_story.clone()),
+            StoryId::DonutChart => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.donut_chart_story.clone()),
+            StoryId::Streamgraph => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.streamgraph_story.clone()),
+            StoryId::BrushChart => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.brush_chart_story.clone()),
+            StoryId::Ridgeline => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.ridgeline_story.clone()),
+            StoryId::Treemap => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.treemap_story.clone()),
+            StoryId::WaffleChart => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.waffle_chart_story.clone()),
+            StoryId::SlopeChart => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.slope_chart_story.clone()),
+            StoryId::ActivityHeatmap => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.activity_heatmap_story.clone()),
         };
 
         let toc_items = [

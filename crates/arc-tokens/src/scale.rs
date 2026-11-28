@@ -23,30 +23,30 @@ impl Spacing {
     pub const S24: Pixels = px(96.0);
 }
 
-/// Corner radii (`--radius-*`, 1rem = 16px).
+/// Corner radii (`--radius-*`, compact shadcn/ui-aligned scale).
 pub struct Radii;
 
 impl Radii {
-    /// `--radius-control: 1.125rem` (18px)
-    pub const CONTROL: Pixels = px(18.0);
-    /// `--radius-panel: 1.625rem` (26px)
-    pub const PANEL: Pixels = px(26.0);
-    /// `--radius-surface: 2.125rem` (34px)
-    pub const SURFACE: Pixels = px(34.0);
-    /// `--radius-pill: 9999px`
+    /// Control radius for buttons, inputs, checkboxes, and triggers (`8px`, shadcn `rounded-md/lg`).
+    pub const CONTROL: Pixels = px(8.0);
+    /// Panel radius for menus, popovers, cards, and dropdown trays (`10px`, shadcn `rounded-xl` compact).
+    pub const PANEL: Pixels = px(10.0);
+    /// Surface radius for dialogs, sheets, and large containers (`12px`).
+    pub const SURFACE: Pixels = px(12.0);
+    /// Full pill / circle radius (`9999px`).
     pub const PILL: Pixels = px(9999.0);
 }
 
-/// Control heights (`--control-height-*`, 1rem = 16px).
+/// Control heights (`--control-height-*`, compact shadcn/ui-aligned scale).
 pub struct ControlHeights;
 
 impl ControlHeights {
-    /// `--control-height-sm: 2.25rem` (36px)
-    pub const SM: Pixels = px(36.0);
-    /// `--control-height-md: 2.75rem` (44px)
-    pub const MD: Pixels = px(44.0);
-    /// `--control-height-lg: 3.125rem` (50px)
-    pub const LG: Pixels = px(50.0);
+    /// Small control height (`32px`, shadcn `h-8`).
+    pub const SM: Pixels = px(32.0);
+    /// Default control height (`36px`, shadcn `h-9`).
+    pub const MD: Pixels = px(36.0);
+    /// Large control height (`40px`, shadcn `h-10`).
+    pub const LG: Pixels = px(40.0);
 }
 
 /// Typography tokens (`--font-*`, `--text-*`, `--tracking-*`, `--leading-*`).

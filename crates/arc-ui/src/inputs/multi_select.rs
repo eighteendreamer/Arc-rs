@@ -1044,7 +1044,7 @@ impl RenderOnce for MultiSelect {
                         .items_center()
                         .justify_between()
                         .gap(px(12.0))
-                        .rounded(Radii::PANEL - px(5.0))
+                        .rounded((Radii::PANEL - px(4.0)).max(px(4.0)))
                         .bg(row_bg)
                         .text_size(Typography::TEXT_SM)
                         .text_color(colors.foreground)

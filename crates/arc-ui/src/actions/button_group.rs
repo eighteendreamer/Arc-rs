@@ -54,15 +54,15 @@ impl ButtonGroupSize {
 
     pub const fn pad_x(self) -> Pixels {
         match self {
-            Self::Sm => px(12.0),
-            Self::Md => px(14.0),
+            Self::Sm => px(10.0),
+            Self::Md => px(12.0),
         }
     }
 
     pub const fn divider_inset(self) -> Pixels {
         match self {
-            Self::Sm => px(9.0),
-            Self::Md => px(11.0),
+            Self::Sm => px(7.0),
+            Self::Md => px(8.0),
         }
     }
 }
@@ -419,7 +419,7 @@ impl RenderOnce for ButtonGroup {
                             (seg_rect.size.height - inset * 2.0).max(px(0.0)),
                         ),
                     );
-                    let target = LayoutSnapshot::uniform_radius(local_rect, px(14.0));
+                    let target = LayoutSnapshot::uniform_radius(local_rect, px(6.0));
                     let flip = sample_shared_layout(
                         scope.clone(),
                         "highlight",
@@ -787,8 +787,8 @@ impl RenderOnce for ButtonGroup {
                         .items_center()
                         .gap(px(10.0))
                         .min_h(ControlHeights::SM)
-                        .px(px(11.0))
-                        .rounded(px(20.0))
+                        .px(px(10.0))
+                        .rounded(px(6.0))
                         .text_size(Typography::TEXT_SM)
                         .text_color(item_fg)
                         .bg(if hi_idx == Some(i) && !act_disabled {

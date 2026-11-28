@@ -55,18 +55,18 @@ impl ExpandingButtonGroupSize {
     pub const fn metrics(self) -> ExpandingButtonMetrics {
         match self {
             Self::Sm => ExpandingButtonMetrics {
-                height: 28.0,
+                height: 26.0,
                 icon: 14.0,
-                start: 7.0,
+                start: 6.0,
                 gap: 5.0,
-                end: 11.0,
+                end: 10.0,
             },
             Self::Md => ExpandingButtonMetrics {
-                height: 36.0,
-                icon: 16.0,
-                start: 10.0,
-                gap: 7.0,
-                end: 14.0,
+                height: 32.0,
+                icon: 15.0,
+                start: 8.5,
+                gap: 6.0,
+                end: 12.0,
             },
         }
     }
@@ -639,7 +639,7 @@ mod tests {
             Some("Archived"),
             ExpandingButtonGroupSize::Md,
         );
-        assert!((collapsed_w - 36.0).abs() < 1e-4);
+        assert!((collapsed_w - ExpandingButtonGroupSize::Md.metrics().height).abs() < 1e-4);
         assert!(expanded_w > collapsed_w + 30.0);
 
         // Slot width matches regardless of whether "Archive" or "Archived" is primary

@@ -56,9 +56,9 @@ impl ActionSwapSize {
 
     pub const fn pad_x(self) -> Pixels {
         match self {
-            Self::Sm => Spacing::S4,
-            Self::Md => Spacing::S5,
-            Self::Lg => Spacing::S6,
+            Self::Sm => Spacing::S3,
+            Self::Md => Spacing::S4,
+            Self::Lg => Spacing::S5,
         }
     }
 }

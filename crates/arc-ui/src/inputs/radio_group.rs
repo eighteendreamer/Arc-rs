@@ -287,7 +287,7 @@ impl RenderOnce for RadioGroup {
                     let cx = f32::from(rect.origin.x + rect.size.width * 0.5);
                     let cy = f32::from(rect.origin.y + rect.size.height * 0.5);
                     let outer = scaled_bounds(
-                        bounds(point(px(cx - 8.5), px(cy - 8.5)), size(px(17.0), px(17.0))),
+                        bounds(point(px(cx - 8.0), px(cy - 8.0)), size(px(16.0), px(16.0))),
                         mark_scale,
                         mark_scale,
                         TransformOrigin::CENTER,
@@ -303,7 +303,7 @@ impl RenderOnce for RadioGroup {
                     if dot_color.a > 0.01 {
                         let d_s = if checked { dot_scale } else { 1.0 };
                         let inner = scaled_bounds(
-                            bounds(point(px(cx - 3.5), px(cy - 3.5)), size(px(7.0), px(7.0))),
+                            bounds(point(px(cx - 3.0), px(cy - 3.0)), size(px(6.0), px(6.0))),
                             d_s,
                             d_s,
                             TransformOrigin::CENTER,
@@ -319,8 +319,8 @@ impl RenderOnce for RadioGroup {
                     }
                 },
             )
-            .w(px(17.0))
-            .h(px(17.0))
+            .w(px(16.0))
+            .h(px(16.0))
             .flex_none();
 
             let row_bounds = snap.row_bounds.clone();

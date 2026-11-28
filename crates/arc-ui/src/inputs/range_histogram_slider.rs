@@ -326,14 +326,23 @@ impl RenderOnce for RangeHistogramSlider {
             .map_or(snap_state.uncontrolled, |(lo, hi)| [lo, hi]);
 
         let low_of = move |index: usize, cur: &[f32; 2]| -> f32 {
-            if index == 1 { cur[0] + gap } else { min }
+            if index == 1 {
+                (cur[0] + gap).clamp(min, max)
+            } else {
+                min
+            }
         };
         let high_of = move |index: usize, cur: &[f32; 2]| -> f32 {
-            if index == 0 { cur[1] - gap } else { max }
+            if index == 0 {
+                (cur[1] - gap).clamp(min, max)
+            } else {
+                max
+            }
         };
         let settle = move |index: usize, input: f32, cur: &[f32; 2]| -> f32 {
-            range_histogram_snap(input.clamp(min, max), min, max, step, decimals)
-                .clamp(low_of(index, cur), high_of(index, cur))
+            let lo = low_of(index, cur);
+            let hi = high_of(index, cur).max(lo);
+            range_histogram_snap(input.clamp(min, max), min, max, step, decimals).clamp(lo, hi)
         };
 
         let thumb_spring = range_histogram_thumb_spring();
@@ -664,7 +673,8 @@ impl RenderOnce for RangeHistogramSlider {
                                         let low_pct =
                                             range_histogram_pct_of(low_of(index, &cur), min, span);
                                         let high_pct =
-                                            range_histogram_pct_of(high_of(index, &cur), min, span);
+                                            range_histogram_pct_of(high_of(index, &cur), min, span)
+                                                .max(low_pct);
                                         let edge = raw.clamp(low_pct, high_pct);
                                         let over = if reduced {
                                             0.0

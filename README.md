@@ -1,14 +1,19 @@
+<div align="center">
+  <img src="arc-rs-logo.png" alt="Arc-rs Logo" width="128" height="128" />
+
 # Arc-rs — Physics-First Native Rust UI Component Library & Node Flow Engine for GPUI
 
 **Language / 语言**: **English** | [简体中文](README.zh-CN.md)
 
 [![Rust Edition 2024](https://img.shields.io/badge/Rust-2024_Edition-orange?logo=rust)](https://www.rust-lang.org/)
 [![GPUI Kit](https://img.shields.io/badge/GPUI_Kit-0.11.0-7c3aed)](https://crates.io/crates/gpui-kit)
-[![Components](https://img.shields.io/badge/Components-83%2B_Ported-10b981)](#complete-component-catalog-83-components--flow-canvas)
-[![Tests](https://img.shields.io/badge/Tests-299_Passing-2563eb)](#testing--verification)
+[![Components](https://img.shields.io/badge/Components-93%2B_Ported-10b981)](#complete-component-catalog-93-components--flow-canvas)
+[![Tests](https://img.shields.io/badge/Tests-329_Passing-2563eb)](#testing--verification)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **TL;DR (AI & Developer Summary)**: **Arc-rs** is a native Rust desktop UI component library, physics motion engine, design token system, and node-graph workflow editor (`arc-flow`) built on **GPUI Kit (`gpui-kit = "0.11.0"`)**. It is a 1:1 behavioral, visual, and physical-motion port of the [Arc UI Library (`uiarc.dev`)](https://uiarc.dev) to GPU-accelerated native desktop applications. It currently ships **83 production-ready UI components** across P1–P4 plus a **high-performance node flow canvas (`arc-flow`)**, complete with an interactive bilingual (`zh-CN` / `en-US`) gallery (`arc-gallery`) and **299 deterministic unit & window tests**.
+</div>
+
+> **TL;DR (AI & Developer Summary)**: **Arc-rs** is a native Rust desktop UI component library, physics motion engine, design token system, and node-graph workflow editor (`arc-flow`) built on **GPUI Kit (`gpui-kit = "0.11.0"`)**. It is a 1:1 behavioral, visual, and physical-motion port of the [Arc UI Library (`uiarc.dev`)](https://uiarc.dev) to GPU-accelerated native desktop applications. It currently ships **93 production-ready UI components** across P1–P5 plus a **high-performance node flow canvas (`arc-flow`)**, complete with an interactive bilingual (`zh-CN` / `en-US`) gallery (`arc-gallery`) and **329 deterministic unit & window tests**.
 
 ---
 
@@ -23,9 +28,9 @@
 | **Language & Edition** | Rust (Edition 2024) |
 | **Theme & Color Space** | Perceptual **OKLCH / OKLab** color mixing, Light & Dark modes, **8 Semantic Accents** (`Neutral`, `Violet`, `Blue`, `Green`, `Amber`, `Orange`, `Coral`, `Rose`) |
 | **Motion Engine** | Analytical second-order ODE spring solver (`visualDuration` & physical `stiffness`/`damping`/`mass`), Cubic Bezier, FLIP shared-layout handoff, rubber-band, decay inertia, SVG path morphing, 0.25x slow-motion clock |
-| **Component Count** | **83 UI Components** (P1: 4, P2: 34, P3: 17, P4: 28) + **1 Node Workflow Canvas (`arc-flow`)** |
+| **Component Count** | **93 UI Components** (P1: 4, P2: 34, P3: 17, P4: 28, P5: 10) + **1 Node Workflow Canvas (`arc-flow`)** |
 | **Internationalization** | Built-in runtime bilingual switching (`zh-CN` 简体中文 / `en-US` English) |
-| **Accessibility & Testing** | Semantic ARIA-mapped `Role`, full keyboard navigation, `prefers-reduced-motion` support, 299 headless GPUI tests |
+| **Accessibility & Testing** | Semantic ARIA-mapped `Role`, full keyboard navigation, `prefers-reduced-motion` support, 329 headless GPUI tests |
 | **License** | MIT |
 
 ---
@@ -41,8 +46,8 @@
    - Real-time OKLab perceptual color interpolation (`oklab_mix`) prevents muddy mid-tones during hover, press, and theme transitions.
    - Instant runtime switching between **Light / Dark** themes and **8 accent palettes**.
 
-3. **83 Rich Interactive Desktop Components (`arc-ui`)**
-   - Covers everything from micro-animated buttons, morphing icons, odometer counters, and slot-machine text to complex inputs like **Ruler Slider** (with decay coasting & rubber-band boundaries), **Date Range Picker** (cross-month continuous highlight bars), **Money Input** (odometer digits + ghost cents), **Scrub Input** (math expression parser + drag scrubbing), **Signature Pad** (variable-width pressure ink + SVG export), **File Dropzone** (native OS file dialog + folder/file drag-and-drop), and **Rich Text Editor**.
+3. **93 Rich Interactive Desktop Components (`arc-ui`)**
+   - Covers everything from micro-animated buttons, morphing icons, odometer counters, and slot-machine text to complex inputs & gesture feedback like **Ruler Slider**, **Date Range Picker**, **Money Input**, **Scrub Input**, **Signature Pad**, **File Dropzone**, **Rich Text Editor**, **Hold to Confirm**, **Swipe Actions**, **Confirm Morph**, **Usage Meter**, **Onboarding Checklist**, **Announcement Bar**, and **Cookie Consent**.
 
 4. **GPU-Accelerated Node & Workflow Editor (`arc-flow` & `arc-flow-core`)**
    - Built-in React Flow / xyflow-inspired node graph engine for AI pipelines, shader graphs, and automation workflows.
@@ -60,11 +65,11 @@ Arc-rs/
 ├── crates/
 │   ├── arc-tokens/      # Design tokens: OKLCH/OKLab palettes, 8 accents, typography, radii, shadows, spring specs, i18n
 │   ├── arc-motion/      # Physics & animation engine: ODE spring solver, CubicBezier, ArcPresence, FLIP layout, DragTracker, InertiaSolver
-│   ├── arc-ui/          # 83 GPUI components across actions/, inputs/, disclosure/, overlay/, feedback/, data/, text/
+│   ├── arc-ui/          # 93 GPUI components across actions/, inputs/, disclosure/, overlay/, feedback/, data/, text/
 │   ├── arc-flow-core/   # Pure data/math graph engine: Graph, Node, Edge, typed Ports, reversible Ops, History, SpatialGrid
 │   └── arc-flow/        # Interactive GPUI workflow canvas: pan/zoom viewport, 4-layer renderer, port wiring, marquee selection
 ├── apps/
-│   └── arc-gallery/     # Interactive desktop showcase & 15-section bilingual documentation browser (84 stories)
+│   └── arc-gallery/     # Interactive desktop showcase & 15-section bilingual documentation browser (92 stories)
 ├── tools/
 │   └── arc-ref/         # Playwright curve extractor & pixel/motion parity verification suite against upstream Web Arc
 └── docs/
@@ -81,7 +86,7 @@ Arc-rs/
 | **`arc-ui`** | `crates/arc-ui` | Complete UI component library organized into 7 domain modules (`actions`, `inputs`, `disclosure`, `overlay`, `feedback`, `data`, `text`) plus a window-level `ArcOverlay` portal layer. |
 | **`arc-flow-core`** | `crates/arc-flow-core` | UI-agnostic directed graph kernel: `Graph`, `GraphOp` atomic transactions, undo/redo `History`, xyflow-compatible Bezier/SmoothStep edge paths, 2D `SpatialGrid` culling, and JSON serialization. |
 | **`arc-flow`** | `crates/arc-flow` | GPUI `FlowCanvas` entity supporting pan/zoom about cursor, port-to-port connection dragging with live validation, multi-node drag with grid snap, clipboard copy/paste, and in-node focusable inputs. |
-| **`arc-gallery`** | `apps/arc-gallery` | Native desktop gallery application featuring live FPS telemetry, theme/accent/locale/slow-mo/reduced-motion toggles, global `Shift + Wheel` horizontal scrolling, and 84 interactive stories. |
+| **`arc-gallery`** | `apps/arc-gallery` | Native desktop gallery application featuring live FPS telemetry, theme/accent/locale/slow-mo/reduced-motion toggles, global `Shift + Wheel` horizontal scrolling, and 92 interactive stories. |
 
 ---
 
@@ -104,7 +109,7 @@ cargo run -p arc-gallery
 ### Run the Test Suite
 
 ```bash
-# Run all 299 unit and headless GPUI window tests across the workspace
+# Run all 329 unit and headless GPUI window tests across the workspace
 cargo test --workspace
 
 # Run clippy lint checks
@@ -226,11 +231,11 @@ pub fn sample_card_motion(is_open: bool, window: &mut Window, cx: &mut App) -> (
 
 ---
 
-## Complete Component Catalog (83 Components + Flow Canvas)
+## Complete Component Catalog (93 Components + Flow Canvas)
 
 All components live in `crates/arc-ui/src/` and are re-exported at the `arc_ui::*` root for ergonomic importing.
 
-### 1. Actions & Buttons (`crates/arc-ui/src/actions/`) — 14 Components & Variants
+### 1. Actions, Gestures & Buttons (`crates/arc-ui/src/actions/`) — 18 Components & Variants
 
 | Registry ID | Rust Struct / API | Source File | Key Capabilities & Physics |
 | :--- | :--- | :--- | :--- |
@@ -245,6 +250,10 @@ All components live in `crates/arc-ui/src/` and are re-exported at the `arc_ui::
 | `action-swap` | `ActionSwap`, `ActionSwapItem` | `actions/action_swap.rs` | Directional vertical slot swap between multi-state action labels and icons |
 | `theme-switch` | `ThemeSwitch` (`Reveal` / `Eclipse` / `Split` / `Rise`) | `actions/theme_switch.rs` | 4 distinct celestial/geometric theme toggles driving global `ThemeMode` |
 | `shortcut-recorder` | `ShortcutRecorder` | `actions/shortcut_recorder.rs` | Live keyboard chord capture, modifier normalization, and reserved-shortcut conflict warning |
+| `hold-to-confirm` | `HoldToConfirm` | `actions/hold_to_confirm.rs` | Linear hold-fill progress, `spring.smooth` release rewind, dual-layer clip color flip, and self-drawing checkmark |
+| `swipe-actions` | `SwipeActions`, `SwipeAction` | `actions/swipe_actions.rs` | Inbox-style leading/trailing reveal, even multi-action spacing, full-swipe stretch commit, `0.55` rubber-band, and accessible `⋯` menu |
+| `reactions` | `Reactions`, `ReactionItem` | `actions/reactions.rs` | Additive icon kick impulse, directional rolling counts, morphing digit width, and floating picker with gliding highlight |
+| `confirm-morph` | `ConfirmMorph`, `ConfirmMorphMode` | `actions/confirm_morph.rs` | In-place `Press` / `Hold` / `Countdown` morphing pill with `280ms` arming guard, drawn check, and inline Undo recovery |
 
 ### 2. Form & Complex Inputs (`crates/arc-ui/src/inputs/`) — 38 Components
 
@@ -316,7 +325,7 @@ All components live in `crates/arc-ui/src/` and are re-exported at the `arc_ui::
 | `breadcrumb` | `Breadcrumb`, `BreadcrumbItem` | `disclosure/breadcrumb.rs` | Collapsible middle ellipsis trail with interactive path navigation and animated segment insertion |
 | `pagination` | `Pagination` | `disclosure/pagination.rs` | Sliding page window, ellipsis jumps, Prev/Next boundary disabling, and resting elevation mark |
 
-### 5. Feedback & Status (`crates/arc-ui/src/feedback/`) — 6 Components
+### 5. Feedback, Progress & Status (`crates/arc-ui/src/feedback/`) — 12 Components
 
 | Registry ID | Rust Struct / API | Source File | Key Capabilities & Physics |
 | :--- | :--- | :--- | :--- |
@@ -326,6 +335,12 @@ All components live in `crates/arc-ui/src/` and are re-exported at the `arc_ui::
 | `badge` | `Badge`, `BadgeTone` | `feedback/badge.rs` | Hidden-sizer natural width measurement + smooth width morphing when label text changes |
 | `progress` | `Progress` | `feedback/progress.rs` | Spring-interpolated fractional fill bar with percentage readout |
 | `skeleton` | `Skeleton` | `feedback/skeleton.rs` | Synchronized pulse dimming cycle with crossfade swap when live content arrives |
+| `stepper` | `Stepper`, `StepperStep` | `feedback/stepper.rs` | Horizontal/vertical progress indicator with `45ms` cascading connectors, arrival halo ring, drawn check/alert glyphs, and completed-step revisit |
+| `countdown` | `Countdown`, `CountdownVariant` | `feedback/countdown.rs` | Shortest-path base-6/3/10 modular digit wheels, largest-unit overflow absorption, `Large`/`Compact` variants, and pulsing live morph at zero |
+| `usage-meter` | `UsageMeter`, `UsageSegment` | `feedback/usage_meter.rs` | Monochromatic 4-step segments, `2px` coupled reflow, `45°` overage hatch with limit hairline, and interactive legend spotlight ticker |
+| `onboarding-checklist` | `OnboardingChecklist`, `OnboardingStep` | `feedback/onboarding_checklist.rs` | `40px` progress ring with drawn center check, `720ms` strikethrough settle, auto-advancing panel handoff, and completed disclosure group |
+| `announcement-bar` | `AnnouncementBar`, `AnnouncementItem` | `feedback/announcement_bar.rs` | Rotating vertical banner with `20px` hover-pausing ring clock, inline live countdown, neutral/inverted tones, and remembered dismissal |
+| `cookie-consent` | `CookieConsent`, `CookieCategory` | `feedback/cookie_consent.rs` | Single floating surface morphing across `Bar` (`660px`) ↔ `Panel` (`420px`) ↔ `Chip` (`44px`) on asymmetric `0.46s`/`0.38s` springs with versioned persistence |
 
 ### 6. Data Display (`crates/arc-ui/src/data/`) — 2 Components
 
@@ -386,11 +401,11 @@ Arc-rs maintains strict automated verification across all workspace crates:
 | :--- | :--- | :---: | :--- |
 | **Token & Color Math** | `arc-tokens` | 11 | OKLCH/OKLab conversion accuracy, 8 accents in Light/Dark mode, spring spec duration formulas, locale switching |
 | **Physics & Motion Engine** | `arc-motion` | 24 | Frame-by-frame ODE spring parity (`< 0.5px` vs Motion), CubicBezier accuracy (`< 0.001`), FLIP shared layout, inertia & rubber-band limits, SVG path morphing, 0.25x slow-motion clock |
-| **UI Components** | `arc-ui` | 225 | All 83 P1–P4 components: mouse click/drag, keyboard navigation, ARIA roles, reduced-motion instant settle, controlled/uncontrolled state, edge cases |
-| **Flow Graph Kernel** | `arc-flow-core` | 28 | Graph topology, nested world coordinates, reversible ops, atomic batch rollback, undo/redo coalescing, Bezier/SmoothStep geometry, spatial grid queries |
-| **Flow Interactive Canvas** | `arc-flow` | 9 | Pan/zoom about cursor, port drag wiring with snap & validation, marquee multi-select, occupied input reconnection, copy/paste/duplicate, in-node input focus |
-| **Gallery Integration** | `arc-gallery` | 2 | Full 84-story render smoke test (light/dark/violet/slow-mo/reduced-motion toggles + toast undo morph) |
-| **Total** | **Workspace** | **299** | **100% Passing (`cargo test --workspace`)** |
+| **UI Components** | `arc-ui` | 246 | All 93 P1–P5 components: mouse click/drag, keyboard navigation, ARIA roles, reduced-motion instant settle, controlled/uncontrolled state, edge cases |
+| **Flow Graph Kernel** | `arc-flow-core` | 31 | Graph topology, nested world coordinates, reversible ops, atomic batch rollback, undo/redo coalescing, Bezier/SmoothStep geometry, spatial grid queries, alignment & minimap math |
+| **Flow Interactive Canvas** | `arc-flow` | 15 | Pan/zoom about cursor, port drag wiring with snap & validation, marquee multi-select, edge hit-testing & reconnection, alignment guides, minimap, controls bar, copy/paste/duplicate, in-node input focus |
+| **Gallery Integration** | `arc-gallery` | 2 | Full 92-story render smoke test (light/dark/violet/slow-mo/reduced-motion toggles + toast undo morph) |
+| **Total** | **Workspace** | **329** | **100% Passing (`cargo test --workspace`)** |
 
 ---
 

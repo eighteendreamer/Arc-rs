@@ -3,14 +3,20 @@ name = "arc-flow"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "GPUI node / workflow editor canvas built on arc-flow-core and Arc tokens."
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+readme = "../../README.md"
+description = "GPUI node & workflow editor canvas built on arc-flow-core, arc-tokens, arc-motion, and arc-ui."
+keywords = ["gpui", "node-editor", "workflow", "canvas", "graph"]
+categories = ["gui", "visualization"]
 
 [dependencies]
 gpui-kit.workspace = true
 arc-tokens.workspace = true
 arc-ui.workspace = true
 arc-motion.workspace = true
-arc-flow-core = { path = "../arc-flow-core" }
+arc-flow-core.workspace = true
 
 [dev-dependencies]
 gpui-kit = { version = "=0.11.0", features = ["test-support"] }

@@ -559,7 +559,7 @@ impl RenderOnce for DatePicker {
                         .left_0()
                         .w(px(320.0))
                         .p(px(10.0))
-                        .rounded(px(14.0))
+                        .rounded(Radii::CONTROL)
                         .border_1()
                         .border_color(colors.border)
                         .bg(colors.surface_raised)

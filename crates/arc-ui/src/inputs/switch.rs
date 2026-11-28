@@ -24,14 +24,14 @@ use gpui_kit::{
     RenderOnce, SharedString, Styled, Window, base::Switch as BaseSwitch, div, prelude::*, px,
 };
 
-/// Track inner width (42 - 6 padding) minus the 18px thumb.
-const TRACK_WIDTH: f32 = 42.0;
-const TRACK_HEIGHT: f32 = 24.0;
-const TRACK_PADDING: f32 = 3.0;
-const THUMB_SIZE: f32 = 18.0;
-const TRAVEL: f32 = 18.0;
+/// Track inner width (36 - 4 padding) minus the 16px thumb (shadcn compact Switch).
+const TRACK_WIDTH: f32 = 36.0;
+const TRACK_HEIGHT: f32 = 20.0;
+const TRACK_PADDING: f32 = 2.0;
+const THUMB_SIZE: f32 = 16.0;
+const TRAVEL: f32 = 16.0;
 /// How far the thumb widens toward the other side while pressed.
-const STRETCH: f32 = 5.0;
+const STRETCH: f32 = 4.0;
 /// Critically damped glide spring from `switch.tsx`.
 const GLIDE_SPRING: SpringSpec = SpringSpec::visual(0.30, 0.0);
 /// Programmatic mass-stretch keyframe duration (`0.34s`).
@@ -271,8 +271,8 @@ impl RenderOnce for Switch {
 
         // Apply programmatic `scale_x` around the thumb's center without clipping outside track.
         let drawn_width = thumb_width * scale_x;
-        let drawn_x = (thumb_x - (drawn_width - thumb_width) * 0.5)
-            .clamp(0.0, TRACK_WIDTH - 2.0 * TRACK_PADDING - drawn_width);
+        let max_x = (TRACK_WIDTH - 2.0 * TRACK_PADDING - drawn_width).max(0.0);
+        let drawn_x = (thumb_x - (drawn_width - thumb_width) * 0.5).clamp(0.0, max_x);
 
         let is_controlled = self.checked.is_some();
         let disabled = self.disabled;
@@ -495,8 +495,9 @@ mod tests {
 
     #[test]
     fn switch_glide_spring_matches_motion_reference_within_5_percent() {
-        // Motion `glide = { type: "spring", visualDuration: 0.3, bounce: 0 }` over 0..18px
-        let solver = SpringSolver::new(GLIDE_SPRING, 0.0, f64::from(TRAVEL), 0.0);
+        // Motion `glide = { type: "spring", visualDuration: 0.3, bounce: 0 }` over 0..TRAVEL
+        let travel = f64::from(TRAVEL);
+        let solver = SpringSolver::new(GLIDE_SPRING, 0.0, travel, 0.0);
         let mut actual = CurveTrace::new("switch", "thumb_x");
         let mut expected = CurveTrace::new("switch", "thumb_x");
 
@@ -504,7 +505,7 @@ mod tests {
         for frame in 0..=40 {
             let t_ms = frame as f64 * 16.0;
             let t = t_ms / 1000.0;
-            let ref_x = 18.0 - (-omega0 * t).exp() * (18.0 + omega0 * 18.0 * t);
+            let ref_x = travel - (-omega0 * t).exp() * (travel + omega0 * travel * t);
             expected.push(t_ms, ref_x);
             actual.push(t_ms, f64::from(solver.sample(t).value));
         }

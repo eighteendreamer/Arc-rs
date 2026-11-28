@@ -124,48 +124,48 @@ impl NumberFieldSize {
 
     pub const fn step_button_px(self) -> f32 {
         match self {
-            Self::Sm => 28.0,
-            Self::Md => 34.0,
-            Self::Lg => 40.0,
+            Self::Sm => 24.0,
+            Self::Md => 28.0,
+            Self::Lg => 32.0,
         }
     }
 
     pub const fn inset_px(self) -> f32 {
         match self {
-            Self::Sm | Self::Md => 3.0,
-            Self::Lg => 4.0,
+            Self::Sm | Self::Md => 2.0,
+            Self::Lg => 3.0,
         }
     }
 
     pub const fn default_width_px(self) -> f32 {
         match self {
-            Self::Sm => 164.0,
-            Self::Md => 196.0,
-            Self::Lg => 228.0,
+            Self::Sm => 144.0,
+            Self::Md => 168.0,
+            Self::Lg => 196.0,
         }
     }
 
     pub fn text_size(self) -> Pixels {
         match self {
-            Self::Sm => Typography::TEXT_SM,
-            Self::Md => Typography::TEXT_BASE,
-            Self::Lg => Typography::TEXT_LG,
+            Self::Sm => Typography::TEXT_XS,
+            Self::Md => Typography::TEXT_SM,
+            Self::Lg => Typography::TEXT_BASE,
         }
     }
 
     pub const fn digit_height_px(self) -> f32 {
         match self {
-            Self::Sm => 20.0,
-            Self::Md => 22.0,
-            Self::Lg => 26.0,
+            Self::Sm => 18.0,
+            Self::Md => 20.0,
+            Self::Lg => 22.0,
         }
     }
 
     pub const fn digit_width_px(self) -> f32 {
         match self {
-            Self::Sm => 8.8,
-            Self::Md => 10.0,
-            Self::Lg => 11.4,
+            Self::Sm => 8.0,
+            Self::Md => 9.0,
+            Self::Lg => 10.0,
         }
     }
 }
@@ -703,7 +703,7 @@ impl RenderOnce for NumberField {
         // Stepper buttons (`-1` decrease, `+1` increase).
         let step_px = self.size.step_button_px();
         let inset_px = self.size.inset_px();
-        let step_radius = Radii::CONTROL - px(inset_px + 1.0);
+        let step_radius = (Radii::CONTROL - px(inset_px + 1.0)).max(px(4.0));
         let disabled = self.disabled;
 
         let make_step_button = |toward: i8, window: &mut Window, cx: &mut App| {

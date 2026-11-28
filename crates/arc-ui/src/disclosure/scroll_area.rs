@@ -322,8 +322,10 @@ impl RenderOnce for ScrollArea {
             internal.update(cx, |s, _| {
                 s.last_edges = edges;
             });
-            if let Some(cb) = &self.on_edge_change {
-                cb(&edges, window, cx);
+            if let Some(cb) = self.on_edge_change.clone() {
+                window.defer(cx, move |window, cx| {
+                    cb(&edges, window, cx);
+                });
             }
         }
 

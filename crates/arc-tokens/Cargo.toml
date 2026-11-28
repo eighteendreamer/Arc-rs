@@ -3,6 +3,13 @@ name = "arc-tokens"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+readme = "../../README.md"
+description = "Perceptual OKLCH/OKLab design tokens, themes, 8 semantic accents, radii, shadows, typography, i18n, and spring motion tokens for Arc-rs on GPUI."
+keywords = ["gpui", "ui", "design-tokens", "theme", "oklch"]
+categories = ["gui", "graphics"]
 
 [dependencies]
 gpui-kit.workspace = true

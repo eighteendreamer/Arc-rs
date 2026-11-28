@@ -222,7 +222,8 @@ impl ComponentDocPage {
                             if dx != px(0.0) {
                                 let offset = scroll_handle_on_scroll.offset();
                                 let max_offset = scroll_handle_on_scroll.max_offset();
-                                let next_x = (offset.x + dx).clamp(-max_offset.x, px(0.0));
+                                let min_x = (-max_offset.x).min(px(0.0));
+                                let next_x = (offset.x + dx).clamp(min_x, px(0.0));
                                 scroll_handle_on_scroll.set_offset(point(next_x, offset.y));
                             }
                             cx.stop_propagation();
@@ -344,7 +345,7 @@ impl RenderOnce for ComponentDocPage {
                                             .test_support()
                                             .px(Spacing::S3)
                                             .py(Spacing::S1)
-                                            .rounded(px(15.0))
+                                            .rounded(px(6.0))
                                             .bg(if !snap.show_code {
                                                 colors.surface
                                             } else {
@@ -376,7 +377,7 @@ impl RenderOnce for ComponentDocPage {
                                             .test_support()
                                             .px(Spacing::S3)
                                             .py(Spacing::S1)
-                                            .rounded(px(15.0))
+                                            .rounded(px(6.0))
                                             .bg(if snap.show_code {
                                                 colors.surface
                                             } else {
