@@ -412,7 +412,12 @@ impl RenderOnce for BottomSheet {
         let int_trig = internal.clone();
         let on_open_trig = self.on_open_change.clone();
         let focus_trig = snap.focus_handle.clone();
-        let mut root = div().id(self.id.clone()).test_support().relative().flex();
+        let mut root = div()
+            .id(self.id.clone())
+            .test_support()
+            .relative()
+            .flex()
+            .child(trigger_probe);
 
         if let Some(trig) = self.trigger {
             root = root.child(
@@ -442,7 +447,6 @@ impl RenderOnce for BottomSheet {
                         }
                         window.refresh();
                     })
-                    .child(trigger_probe)
                     .child(trig),
             );
         }
@@ -884,6 +888,12 @@ impl RenderOnce for BottomSheet {
         let base_dim_alpha = if theme.mode.is_dark() { 0.52 } else { 0.34 };
         let backdrop_color = gpui_kit::hsla(0.0, 0.0, 0.04, base_dim_alpha * dim_progress);
 
+        let (rel_left, rel_top) = snap
+            .trigger_bounds
+            .borrow()
+            .map(|b| (-f32::from(b.origin.x), -f32::from(b.origin.y)))
+            .unwrap_or((0.0, 0.0));
+
         let layer = div()
             .id(ElementId::NamedChild(
                 self.id.clone().into(),
@@ -891,8 +901,8 @@ impl RenderOnce for BottomSheet {
             ))
             .test_support()
             .absolute()
-            .top_0()
-            .left_0()
+            .left(px(rel_left))
+            .top(px(rel_top))
             .w(viewport.width)
             .h(viewport.height)
             .bg(backdrop_color)
@@ -983,6 +993,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+            arc_motion::set_reduced_motion(arc_motion::ReducedMotionChoice::Reduce, cx);
         });
         let detent = Rc::new(Cell::new(0));
         let (_view, cx) = cx.add_window_view(|_, _| SheetHost {

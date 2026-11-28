@@ -427,7 +427,6 @@ impl RenderOnce for DropdownMenu {
         let chevron_color = colors.text_muted;
 
         let trigger_btn = BaseButton::new(trigger_id)
-            .selected(is_open)
             .accessibility_label(self.label.clone())
             .on_click(move |_, window, cx| {
                 let t_now = motion_now(cx);

@@ -586,7 +586,6 @@ impl RenderOnce for SplitButton {
         let trigger_label = SharedString::from(format!("{} more actions", self.label));
         let trigger_btn = BaseButton::new(trigger_id)
             .disabled(self.disabled)
-            .selected(is_open)
             .accessibility_label(trigger_label)
             .on_click(move |_, window, cx| {
                 if is_disabled {

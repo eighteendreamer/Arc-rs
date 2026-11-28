@@ -687,7 +687,6 @@ impl RenderOnce for Button {
 
         let mut base = BaseButton::new(self.id.clone())
             .disabled(self.disabled)
-            .selected(self.selected)
             .tab_index(self.tab_index)
             .tab_stop(self.tab_stop);
 

@@ -18,3 +18,20 @@ This repository contains code ported from or built on the following open-source 
 - **License**: Apache-2.0
 - **Repository**: https://github.com/longbridge/gpui-kit
 - **Usage**: Native desktop UI framework (`gpui-kit = "=0.11.0"`), base motion primitives, accessibility, and Lucide icon assets.
+
+## gpui-flow
+- **Copyright**: © 2026 Adib
+- **License**: MIT
+- **Repository**: https://github.com/pacifio/gpui-flow
+- **Usage**: Edge geometry in `crates/arc-flow-core/src/edge_path.rs` (bezier control points, smooth-step orthogonal routing), graph query API shape, connection rules.
+
+## xyflow (React Flow)
+- **License**: MIT
+- **Repository**: https://github.com/xyflow/xyflow
+- **Usage**: Original `getBezierPath` / `getSmoothStepPath` algorithms, via gpui-flow.
+
+## ferrum-flow
+- **Copyright**: 2026 tu6ge
+- **License**: Apache-2.0
+- **Repository**: https://github.com/tu6ge/ferrum-flow
+- **Usage**: Design reference only (no code copied): typed ports and port scopes, nested nodes, reversible graph operations, validation error codes.

@@ -20,7 +20,8 @@
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing, Typography};
 use gpui_kit::{
     AnyElement, App, ClipboardItem, ElementId, IntoElement, ParentElement, RenderOnce,
-    SharedString, Styled, TestSupportExt as _, Window, base::StyledExt as _, div, prelude::*, px,
+    ScrollEvent, ScrollHandle, SharedString, Styled, TestSupportExt as _, Window,
+    base::StyledExt as _, div, point, prelude::*, px,
 };
 
 /// Bilingual static copy pair (`zh-CN` / `en-US`).
@@ -78,11 +79,13 @@ pub struct ComponentDoc {
     pub ai_notes: &'static [Bilingual],
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 struct DocPageState {
     show_code: bool,
     copied_preview: bool,
     copied_usage: bool,
+    preview_code_scroll: ScrollHandle,
+    usage_code_scroll: ScrollHandle,
 }
 
 /// Reusable `uiarc.dev`-style documentation page element wrapping any live component preview.
@@ -137,12 +140,15 @@ impl ComponentDocPage {
     fn code_block(
         code: &'static str,
         copy_id: ElementId,
+        scroll_handle: ScrollHandle,
         copied: bool,
         locale: Locale,
         colors: arc_tokens::ArcColors,
         on_copy: impl Fn(&mut Window, &mut App) + 'static,
     ) -> AnyElement {
         let hover_bg = colors.surface;
+        let scroll_id = ElementId::NamedChild(copy_id.clone().into(), "code-scroll".into());
+        let scroll_handle_on_scroll = scroll_handle.clone();
         div()
             .flex()
             .flex_col()
@@ -201,6 +207,28 @@ impl ComponentDocPage {
             )
             .child(
                 div()
+                    .id(scroll_id)
+                    .w_full()
+                    .track_scroll(&scroll_handle)
+                    .overflow_x_scroll()
+                    .on_scroll(move |event: &ScrollEvent, window, cx| {
+                        if event.modifiers.shift {
+                            let delta = event.delta.pixel_delta(window.line_height());
+                            let dx = if delta.x != px(0.0) {
+                                delta.x
+                            } else {
+                                delta.y
+                            };
+                            if dx != px(0.0) {
+                                let offset = scroll_handle_on_scroll.offset();
+                                let max_offset = scroll_handle_on_scroll.max_offset();
+                                let next_x = (offset.x + dx).clamp(-max_offset.x, px(0.0));
+                                scroll_handle_on_scroll.set_offset(point(next_x, offset.y));
+                            }
+                            cx.stop_propagation();
+                            window.refresh();
+                        }
+                    })
                     .p(Spacing::S4)
                     .flex()
                     .flex_col()
@@ -208,7 +236,7 @@ impl ComponentDocPage {
                     .text_size(Typography::TEXT_XS)
                     .text_color(colors.foreground)
                     .children(code.lines().map(|line| {
-                        div().child(if line.is_empty() {
+                        div().whitespace_nowrap().child(if line.is_empty() {
                             SharedString::from(" ")
                         } else {
                             SharedString::from(line)
@@ -227,7 +255,7 @@ impl RenderOnce for ComponentDocPage {
 
         let state_id = ElementId::Name(SharedString::from(format!("doc-page-state-{}", doc.id)));
         let state = window.use_keyed_state(state_id, cx, |_, _| DocPageState::default());
-        let snap = *state.read(cx);
+        let snap = state.read(cx).clone();
 
         let preview_tab_id =
             ElementId::Name(SharedString::from(format!("doc-tab-preview-{}", doc.id)));
@@ -379,6 +407,7 @@ impl RenderOnce for ComponentDocPage {
                         Self::code_block(
                             doc.preview_code,
                             copy_preview_id,
+                            snap.preview_code_scroll.clone(),
                             snap.copied_preview,
                             locale,
                             colors,
@@ -486,6 +515,7 @@ impl RenderOnce for ComponentDocPage {
                     .child(Self::code_block(
                         doc.usage_code,
                         copy_usage_id,
+                        snap.usage_code_scroll.clone(),
                         snap.copied_usage,
                         locale,
                         colors,

@@ -574,7 +574,6 @@ impl RenderOnce for FloatingButtonGroup {
 
                     let btn = BaseButton::new(btn_id)
                         .disabled(is_disabled)
-                        .selected(is_pressed_mode)
                         .accessibility_label(action.label.clone())
                         .on_click(move |_, window, cx| {
                             if is_disabled {

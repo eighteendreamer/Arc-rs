@@ -591,7 +591,7 @@ impl RenderOnce for Tabs {
                                 }
                             }
                         });
-                        if changed {
+                        if changed || event.modifiers.shift {
                             cx.stop_propagation();
                             window.refresh();
                         }

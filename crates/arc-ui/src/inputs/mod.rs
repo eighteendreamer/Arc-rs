@@ -1,15 +1,42 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
 //! Input components (`switch`, `elastic-slider`, etc.).
 
+pub mod billing_toggle;
+pub mod calendar;
 pub mod checkbox;
+pub mod chip_group;
+pub mod color_picker;
+pub mod combobox;
+pub mod date_picker;
+pub mod date_range_picker;
 pub mod elastic_slider;
+pub mod expanding_search;
 pub(crate) mod field_message;
+pub mod file_dropzone;
+pub mod inline_edit;
 pub mod input;
+pub mod mention_input;
+pub mod money_input;
+pub mod morph_select;
+pub mod multi_select;
+pub mod number_field;
 pub mod password_field;
+pub mod password_strength;
+pub mod phone_input;
 pub mod radio_cards;
 pub mod radio_group;
+pub mod range_histogram_slider;
+pub mod rating;
+pub mod rich_text_editor;
+pub mod ruler_slider;
+pub mod scrub_input;
 pub mod search_field;
 pub mod segmented_control;
+pub mod select;
+pub mod signature_pad;
+pub mod slider;
 pub mod switch;
+pub mod tag_input;
 pub mod textarea;
+pub mod time_picker;
 pub mod toggle_group;

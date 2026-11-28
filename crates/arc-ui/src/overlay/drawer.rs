@@ -146,6 +146,9 @@ fn paint_close_x(cx: f32, cy: f32, scale: f32, color: Hsla, window: &mut Window)
 #[derive(Clone)]
 struct DrawerInternal {
     open: bool,
+    was_open: bool,
+    last_side: DrawerSide,
+    slide_epoch: u64,
     opened_at_secs: f64,
     close_hovered: bool,
     close_pressed: bool,
@@ -169,6 +172,7 @@ struct DrawerInternal {
 impl DrawerInternal {
     fn new(
         default_open: bool,
+        side: DrawerSide,
         title: SharedString,
         desc: SharedString,
         now: f64,
@@ -176,6 +180,9 @@ impl DrawerInternal {
     ) -> Self {
         Self {
             open: default_open,
+            was_open: default_open,
+            last_side: side,
+            slide_epoch: 0,
             opened_at_secs: now - 10.0,
             close_hovered: false,
             close_pressed: false,
@@ -343,9 +350,11 @@ impl RenderOnce for Drawer {
         let state_id = ElementId::NamedChild(self.id.clone().into(), "__arc-drawer-state".into());
         let title_init = self.title.clone();
         let desc_init = desc_str.clone();
+        let side = self.side;
         let internal = window.use_keyed_state(state_id, cx, |_, cx| {
             DrawerInternal::new(
                 self.default_open,
+                side,
                 title_init,
                 desc_init,
                 now,
@@ -353,10 +362,19 @@ impl RenderOnce for Drawer {
             )
         });
 
-        // Detect live title / description changes while open.
+        // Detect live title / description changes and side switches.
         {
             let snap = internal.read(cx).clone();
             let is_open_now = self.open.unwrap_or(snap.open);
+            if snap.last_side != side || snap.was_open != is_open_now {
+                internal.update(cx, |s, _| {
+                    if s.last_side != side || (!s.was_open && is_open_now) {
+                        s.slide_epoch = s.slide_epoch.wrapping_add(1);
+                    }
+                    s.last_side = side;
+                    s.was_open = is_open_now;
+                });
+            }
             if snap.last_title != self.title {
                 let prev = snap.last_title.clone();
                 let next = self.title.clone();
@@ -383,7 +401,6 @@ impl RenderOnce for Drawer {
 
         let snap = internal.read(cx).clone();
         let is_open = self.open.unwrap_or(snap.open);
-        let side = self.side;
 
         let overlay_presence = ArcPresence::new((self.id.clone(), "drawer-overlay"), is_open)
             .animate_initial(false)
@@ -420,27 +437,33 @@ impl RenderOnce for Drawer {
         };
 
         // Slide spring (`0.0` when open, `edge_sign * base_extent` when closed) plus active drag offset.
-        let target_slide = if is_open {
-            0.0
-        } else {
-            side.edge_sign() * base_extent
-        };
+        // Keyed by `(side, slide_epoch)` and seeded with `initial_value = closed_slide` so that
+        // opening a side for the first time or after switching sides always starts from that side's
+        // own anchored edge (`+base_extent` for Right/Bottom, `-base_extent` for Left/Top).
+        let side_key = side.label();
+        let slide_epoch = snap.slide_epoch;
+        let closed_slide = side.edge_sign() * base_extent;
+        let target_slide = if is_open { 0.0 } else { closed_slide };
         let slide_spring = if reduced {
             0.0
         } else {
-            arc_spring(
-                (self.id.clone(), "drawer-slide"),
+            arc_spring_with_options(
+                (
+                    self.id.clone(),
+                    format!("drawer-slide-{side_key}-{slide_epoch}"),
+                ),
                 target_slide,
-                motion.spring.smooth,
+                SpringOptions::new(motion.spring.smooth).with_initial_value(closed_slide),
                 window,
                 cx,
             )
+            .value
         };
         let drag_offset = if reduced {
             0.0
         } else if snap.dragging {
             let _ = arc_spring_with_options(
-                (self.id.clone(), "drawer-drag"),
+                (self.id.clone(), format!("drawer-drag-{side_key}")),
                 snap.drag_offset,
                 SpringOptions::new(motion.spring.snappy),
                 window,
@@ -449,7 +472,7 @@ impl RenderOnce for Drawer {
             snap.drag_offset
         } else {
             arc_spring(
-                (self.id.clone(), "drawer-drag"),
+                (self.id.clone(), format!("drawer-drag-{side_key}")),
                 0.0,
                 motion.spring.snappy,
                 window,
@@ -478,7 +501,12 @@ impl RenderOnce for Drawer {
         let internal_trig = internal.clone();
         let on_open_trig = self.on_open_change.clone();
         let focus_trig = snap.focus_handle.clone();
-        let mut root = div().id(self.id.clone()).test_support().relative().flex();
+        let mut root = div()
+            .id(self.id.clone())
+            .test_support()
+            .relative()
+            .flex()
+            .child(trigger_probe);
 
         if let Some(trig) = self.trigger {
             root = root.child(
@@ -507,7 +535,6 @@ impl RenderOnce for Drawer {
                         }
                         window.refresh();
                     })
-                    .child(trigger_probe)
                     .child(trig),
             );
         }
@@ -637,7 +664,7 @@ impl RenderOnce for Drawer {
         let close_bg = if snap.close_hovered || snap.close_pressed {
             colors.surface_muted
         } else {
-            oklab_mix(Hsla::transparent_black(), colors.surface_muted, 0.65)
+            oklab_mix(colors.surface_muted, Hsla::transparent_black(), 0.65)
         };
         let close_fg = if snap.close_hovered || snap.close_pressed {
             colors.foreground
@@ -886,6 +913,15 @@ impl RenderOnce for Drawer {
         let mut backdrop_color = gpui_kit::hsla(0.0, 0.0, 0.04, base_alpha);
         backdrop_color.a *= overlay_presence.progress.clamp(0.0, 1.0);
 
+        let (rel_left, rel_top) = if self.contained {
+            (0.0, 0.0)
+        } else {
+            snap.trigger_bounds
+                .borrow()
+                .map(|b| (-f32::from(b.origin.x), -f32::from(b.origin.y)))
+                .unwrap_or((0.0, 0.0))
+        };
+
         let layer = div()
             .id(ElementId::NamedChild(
                 self.id.clone().into(),
@@ -893,8 +929,8 @@ impl RenderOnce for Drawer {
             ))
             .test_support()
             .absolute()
-            .top_0()
-            .left_0()
+            .left(px(rel_left))
+            .top(px(rel_top))
             .when(self.contained, |d| d.right_0().bottom_0())
             .when(!self.contained, |d| d.w(viewport.width).h(viewport.height))
             .bg(backdrop_color)
@@ -980,6 +1016,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+            arc_motion::set_reduced_motion(arc_motion::ReducedMotionChoice::Reduce, cx);
         });
         let closed_count = Rc::new(Cell::new(0));
         let (_view, cx) = cx.add_window_view(|_, _| DrawerHost {
@@ -998,12 +1035,82 @@ mod tests {
             let panel = window.find_by_label("Inspector drawer");
             assert_eq!(panel.role(), Some(Role::Dialog));
 
+            // Click the close button after render_frame(cx) settles the slide spring into the viewport,
+            // or enable reduced motion so the panel starts immediately at 0.0 offset.
             let close_btn = window.find_by_label("Close drawer");
             let cpos = close_btn.bounds().center();
             window.pointer_down(cpos, MouseButton::Left, cx);
             window.pointer_up(cpos, MouseButton::Left, cx);
             window.render_frame(cx);
             assert_eq!(closed_count.get(), 1);
+        });
+    }
+
+    struct SideSwitchHost {
+        open: bool,
+        side: DrawerSide,
+    }
+
+    impl Render for SideSwitchHost {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(
+                Drawer::new("switch-drawer", "Side switch drawer")
+                    .side(self.side)
+                    .open(self.open)
+                    .content(div().child("Body")),
+            )
+        }
+    }
+
+    #[gpui_kit::test]
+    fn drawer_switching_sides_always_slides_from_anchored_edge(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+            arc_motion::set_reduced_motion(arc_motion::ReducedMotionChoice::Allow, cx);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| SideSwitchHost {
+            open: false,
+            side: DrawerSide::Right,
+        });
+
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let vw = f32::from(window.viewport_size().width);
+
+            // 1. Open Left drawer after mounting closed as Right: must start on the left (< 0).
+            view.update(cx, |this, cx| {
+                this.side = DrawerSide::Left;
+                this.open = true;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            let left_bounds = window.find_by_label("Side switch drawer").bounds();
+            assert!(
+                f32::from(left_bounds.origin.x) < 0.0,
+                "Left drawer should start sliding from left edge (< 0), got {:?}",
+                left_bounds
+            );
+
+            // 2. Close Left drawer, then open Right drawer: must start on the right (> vw - width).
+            view.update(cx, |this, cx| {
+                this.open = false;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            view.update(cx, |this, cx| {
+                this.side = DrawerSide::Right;
+                this.open = true;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            let right_bounds = window.find_by_label("Side switch drawer").bounds();
+            assert!(
+                f32::from(right_bounds.origin.x) > vw - DRAWER_WIDTH,
+                "Right drawer should start sliding from right edge (> {}), got {:?}",
+                vw - DRAWER_WIDTH,
+                right_bounds
+            );
         });
     }
 }

@@ -213,6 +213,18 @@ impl InertiaSolver {
             boundary_spring: None,
         };
         solver.check_boundary(0.0, origin);
+        if solver.boundary_spring.is_none()
+            && solver.is_out_of_bounds(target)
+            && amplitude.abs() > 1e-9
+            && config.time_constant_ms > 0.0
+        {
+            let boundary = solver.nearest_boundary(target);
+            if (target - boundary).abs() > config.rest_delta {
+                let ratio = ((target - boundary) / amplitude).clamp(1e-9, 1.0);
+                let bt = (-config.time_constant_ms * ratio.ln()).max(0.0);
+                solver.check_boundary(bt, boundary);
+            }
+        }
         solver
     }
 

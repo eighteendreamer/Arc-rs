@@ -15,8 +15,8 @@ const RESIZABLE_PANELS_DOC: ComponentDoc = ComponentDoc {
     registry_id: "resizable-panels",
     name: Bilingual::new("可调分栏面板 Resizable panels", "Resizable panels"),
     description: Bilingual::new(
-        "水平多栏分割视图：1px 分隔线（13px 抓取热区）在合法区间内 1:1 跟手移动，悬停或拖拽时浮现 `4×32px` 中央胶囊抓手；越过 `min_size / max_size` 时施加 44px 渐近橡胶阻力，继续拖拽可折叠面板（低于 `min - max(min*0.5, 40)`）则以内容渐隐方式吸附收起并在分隔线上弹出 `18×40px` 恢复舌片；支持单击舌片恢复、双击分隔线重置默认比例以及方向键步进。",
-        "Horizontal split-pane group: 1px dividers (13px grab area) follow the pointer 1:1 with a `4×32px` center grip pill, resist past limits via a 44px asymptotic rubber-band, and snap collapsible panes closed with a dissolving content fade and an `18×40px` restore tab; supports click-to-restore, double-click layout reset, and keyboard resizing.",
+        "水平多栏分割视图：1px 分隔线（26px 抓取热区）在合法区间内 1:1 跟手移动，悬停或拖拽时浮现 `4×32px` 中央胶囊抓手；越过 `min_size / max_size` 时施加 44px 渐近橡胶阻力，继续拖拽可折叠面板（低于 `min - max(min*0.5, 40)`）则以内容渐隐方式吸附收起并在分隔线上弹出 `18×40px` 恢复舌片；支持单击舌片恢复、双击分隔线重置默认比例以及方向键步进。",
+        "Horizontal split-pane group: 1px dividers (26px grab area) follow the pointer 1:1 with a `4×32px` center grip pill, resist past limits via a 44px asymptotic rubber-band, and snap collapsible panes closed with a dissolving content fade and an `18×40px` restore tab; supports click-to-restore, double-click layout reset, and keyboard resizing.",
     ),
     preview_code: r#"ResizablePanels::new("ide-workspace")
     .height(260.0)

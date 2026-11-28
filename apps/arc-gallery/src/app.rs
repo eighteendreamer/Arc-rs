@@ -10,32 +10,42 @@ use arc_tokens::{
     Typography, install_arc_theme, set_locale,
 };
 use gpui_kit::{
-    Context, Entity, IntoElement, ParentElement, Render, Styled, TestSupportExt as _, Window,
-    base::StyledExt as _, div, prelude::*, px,
+    Context, Entity, IntoElement, ParentElement, Render, ScrollEvent, ScrollHandle, Styled,
+    TestSupportExt as _, Window, base::StyledExt as _, div, point, prelude::*, px,
 };
 
 use crate::stories::{
     StoryId, accordion::AccordionStory, action_button::ActionButtonStory,
     action_swap::ActionSwapStory, alert::AlertStory, animated_counter::AnimatedCounterStory,
     avatar::AvatarStory, avatar_group::AvatarGroupStory, badge::BadgeStory,
-    bottom_sheet::BottomSheetStory, breadcrumb::BreadcrumbStory, button::ButtonStory,
-    button_group::ButtonGroupStory, checkbox::CheckboxStory, context_menu::ContextMenuStory,
-    copy_button::CopyButtonStory, dialog::DialogStory, drawer::DrawerStory,
+    billing_toggle::BillingToggleStory, bottom_sheet::BottomSheetStory,
+    breadcrumb::BreadcrumbStory, button::ButtonStory, button_group::ButtonGroupStory,
+    calendar::CalendarStory, checkbox::CheckboxStory, chip_group::ChipGroupStory,
+    color_picker::ColorPickerStory, combobox::ComboboxStory, context_menu::ContextMenuStory,
+    copy_button::CopyButtonStory, date_picker::DatePickerStory,
+    date_range_picker::DateRangePickerStory, dialog::DialogStory, drawer::DrawerStory,
     dropdown_menu::DropdownMenuStory, elastic_slider::ElasticSliderStory,
     expandable_card::ExpandableCardStory, expandable_text::ExpandableTextStory,
-    expanding_button_group::ExpandingButtonGroupStory,
-    floating_button_group::FloatingButtonGroupStory, hover_card::HoverCardStory,
-    icon_morph::IconMorphStory, in_view_title::InViewTitleStory, input::InputStory,
-    p0_motion::P0MotionStory, pagination::PaginationStory, password_field::PasswordFieldStory,
-    popover::PopoverStory, progress::ProgressStory, radio_cards::RadioCardsStory,
-    radio_group::RadioGroupStory, resizable_panels::ResizablePanelsStory,
-    scroll_area::ScrollAreaStory, search_field::SearchFieldStory,
-    segmented_control::SegmentedControlStory, skeleton::SkeletonStory, slot_text::SlotTextStory,
-    split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory,
+    expanding_button_group::ExpandingButtonGroupStory, expanding_search::ExpandingSearchStory,
+    file_dropzone::FileDropzoneStory, floating_button_group::FloatingButtonGroupStory,
+    flow_canvas::FlowCanvasStory, hover_card::HoverCardStory, icon_morph::IconMorphStory,
+    in_view_title::InViewTitleStory, inline_edit::InlineEditStory, input::InputStory,
+    mention_input::MentionInputStory, money_input::MoneyInputStory, morph_select::MorphSelectStory,
+    multi_select::MultiSelectStory, number_field::NumberFieldStory, p0_motion::P0MotionStory,
+    pagination::PaginationStory, password_field::PasswordFieldStory,
+    password_strength::PasswordStrengthStory, phone_input::PhoneInputStory, popover::PopoverStory,
+    progress::ProgressStory, radio_cards::RadioCardsStory, radio_group::RadioGroupStory,
+    range_histogram_slider::RangeHistogramSliderStory, rating::RatingStory,
+    resizable_panels::ResizablePanelsStory, rich_text_editor::RichTextEditorStory,
+    ruler_slider::RulerSliderStory, scroll_area::ScrollAreaStory, scrub_input::ScrubInputStory,
+    search_field::SearchFieldStory, segmented_control::SegmentedControlStory, select::SelectStory,
+    shortcut_recorder::ShortcutRecorderStory, signature_pad::SignaturePadStory,
+    skeleton::SkeletonStory, slider::SliderStory, slot_text::SlotTextStory,
+    split_button::SplitButtonStory, switch::SwitchStory, tabs::TabsStory, tag_input::TagInputStory,
     text_morph::TextMorphStory, text_reveal::TextRevealStory, text_shimmer::TextShimmerStory,
-    textarea::TextareaStory, theme_switch::ThemeSwitchStory, toast::ToastStory,
-    toast_stack::ToastStackStory, toggle_group::ToggleGroupStory, tooltip::TooltipStory,
-    user_menu::UserMenuStory,
+    textarea::TextareaStory, theme_switch::ThemeSwitchStory, time_picker::TimePickerStory,
+    toast::ToastStory, toast_stack::ToastStackStory, toggle_group::ToggleGroupStory,
+    tooltip::TooltipStory, user_menu::UserMenuStory,
 };
 
 pub struct GalleryApp {
@@ -81,6 +91,7 @@ pub struct GalleryApp {
     pub text_shimmer_story: Entity<TextShimmerStory>,
     pub text_morph_story: Entity<TextMorphStory>,
     pub in_view_title_story: Entity<InViewTitleStory>,
+    pub flow_canvas_story: Entity<FlowCanvasStory>,
     pub tooltip_story: Entity<TooltipStory>,
     pub popover_story: Entity<PopoverStory>,
     pub hover_card_story: Entity<HoverCardStory>,
@@ -98,6 +109,37 @@ pub struct GalleryApp {
     pub floating_button_group_story: Entity<FloatingButtonGroupStory>,
     pub expanding_button_group_story: Entity<ExpandingButtonGroupStory>,
     pub toast_story: Entity<ToastStory>,
+    pub select_story: Entity<SelectStory>,
+    pub combobox_story: Entity<ComboboxStory>,
+    pub multi_select_story: Entity<MultiSelectStory>,
+    pub morph_select_story: Entity<MorphSelectStory>,
+    pub tag_input_story: Entity<TagInputStory>,
+    pub chip_group_story: Entity<ChipGroupStory>,
+    pub number_field_story: Entity<NumberFieldStory>,
+    pub scrub_input_story: Entity<ScrubInputStory>,
+    pub money_input_story: Entity<MoneyInputStory>,
+    pub phone_input_story: Entity<PhoneInputStory>,
+    pub mention_input_story: Entity<MentionInputStory>,
+    pub password_strength_story: Entity<PasswordStrengthStory>,
+    pub expanding_search_story: Entity<ExpandingSearchStory>,
+    pub inline_edit_story: Entity<InlineEditStory>,
+    pub date_range_picker_story: Entity<DateRangePickerStory>,
+    pub time_picker_story: Entity<TimePickerStory>,
+    pub date_picker_story: Entity<DatePickerStory>,
+    pub calendar_story: Entity<CalendarStory>,
+    pub rating_story: Entity<RatingStory>,
+    pub ruler_slider_story: Entity<RulerSliderStory>,
+    pub range_histogram_slider_story: Entity<RangeHistogramSliderStory>,
+    pub slider_story: Entity<SliderStory>,
+    pub shortcut_recorder_story: Entity<ShortcutRecorderStory>,
+    pub file_dropzone_story: Entity<FileDropzoneStory>,
+    pub signature_pad_story: Entity<SignaturePadStory>,
+    pub color_picker_story: Entity<ColorPickerStory>,
+    pub billing_toggle_story: Entity<BillingToggleStory>,
+    pub rich_text_editor_story: Entity<RichTextEditorStory>,
+    pub stage_scroll_handle: ScrollHandle,
+    pub sidebar_scroll_handle: ScrollHandle,
+    pub inspector_scroll_handle: ScrollHandle,
     last_frame_at: Instant,
     fps_ema: f32,
 }
@@ -147,6 +189,7 @@ impl GalleryApp {
             text_shimmer_story: cx.new(|_| TextShimmerStory::new()),
             text_morph_story: cx.new(|_| TextMorphStory::new()),
             in_view_title_story: cx.new(|_| InViewTitleStory::new()),
+            flow_canvas_story: cx.new(FlowCanvasStory::new),
             tooltip_story: cx.new(|_| TooltipStory::new()),
             popover_story: cx.new(|_| PopoverStory::new()),
             hover_card_story: cx.new(|_| HoverCardStory::new()),
@@ -164,9 +207,64 @@ impl GalleryApp {
             floating_button_group_story: cx.new(|_| FloatingButtonGroupStory::new()),
             expanding_button_group_story: cx.new(|_| ExpandingButtonGroupStory::new()),
             toast_story: cx.new(|_| ToastStory::new()),
+            select_story: cx.new(|_| SelectStory::new()),
+            combobox_story: cx.new(|_| ComboboxStory::new()),
+            multi_select_story: cx.new(|_| MultiSelectStory::new()),
+            morph_select_story: cx.new(|_| MorphSelectStory::new()),
+            tag_input_story: cx.new(|_| TagInputStory::new()),
+            chip_group_story: cx.new(|_| ChipGroupStory::new()),
+            number_field_story: cx.new(|_| NumberFieldStory::new()),
+            scrub_input_story: cx.new(|_| ScrubInputStory::new()),
+            money_input_story: cx.new(|_| MoneyInputStory::new()),
+            phone_input_story: cx.new(|_| PhoneInputStory::new()),
+            mention_input_story: cx.new(|_| MentionInputStory::new()),
+            password_strength_story: cx.new(|_| PasswordStrengthStory::new()),
+            expanding_search_story: cx.new(|_| ExpandingSearchStory::new()),
+            inline_edit_story: cx.new(|_| InlineEditStory::new()),
+            date_range_picker_story: cx.new(|_| DateRangePickerStory::new()),
+            time_picker_story: cx.new(|_| TimePickerStory::new()),
+            date_picker_story: cx.new(|_| DatePickerStory::new()),
+            calendar_story: cx.new(|_| CalendarStory::new()),
+            rating_story: cx.new(|_| RatingStory::new()),
+            ruler_slider_story: cx.new(|_| RulerSliderStory::new()),
+            range_histogram_slider_story: cx.new(|_| RangeHistogramSliderStory::new()),
+            slider_story: cx.new(|_| SliderStory::new()),
+            shortcut_recorder_story: cx.new(|_| ShortcutRecorderStory::new()),
+            file_dropzone_story: cx.new(|_| FileDropzoneStory::new()),
+            signature_pad_story: cx.new(|_| SignaturePadStory::new()),
+            color_picker_story: cx.new(|_| ColorPickerStory::new()),
+            billing_toggle_story: cx.new(|_| BillingToggleStory::new()),
+            rich_text_editor_story: cx.new(|_| RichTextEditorStory::new()),
+            stage_scroll_handle: ScrollHandle::new(),
+            sidebar_scroll_handle: ScrollHandle::new(),
+            inspector_scroll_handle: ScrollHandle::new(),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
         }
+    }
+
+    fn apply_shift_horizontal_scroll(
+        handle: &ScrollHandle,
+        event: &ScrollEvent,
+        window: &mut Window,
+    ) -> bool {
+        if !event.modifiers.shift {
+            return false;
+        }
+        let delta = event.delta.pixel_delta(window.line_height());
+        let dx = if delta.x != px(0.0) {
+            delta.x
+        } else {
+            delta.y
+        };
+        if dx == px(0.0) {
+            return true;
+        }
+        let offset = handle.offset();
+        let max_offset = handle.max_offset();
+        let next_x = (offset.x + dx).clamp(-max_offset.x, px(0.0));
+        handle.set_offset(point(next_x, offset.y));
+        true
     }
 
     pub fn set_mode(&mut self, mode: ThemeMode, cx: &mut Context<Self>) {
@@ -300,73 +398,85 @@ impl Render for GalleryApp {
         let locale = self.locale;
         let active_story = self.active_story;
 
+        let sidebar_scroll = self.sidebar_scroll_handle.clone();
         let sidebar = div()
             .id("gallery-sidebar-scroll")
             .w(px(244.0))
             .flex_none()
             .h_full()
-            .overflow_y_scroll()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S1)
-            .p(Spacing::S4)
+            .track_scroll(&self.sidebar_scroll_handle)
+            .overflow_scroll()
+            .on_scroll(move |event: &ScrollEvent, window, cx| {
+                if Self::apply_shift_horizontal_scroll(&sidebar_scroll, event, window) {
+                    cx.stop_propagation();
+                    window.refresh();
+                }
+            })
             .bg(colors.surface_muted)
             .border_r_1()
             .border_color(colors.border)
             .child(
                 div()
+                    .min_w_full()
                     .flex()
                     .flex_col()
-                    .gap(px(2.0))
-                    .pb(Spacing::S3)
+                    .gap(Spacing::S1)
+                    .p(Spacing::S4)
                     .child(
                         div()
-                            .text_size(Typography::TEXT_LG)
-                            .font_semibold()
-                            .text_color(colors.foreground)
-                            .child(locale.text("Arc-rs 组件画廊", "Arc-rs Gallery")),
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.0))
+                            .pb(Spacing::S3)
+                            .child(
+                                div()
+                                    .text_size(Typography::TEXT_LG)
+                                    .font_semibold()
+                                    .text_color(colors.foreground)
+                                    .child(locale.text("Arc-rs 组件画廊", "Arc-rs Gallery")),
+                            )
+                            .child(
+                                div()
+                                    .text_size(Typography::TEXT_XS)
+                                    .text_color(colors.text_muted)
+                                    .child("GPUI Kit 0.11.0 · P0–P4"),
+                            ),
                     )
-                    .child(
+                    .children(StoryId::ALL.iter().copied().map(|story| {
+                        let selected = story == active_story;
+                        let hover_bg = colors.surface;
                         div()
-                            .text_size(Typography::TEXT_XS)
-                            .text_color(colors.text_muted)
-                            .child("GPUI Kit 0.11.0 · P0–P3"),
-                    ),
-            )
-            .children(StoryId::ALL.iter().copied().map(|story| {
-                let selected = story == active_story;
-                let hover_bg = colors.surface;
-                div()
-                    .id(story.id())
-                    .test_support()
-                    .px(Spacing::S3)
-                    .py(Spacing::S2)
-                    .rounded(Radii::CONTROL)
-                    .bg(if selected {
-                        colors.surface
-                    } else {
-                        gpui_kit::Hsla::transparent_black()
-                    })
-                    .border_1()
-                    .border_color(if selected {
-                        colors.border
-                    } else {
-                        gpui_kit::Hsla::transparent_black()
-                    })
-                    .when(!selected, |this| this.hover(move |s| s.bg(hover_bg)))
-                    .text_size(Typography::TEXT_SM)
-                    .text_color(if selected {
-                        colors.accent_strong
-                    } else {
-                        colors.text_secondary
-                    })
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.active_story = story;
-                        cx.notify();
-                    }))
-                    .child(format!("{} · {}", story.stage(), story.title(locale)))
-            }));
+                            .id(story.id())
+                            .test_support()
+                            .px(Spacing::S3)
+                            .py(Spacing::S2)
+                            .rounded(Radii::CONTROL)
+                            .bg(if selected {
+                                colors.surface
+                            } else {
+                                gpui_kit::Hsla::transparent_black()
+                            })
+                            .border_1()
+                            .border_color(if selected {
+                                colors.border
+                            } else {
+                                gpui_kit::Hsla::transparent_black()
+                            })
+                            .when(!selected, |this| this.hover(move |s| s.bg(hover_bg)))
+                            .text_size(Typography::TEXT_SM)
+                            .text_color(if selected {
+                                colors.accent_strong
+                            } else {
+                                colors.text_secondary
+                            })
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.active_story = story;
+                                cx.notify();
+                            }))
+                            .child(format!("{} · {}", story.stage(), story.title(locale)))
+                    })),
+            );
 
         let toolbar = div()
             .w_full()
@@ -676,6 +786,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.in_view_title_story.clone()),
+            StoryId::FlowCanvas => div()
+                .w_full()
+                .max_w(px(1100.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.flow_canvas_story.clone()),
             StoryId::Tooltip => div()
                 .w_full()
                 .max_w(px(880.0))
@@ -778,6 +894,174 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.toast_story.clone()),
+            StoryId::Select => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.select_story.clone()),
+            StoryId::Combobox => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.combobox_story.clone()),
+            StoryId::MultiSelect => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.multi_select_story.clone()),
+            StoryId::MorphSelect => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.morph_select_story.clone()),
+            StoryId::TagInput => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.tag_input_story.clone()),
+            StoryId::ChipGroup => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.chip_group_story.clone()),
+            StoryId::NumberField => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.number_field_story.clone()),
+            StoryId::ScrubInput => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.scrub_input_story.clone()),
+            StoryId::MoneyInput => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.money_input_story.clone()),
+            StoryId::PhoneInput => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.phone_input_story.clone()),
+            StoryId::MentionInput => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.mention_input_story.clone()),
+            StoryId::PasswordStrength => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.password_strength_story.clone()),
+            StoryId::ExpandingSearch => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.expanding_search_story.clone()),
+            StoryId::InlineEdit => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.inline_edit_story.clone()),
+            StoryId::DateRangePicker => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.date_range_picker_story.clone()),
+            StoryId::TimePicker => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.time_picker_story.clone()),
+            StoryId::DatePicker => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.date_picker_story.clone()),
+            StoryId::Calendar => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.calendar_story.clone()),
+            StoryId::Rating => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.rating_story.clone()),
+            StoryId::RulerSlider => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.ruler_slider_story.clone()),
+            StoryId::RangeHistogramSlider => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.range_histogram_slider_story.clone()),
+            StoryId::Slider => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.slider_story.clone()),
+            StoryId::ShortcutRecorder => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.shortcut_recorder_story.clone()),
+            StoryId::FileDropzone => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.file_dropzone_story.clone()),
+            StoryId::SignaturePad => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.signature_pad_story.clone()),
+            StoryId::ColorPicker => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.color_picker_story.clone()),
+            StoryId::BillingToggle => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.billing_toggle_story.clone()),
+            StoryId::RichTextEditor => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.rich_text_editor_story.clone()),
         };
 
         let toc_items = [
@@ -795,117 +1079,130 @@ impl Render for GalleryApp {
             locale.text("人工智能笔记", "AI notes"),
         ];
 
+        let inspector_scroll = self.inspector_scroll_handle.clone();
+        let stage_scroll = self.stage_scroll_handle.clone();
         let inspector = div()
             .id("gallery-inspector-scroll")
             .w(px(248.0))
             .flex_none()
             .h_full()
-            .overflow_y_scroll()
-            .p(Spacing::S4)
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
+            .track_scroll(&self.inspector_scroll_handle)
+            .overflow_scroll()
+            .on_scroll(move |event: &ScrollEvent, window, cx| {
+                if Self::apply_shift_horizontal_scroll(&inspector_scroll, event, window) {
+                    cx.stop_propagation();
+                    window.refresh();
+                }
+            })
             .bg(colors.surface)
             .border_l_1()
             .border_color(colors.border)
             .child(
                 div()
+                    .min_w_full()
+                    .p(Spacing::S4)
                     .flex()
                     .flex_col()
-                    .gap(Spacing::S2)
+                    .gap(Spacing::S4)
                     .child(
                         div()
-                            .text_size(Typography::TEXT_SM)
-                            .font_semibold()
-                            .text_color(colors.foreground)
-                            .child(locale.text("参数与状态面板", "Inspector")),
+                            .flex()
+                            .flex_col()
+                            .gap(Spacing::S2)
+                            .child(
+                                div()
+                                    .text_size(Typography::TEXT_SM)
+                                    .font_semibold()
+                                    .text_color(colors.foreground)
+                                    .child(locale.text("参数与状态面板", "Inspector")),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(Spacing::S1)
+                                    .child(Self::kv_row(
+                                        locale.text("当前组件", "Component"),
+                                        active_story.title(locale),
+                                        colors,
+                                    ))
+                                    .child(Self::kv_row(
+                                        locale.text("阶段", "Stage"),
+                                        active_story.stage(),
+                                        colors,
+                                    ))
+                                    .child(Self::kv_row(
+                                        locale.text("语言", "Locale"),
+                                        locale.code(),
+                                        colors,
+                                    ))
+                                    .child(Self::kv_row(
+                                        locale.text("主题", "Theme"),
+                                        if self.mode.is_dark() {
+                                            locale.text("深色", "Dark")
+                                        } else {
+                                            locale.text("浅色", "Light")
+                                        },
+                                        colors,
+                                    ))
+                                    .child(Self::kv_row(
+                                        locale.text("强调色", "Accent"),
+                                        Self::accent_label(self.accent, locale),
+                                        colors,
+                                    ))
+                                    .child(Self::kv_row(
+                                        locale.text("时间倍速", "Time Scale"),
+                                        if self.slow_mo { "0.25x" } else { "1.0x" },
+                                        colors,
+                                    ))
+                                    .child(Self::kv_row(
+                                        locale.text("减弱动画", "Reduce Motion"),
+                                        if self.reduced_motion {
+                                            locale.text("开启", "Enabled")
+                                        } else {
+                                            locale.text("关闭", "Off")
+                                        },
+                                        colors,
+                                    )),
+                            ),
                     )
                     .child(
                         div()
                             .flex()
                             .flex_col()
-                            .gap(Spacing::S1)
-                            .child(Self::kv_row(
-                                locale.text("当前组件", "Component"),
-                                active_story.title(locale),
-                                colors,
-                            ))
-                            .child(Self::kv_row(
-                                locale.text("阶段", "Stage"),
-                                active_story.stage(),
-                                colors,
-                            ))
-                            .child(Self::kv_row(
-                                locale.text("语言", "Locale"),
-                                locale.code(),
-                                colors,
-                            ))
-                            .child(Self::kv_row(
-                                locale.text("主题", "Theme"),
-                                if self.mode.is_dark() {
-                                    locale.text("深色", "Dark")
-                                } else {
-                                    locale.text("浅色", "Light")
-                                },
-                                colors,
-                            ))
-                            .child(Self::kv_row(
-                                locale.text("强调色", "Accent"),
-                                Self::accent_label(self.accent, locale),
-                                colors,
-                            ))
-                            .child(Self::kv_row(
-                                locale.text("时间倍速", "Time Scale"),
-                                if self.slow_mo { "0.25x" } else { "1.0x" },
-                                colors,
-                            ))
-                            .child(Self::kv_row(
-                                locale.text("减弱动画", "Reduce Motion"),
-                                if self.reduced_motion {
-                                    locale.text("开启", "Enabled")
-                                } else {
-                                    locale.text("关闭", "Off")
-                                },
-                                colors,
-                            )),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(Spacing::S2)
-                    .child(
-                        div()
-                            .text_size(Typography::TEXT_XS)
-                            .font_semibold()
-                            .text_color(colors.text_muted)
-                            .child(locale.text("本页目录", "On this page")),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(4.0))
-                            .pl(Spacing::S2)
-                            .border_l_1()
-                            .border_color(colors.border)
-                            .children(toc_items.into_iter().map(|label| {
+                            .gap(Spacing::S2)
+                            .child(
                                 div()
                                     .text_size(Typography::TEXT_XS)
-                                    .text_color(colors.text_secondary)
-                                    .child(label)
-                            })),
+                                    .font_semibold()
+                                    .text_color(colors.text_muted)
+                                    .child(locale.text("本页目录", "On this page")),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(4.0))
+                                    .pl(Spacing::S2)
+                                    .border_l_1()
+                                    .border_color(colors.border)
+                                    .children(toc_items.into_iter().map(|label| {
+                                        div()
+                                            .text_size(Typography::TEXT_XS)
+                                            .text_color(colors.text_secondary)
+                                            .child(label)
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p(Spacing::S3)
+                            .rounded(Radii::CONTROL)
+                            .bg(colors.surface_muted)
+                            .text_size(Typography::TEXT_XS)
+                            .text_color(colors.text_secondary)
+                            .child(active_story.summary(locale)),
                     ),
-            )
-            .child(
-                div()
-                    .p(Spacing::S3)
-                    .rounded(Radii::CONTROL)
-                    .bg(colors.surface_muted)
-                    .text_size(Typography::TEXT_XS)
-                    .text_color(colors.text_secondary)
-                    .child(active_story.summary(locale)),
             );
 
         div()
@@ -935,9 +1232,19 @@ impl Render for GalleryApp {
                                     .flex_1()
                                     .min_w_0()
                                     .h_full()
-                                    .overflow_y_scroll()
-                                    .p(Spacing::S6)
-                                    .child(stage),
+                                    .track_scroll(&self.stage_scroll_handle)
+                                    .overflow_scroll()
+                                    .on_scroll(move |event: &ScrollEvent, window, cx| {
+                                        if Self::apply_shift_horizontal_scroll(
+                                            &stage_scroll,
+                                            event,
+                                            window,
+                                        ) {
+                                            cx.stop_propagation();
+                                            window.refresh();
+                                        }
+                                    })
+                                    .child(div().min_w_full().p(Spacing::S6).child(stage)),
                             )
                             .child(inspector),
                     ),

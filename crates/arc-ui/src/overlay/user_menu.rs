@@ -733,14 +733,14 @@ impl RenderOnce for UserMenu {
             .sample(window, cx);
 
         let trigger_bg = if snap.trigger_pressed {
-            oklab_mix(colors.surface_muted, colors.foreground, 0.08)
+            oklab_mix(colors.foreground, colors.surface_muted, 0.08)
         } else if is_open || snap.trigger_hovered {
             colors.surface_muted
         } else {
             Hsla::transparent_black()
         };
         let trigger_ring_surface = if snap.trigger_pressed {
-            oklab_mix(colors.surface_muted, colors.foreground, 0.08)
+            oklab_mix(colors.foreground, colors.surface_muted, 0.08)
         } else if is_open || snap.trigger_hovered {
             colors.surface_muted
         } else {
@@ -799,8 +799,8 @@ impl RenderOnce for UserMenu {
             .rounded(Radii::PILL)
             .border_1()
             .border_color(oklab_mix(
-                Hsla::transparent_black(),
                 colors.foreground,
+                Hsla::transparent_black(),
                 0.09,
             ))
             .bg(colors.surface_muted)
@@ -878,7 +878,6 @@ impl RenderOnce for UserMenu {
         };
 
         let trigger_btn = BaseButton::new(trigger_id)
-            .selected(is_open)
             .accessibility_label(a11y_label)
             .on_click(move |_, window, cx| {
                 let t_now = motion_now(cx);
@@ -961,7 +960,7 @@ impl RenderOnce for UserMenu {
             let p = menu_presence.progress.clamp(0.0, 1.0);
             let panel_y = if reduced { 0.0 } else { -4.0 * (1.0 - p) };
             let elapsed = (now - snap.opened_at_secs).max(0.0);
-            let menu_line = oklab_mix(Hsla::transparent_black(), colors.foreground, 0.09);
+            let menu_line = oklab_mix(colors.foreground, Hsla::transparent_black(), 0.09);
 
             // Header row (order 0): 34px face + name + plan badge + email.
             let h_p = row_stagger_progress(elapsed, 0, reduced);
@@ -1071,8 +1070,8 @@ impl RenderOnce for UserMenu {
                                             .border_1()
                                             .border_color(menu_line)
                                             .bg(oklab_mix(
-                                                Hsla::transparent_black(),
                                                 colors.foreground,
+                                                Hsla::transparent_black(),
                                                 0.04,
                                             ))
                                             .text_size(px(11.0))
@@ -1161,8 +1160,8 @@ impl RenderOnce for UserMenu {
                 .h(px(pill_h))
                 .rounded(px(6.0))
                 .bg(oklab_mix(
-                    Hsla::transparent_black(),
                     colors.foreground,
+                    Hsla::transparent_black(),
                     0.06,
                 ))
                 .opacity(hi_op.clamp(0.0, 1.0));
@@ -1312,11 +1311,11 @@ impl RenderOnce for UserMenu {
 
             // Inline Status and Theme segmented switches.
             let thumb_bg = if theme.mode.is_dark() {
-                oklab_mix(colors.surface_raised, colors.foreground, 0.20)
+                oklab_mix(colors.foreground, colors.surface_raised, 0.20)
             } else {
                 colors.surface_raised
             };
-            let track_bg = oklab_mix(Hsla::transparent_black(), colors.foreground, 0.05);
+            let track_bg = oklab_mix(colors.foreground, Hsla::transparent_black(), 0.05);
 
             if show_status || self.show_theme {
                 list_children.push(make_separator());

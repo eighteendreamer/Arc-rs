@@ -99,10 +99,14 @@ pub(crate) fn render_field_message(
 
     let measure_ref = snap.measured_height.clone();
     let probe = canvas(
-        move |rect, _, _| {
+        move |rect, window, _| {
             let h = f32::from(rect.size.height);
             if h > 1.0 {
+                let prev = *measure_ref.borrow();
                 *measure_ref.borrow_mut() = h;
+                if (h - prev).abs() > 0.5 {
+                    window.request_animation_frame();
+                }
             }
         },
         |_, _, _, _| {},
@@ -115,10 +119,14 @@ pub(crate) fn render_field_message(
         .w_full()
         .h(px(anim_h.max(0.0)))
         .overflow_hidden()
+        .flex()
+        .flex_col()
+        .items_start()
         .child(
             div()
                 .relative()
                 .w_full()
+                .flex_none()
                 .pt(Spacing::S2)
                 .mt(px(y_offset))
                 .opacity((progress * blur.opacity_multiplier).clamp(0.0, 1.0))

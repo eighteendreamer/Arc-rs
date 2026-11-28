@@ -662,9 +662,15 @@ impl RenderOnce for ResizablePanels {
             })
             .child(group_probe);
 
+        let mut running_x = 0.0_f32;
+        let mut handle_overlays = Vec::with_capacity(count.saturating_sub(1));
+
         for (index, panel) in self.panels.into_iter().enumerate() {
             if index > 0 {
                 let handle_idx = index - 1;
+                let divider_x = running_x;
+                running_x += 1.0;
+
                 let mode = if snap.dragging_handle == Some(handle_idx) && snap.drag_moved {
                     snap.drag_mode
                 } else if snap.collapsed.get(handle_idx).copied().unwrap_or(false) {
@@ -707,6 +713,8 @@ impl RenderOnce for ResizablePanels {
                     colors.border_strong
                 };
 
+                root = root.child(div().w(px(1.0)).h_full().flex_none().bg(line_bg));
+
                 let int_hover = internal.clone();
                 let int_down = internal.clone();
                 let on_change_dbl = self.on_layout_change.clone();
@@ -720,7 +728,16 @@ impl RenderOnce for ResizablePanels {
                 let min_b = min_of(index);
                 let max_b = max_of(index);
 
-                let mut divider = div()
+                // 26px draggable hit target centered on the 1px divider (±12.5px),
+                // expanded to encompass the 18x40px restore tab when collapsed.
+                let (hit_left, hit_w) = match mode {
+                    DividerCollapseMode::Open => (divider_x - 12.5, 26.0),
+                    DividerCollapseMode::Before => (divider_x - 12.5, 36.5),
+                    DividerCollapseMode::After => (divider_x - 23.0, 36.5),
+                };
+                let line_offset = divider_x - hit_left;
+
+                let mut handle_overlay = div()
                     .id(ElementId::NamedChild(
                         self.id.clone().into(),
                         SharedString::from(format!("handle-{handle_idx}")),
@@ -728,11 +745,11 @@ impl RenderOnce for ResizablePanels {
                     .test_support()
                     .role(Role::Slider)
                     .aria_label(panel.label.clone())
-                    .relative()
-                    .w(px(1.0))
-                    .h_full()
-                    .flex_none()
-                    .bg(line_bg)
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left(px(hit_left))
+                    .w(px(hit_w))
                     .cursor_col_resize()
                     .on_hover(move |hovered, window, cx| {
                         int_hover.update(cx, |s, _| {
@@ -802,22 +819,13 @@ impl RenderOnce for ResizablePanels {
                             });
                             window.refresh();
                         },
-                    )
-                    .child(
-                        // 13px invisible hit target around the 1px divider
-                        div()
-                            .absolute()
-                            .top_0()
-                            .bottom_0()
-                            .left(px(-6.0))
-                            .w(px(13.0)),
                     );
 
                 if grip_p > 0.01 && mode == DividerCollapseMode::Open {
-                    divider = divider.child(
+                    handle_overlay = handle_overlay.child(
                         div()
                             .absolute()
-                            .left(px(-1.5))
+                            .left(px(line_offset - 1.5))
                             .top(px((self.height - grip_h) * 0.5))
                             .w(px(4.0))
                             .h(px(grip_h))
@@ -829,7 +837,11 @@ impl RenderOnce for ResizablePanels {
 
                 if mode != DividerCollapseMode::Open {
                     let point_right = mode == DividerCollapseMode::Before;
-                    let tab_left = if point_right { 5.0 } else { -22.0 };
+                    let tab_left = if point_right {
+                        line_offset + 5.0
+                    } else {
+                        line_offset - 22.0
+                    };
                     let tab_border = if is_hovered {
                         colors.border_strong
                     } else {
@@ -840,7 +852,7 @@ impl RenderOnce for ResizablePanels {
                     } else {
                         colors.text_secondary
                     };
-                    divider = divider.child(
+                    handle_overlay = handle_overlay.child(
                         div()
                             .absolute()
                             .left(px(tab_left))
@@ -874,10 +886,11 @@ impl RenderOnce for ResizablePanels {
                     );
                 }
 
-                root = root.child(divider);
+                handle_overlays.push(handle_overlay);
             }
 
             let pane_w = current_px[index];
+            running_x += pane_w;
             let min_w = min_of(index);
             let fade_opacity = (pane_w / min_w.max(1.0)).clamp(0.0, 1.0);
             let inner_w = pane_w.max(min_w);
@@ -899,6 +912,10 @@ impl RenderOnce for ResizablePanels {
                             .child(panel.content),
                     ),
             );
+        }
+
+        for overlay in handle_overlays {
+            root = root.child(overlay);
         }
 
         root

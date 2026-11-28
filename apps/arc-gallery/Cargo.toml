@@ -9,6 +9,7 @@ gpui-kit.workspace = true
 arc-tokens.workspace = true
 arc-motion.workspace = true
 arc-ui.workspace = true
+arc-flow = { path = "../../crates/arc-flow" }
 serde.workspace = true
 serde_json.workspace = true
 

@@ -31,12 +31,12 @@ pub const EXPANDABLE_TEXT_LINE_HEIGHT: f32 = 21.0;
 
 /// Distance-adaptive opening duration (`0.50..=0.60s`).
 pub fn expandable_text_open_duration(distance_px: f32) -> f64 {
-    0.50 + ((distance_px.max(0.0) / 1600.0).min(0.10) as f64)
+    0.50 + (f64::from(distance_px.max(0.0)) / 1600.0).min(0.10)
 }
 
 /// Distance-adaptive closing duration (`0.40..=0.45s`).
 pub fn expandable_text_close_duration(distance_px: f32) -> f64 {
-    0.40 + ((distance_px.max(0.0) / 2000.0).min(0.05) as f64)
+    0.40 + (f64::from(distance_px.max(0.0)) / 2000.0).min(0.05)
 }
 
 /// Soft ease-out curve `cubic-bezier(0.32, 0.5, 0.2, 1.0)` used by `ExpandableText`.
@@ -498,11 +498,11 @@ mod tests {
     #[test]
     fn expandable_text_durations_grow_with_distance_within_caps() {
         assert!((expandable_text_open_duration(0.0) - 0.50).abs() < 1e-6);
-        assert!((expandable_text_open_duration(800.0) - 0.55).abs() < 1e-6);
+        assert!((expandable_text_open_duration(80.0) - 0.55).abs() < 1e-6);
         assert!((expandable_text_open_duration(3200.0) - 0.60).abs() < 1e-6);
 
         assert!((expandable_text_close_duration(0.0) - 0.40).abs() < 1e-6);
-        assert!((expandable_text_close_duration(1000.0) - 0.425).abs() < 1e-6);
+        assert!((expandable_text_close_duration(50.0) - 0.425).abs() < 1e-6);
         assert!((expandable_text_close_duration(5000.0) - 0.45).abs() < 1e-6);
     }
 

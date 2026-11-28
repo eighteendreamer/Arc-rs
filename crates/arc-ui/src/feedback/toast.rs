@@ -333,9 +333,9 @@ impl RenderOnce for Toast {
             (1.0 - swap_progress) * 4.0
         };
 
-        let card_bg = oklab_mix(colors.background, colors.surface, 0.94);
-        let badge_border = oklab_mix(colors.border, colors.success, 0.24);
-        let badge_bg = oklab_mix(colors.surface, colors.success, 0.10);
+        let card_bg = oklab_mix(colors.surface, colors.background, 0.94);
+        let badge_border = oklab_mix(colors.success, colors.border, 0.24);
+        let badge_bg = oklab_mix(colors.success, colors.surface, 0.10);
         let icon_fg = Hsla {
             a: colors.success.a * opacity,
             ..colors.success

@@ -202,7 +202,10 @@ impl Render for ScrollAreaStory {
 
         let horizontal_cards = div()
             .w(px(960.0))
-            .p(Spacing::S4)
+            .flex_none()
+            .pt(Spacing::S4)
+            .px(Spacing::S4)
+            .pb(Spacing::S5)
             .flex()
             .items_center()
             .gap(Spacing::S3)
@@ -307,6 +310,7 @@ impl Render for ScrollAreaStory {
                     .child(
                         ScrollArea::new("demo-scroll-vertical", vertical_list)
                             .orientation(ScrollAreaOrientation::Vertical)
+                            .corner_radius(Radii::SURFACE)
                             .max_height(220.0)
                             .content_size(None, Some(620.0))
                             .fade(fade_px)
@@ -326,8 +330,10 @@ impl Render for ScrollAreaStory {
                     .child(
                         ScrollArea::new("demo-scroll-horizontal", horizontal_cards)
                             .orientation(ScrollAreaOrientation::Horizontal)
-                            .max_height(88.0)
-                            .content_size(Some(960.0), Some(88.0))
+                            .corner_radius(Radii::SURFACE)
+                            .wheel_to_horizontal(true)
+                            .max_height(100.0)
+                            .content_size(Some(960.0), Some(100.0))
                             .fade(fade_px)
                             .scrollbars(vis_mode)
                             .surface_color(colors.surface)

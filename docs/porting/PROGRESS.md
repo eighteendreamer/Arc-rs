@@ -82,9 +82,52 @@
 
 - [x] `ArcOverlay`：窗口级浮层层，作为 `gpui_kit::base::Root` 插件注册（`arc_ui::install_overlay_layer(cx)`），所有浮层共用，避免每个组件各造一套 portal。
 
-## P4–P7（按序推进）
-- P4 复杂输入（28 个）：待启动
+## P4 复杂输入（已完成：28 / 28）
+
+- [x] `select` — Select (`crates/arc-ui/src/inputs/select.rs`)
+- [x] `combobox` — Combobox (`crates/arc-ui/src/inputs/combobox.rs`)
+- [x] `multi-select` — Multi-select (`crates/arc-ui/src/inputs/multi_select.rs`)
+- [x] `morph-select` — Morph select (`crates/arc-ui/src/inputs/morph_select.rs`)
+- [x] `tag-input` — Tag input (`crates/arc-ui/src/inputs/tag_input.rs`)
+- [x] `chip-group` — Chip group (`crates/arc-ui/src/inputs/chip_group.rs`)
+- [x] `number-field` — Number field (`crates/arc-ui/src/inputs/number_field.rs`)
+- [x] `scrub-input` — Scrub input (`crates/arc-ui/src/inputs/scrub_input.rs`)
+- [x] `money-input` — Money input (`crates/arc-ui/src/inputs/money_input.rs`)
+- [x] `phone-input` — Phone input (`crates/arc-ui/src/inputs/phone_input.rs`)
+- [x] `slider` — Slider (`crates/arc-ui/src/inputs/slider.rs`)
+- [x] `range-histogram-slider` — Range histogram slider (`crates/arc-ui/src/inputs/range_histogram_slider.rs`)
+- [x] `ruler-slider` — Ruler slider (`crates/arc-ui/src/inputs/ruler_slider.rs`)
+- [x] `rating` — Rating (`crates/arc-ui/src/inputs/rating.rs`)
+- [x] `calendar` — Calendar (`crates/arc-ui/src/inputs/calendar.rs`)
+- [x] `date-picker` — Date picker (`crates/arc-ui/src/inputs/date_picker.rs`)
+- [x] `date-range-picker` — Date range picker (`crates/arc-ui/src/inputs/date_range_picker.rs`)
+- [x] `time-picker` — Time picker (`crates/arc-ui/src/inputs/time_picker.rs`)
+- [x] `color-picker` — Color picker (`crates/arc-ui/src/inputs/color_picker.rs`)
+- [x] `inline-edit` — Inline edit (`crates/arc-ui/src/inputs/inline_edit.rs`)
+- [x] `expanding-search` — Expanding search (`crates/arc-ui/src/inputs/expanding_search.rs`)
+- [x] `password-strength` — Password strength (`crates/arc-ui/src/inputs/password_strength.rs`)
+- [x] `mention-input` — Mention input (`crates/arc-ui/src/inputs/mention_input.rs`)
+- [x] `shortcut-recorder` — Shortcut recorder (`crates/arc-ui/src/actions/shortcut_recorder.rs`)
+- [x] `file-dropzone` — File dropzone (`crates/arc-ui/src/inputs/file_dropzone.rs`)
+- [x] `signature-pad` — Signature pad (`crates/arc-ui/src/inputs/signature_pad.rs`)
+- [x] `billing-toggle` — Billing toggle (`crates/arc-ui/src/inputs/billing_toggle.rs`)
+- [x] `rich-text-editor` — Rich text editor (`crates/arc-ui/src/inputs/rich_text_editor.rs`)
+- [x] P4 全部 28 个复杂输入组件完成
+
+## P5–P7（按序推进）
 - P5 手势与反馈（10 个）：待启动
 - P6 数据展示与图表（28 个）：待启动
 - P7 桌面端区块（8 个）：待启动
 - P8 官网营销类区块（14 个）：按方案默认不做
+
+## arc-flow 节点 / 工作流编辑器（方案 `docs/flow/arc-flow-plan.md`，本地设计）
+
+- [x] F0 API 核验（`docs/flow/F0-API-CHECK.md`；节点内焦点与 1,000 节点基准移至 F2）
+- [x] F1 `arc-flow-core`（模型、类型化端口、可逆操作 + 原子批处理、撤销合并、连接校验、边几何、空间网格、JSON；25 项单测）
+- [x] F2 `arc-flow` 画布（`core::Viewport` 视口数学 + 2 项单测；平移 / 滚轮与 Ctrl·⌘ 缩放 / 捏合 / 适配视图 / 键盘缩放；四层渲染；空间网格裁剪 + 按图修订号缓存边几何；`NodeRenderer` 按 kind 路由；4 项窗口测试；gallery `story-flow-canvas-page` 含 1,000 节点压力测试）
+  - 未完成：1,000 节点帧率未在真机实测 → F8
+- [x] F3 交互（点选 / Shift·⌘ 切换、Shift 框选、多节点拖拽 + 网格吸附、端口拖线 + 28 px 吸附 + 即时校验、拖动已占用输入端重新连接或断开、删除、复制 / 剪切 / 粘贴 / 复制副本、全选、方向键微移合并撤销、Esc 取消、撤销重做；节点内控件焦点已验证；`core::Clip` 剪贴板；9 项窗口测试）
+  - 未完成：系统剪贴板（当前为画布内剪贴板）
+- [x] F4 边（四种边形 / 标签 / 箭头 / 状态色已在 F1–F2 落地；本轮：边空间索引 + 折线距离命中（6 px 容差）、点选 / Shift 切换 / 全选含边、删除边、选中边两端把手、拖源端把手重新连接；2 项窗口测试）
+  - 未完成：与 xyflow 的截图逐形对比（无显示器，未做）；悬停高亮；自定义边渲染器
+- [ ] F5 小地图 / 控件 · [ ] F6 Arc 动效 · [ ] F7 布局 · [ ] F8 LOD / 性能 · [ ] F9 无障碍

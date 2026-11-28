@@ -360,7 +360,12 @@ impl RenderOnce for ArcDialog {
         let internal_trig = internal.clone();
         let on_open_trig = self.on_open_change.clone();
         let focus_trig = snap.focus_handle.clone();
-        let mut root = div().id(self.id.clone()).test_support().relative().flex();
+        let mut root = div()
+            .id(self.id.clone())
+            .test_support()
+            .relative()
+            .flex()
+            .child(trigger_probe);
 
         if let Some(trig) = self.trigger {
             root = root.child(
@@ -387,7 +392,6 @@ impl RenderOnce for ArcDialog {
                         }
                         window.refresh();
                     })
-                    .child(trigger_probe)
                     .child(trig),
             );
         }
@@ -449,7 +453,7 @@ impl RenderOnce for ArcDialog {
         let close_bg = if snap.close_hovered || snap.close_pressed {
             colors.surface_muted
         } else {
-            oklab_mix(Hsla::transparent_black(), colors.surface_muted, 0.5)
+            oklab_mix(colors.surface_muted, Hsla::transparent_black(), 0.5)
         };
         let close_fg = if snap.close_hovered || snap.close_pressed {
             colors.foreground
@@ -624,6 +628,12 @@ impl RenderOnce for ArcDialog {
         let mut backdrop_color = gpui_kit::hsla(0.0, 0.0, 0.04, 0.46);
         backdrop_color.a *= overlay_presence.progress.clamp(0.0, 1.0);
 
+        let (rel_left, rel_top) = snap
+            .trigger_bounds
+            .borrow()
+            .map(|b| (-f32::from(b.origin.x), -f32::from(b.origin.y)))
+            .unwrap_or((0.0, 0.0));
+
         let modal_layer = div()
             .id(ElementId::NamedChild(
                 self.id.clone().into(),
@@ -631,8 +641,8 @@ impl RenderOnce for ArcDialog {
             ))
             .test_support()
             .absolute()
-            .top_0()
-            .left_0()
+            .left(px(rel_left))
+            .top(px(rel_top))
             .w(viewport.width)
             .h(viewport.height)
             .bg(backdrop_color)

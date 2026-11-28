@@ -592,8 +592,8 @@ impl RenderOnce for ContextMenu {
                     .text_color(item_fg)
                     .when(is_pressed, |this| {
                         this.bg(oklab_mix(
-                            Hsla::transparent_black(),
                             colors.foreground,
+                            Hsla::transparent_black(),
                             0.05,
                         ))
                     })
@@ -623,6 +623,7 @@ impl RenderOnce for ContextMenu {
                         window.refresh();
                     })
                     .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        cx.stop_propagation();
                         if item_disabled {
                             return;
                         }

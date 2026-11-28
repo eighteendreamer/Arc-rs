@@ -8,6 +8,8 @@ pub mod button_group;
 pub mod copy_button;
 pub mod expanding_button_group;
 pub mod floating_button_group;
+pub mod hold_to_confirm;
 pub mod icon_morph;
+pub mod shortcut_recorder;
 pub mod split_button;
 pub mod theme_switch;

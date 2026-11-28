@@ -370,7 +370,7 @@ impl RenderOnce for ButtonGroup {
                     colors.foreground,
                     colors.border,
                     colors.surface_muted,
-                    oklab_mix(colors.surface_muted, colors.border_strong, 0.30),
+                    oklab_mix(colors.border_strong, colors.surface_muted, 0.30),
                     colors.text_secondary,
                 )
             };
@@ -654,7 +654,6 @@ impl RenderOnce for ButtonGroup {
             let trigger_w = self.size.height() - px(6.0);
             let trigger = BaseButton::new(trigger_id)
                 .disabled(self.disabled)
-                .selected(is_open)
                 .accessibility_label(menu.label.clone())
                 .on_click(move |_, window, cx| {
                     if is_disabled {

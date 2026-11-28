@@ -63,6 +63,13 @@ pub struct ScrollAreaEdges {
     pub right: bool,
 }
 
+/// Computes the track end inset (`px`) needed so an overlay scrollbar sitting `3px` from the
+/// side edge never pokes outside a container with corner radius `corner_radius_px`.
+pub fn scroll_area_track_inset(corner_radius_px: f32) -> f32 {
+    let r = corner_radius_px.max(0.0);
+    if r <= 3.0 { 3.0 } else { r.ceil().max(6.0) }
+}
+
 /// Computes `(thumb_size, thumb_offset)` along a track of `track_len` given `scroll`,
 /// `client_len`, and `content_len`. Returns `None` when content does not overflow.
 pub fn scroll_area_thumb_metrics(
@@ -152,6 +159,7 @@ pub struct ScrollArea {
     id: ElementId,
     orientation: ScrollAreaOrientation,
     fade: f32,
+    corner_radius: f32,
     scrollbars: ScrollbarsVisibility,
     hide_delay_secs: f64,
     max_height: Option<f32>,
@@ -171,6 +179,7 @@ impl ScrollArea {
             id: id.into(),
             orientation: ScrollAreaOrientation::Vertical,
             fade: SCROLL_AREA_DEFAULT_FADE,
+            corner_radius: f32::from(Radii::CONTROL),
             scrollbars: ScrollbarsVisibility::Auto,
             hide_delay_secs: SCROLL_AREA_DEFAULT_HIDE_DELAY_SECS,
             max_height: None,
@@ -187,6 +196,13 @@ impl ScrollArea {
 
     pub fn orientation(mut self, orientation: ScrollAreaOrientation) -> Self {
         self.orientation = orientation;
+        self
+    }
+
+    /// Corner radius of the surrounding container (`px`), used to inset overlay scrollbar tracks so
+    /// their ends never protrude past rounded corners.
+    pub fn corner_radius(mut self, radius: impl Into<Pixels>) -> Self {
+        self.corner_radius = f32::from(radius.into()).max(0.0);
         self
     }
 
@@ -344,8 +360,21 @@ impl RenderOnce for ScrollArea {
         };
 
         let both_axes = self.orientation == ScrollAreaOrientation::Both;
-        let track_y_len = (client_h - if both_axes { 16.0 } else { 6.0 }).max(28.0);
-        let track_x_len = (client_w - if both_axes { 16.0 } else { 6.0 }).max(28.0);
+        let corner_inset = scroll_area_track_inset(self.corner_radius);
+        let track_y_start = corner_inset;
+        let track_y_end = if both_axes {
+            corner_inset.max(13.0)
+        } else {
+            corner_inset
+        };
+        let track_x_start = corner_inset;
+        let track_x_end = if both_axes {
+            corner_inset.max(13.0)
+        } else {
+            corner_inset
+        };
+        let track_y_len = (client_h - track_y_start - track_y_end).max(28.0);
+        let track_x_len = (client_w - track_x_start - track_x_end).max(28.0);
 
         let thumb_y = if vertical {
             scroll_area_thumb_metrics(scroll_y, client_h, content_h, track_y_len)
@@ -359,13 +388,22 @@ impl RenderOnce for ScrollArea {
         };
 
         let vp_ref = snap.viewport_bounds.clone();
+        let vp_ref_paint = snap.viewport_bounds.clone();
         let drag_state = snap.dragging;
         let int_win = internal.clone();
         let viewport_probe = canvas(
             move |rect, _, _| {
                 *vp_ref.borrow_mut() = Some(rect);
             },
-            move |_, _, window, _| {
+            move |rect, _, window, _| {
+                let prev = *vp_ref_paint.borrow();
+                if prev.is_none_or(|b| {
+                    (f32::from(b.size.width) - f32::from(rect.size.width)).abs() > 0.5
+                        || (f32::from(b.size.height) - f32::from(rect.size.height)).abs() > 0.5
+                }) {
+                    *vp_ref_paint.borrow_mut() = Some(rect);
+                    window.request_animation_frame();
+                }
                 if let Some(axis) = drag_state {
                     let st_move = int_win.clone();
                     window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
@@ -426,13 +464,16 @@ impl RenderOnce for ScrollArea {
 
         let mut inner = div()
             .relative()
+            .flex_none()
             .top(px(-scroll_y))
             .left(px(-scroll_x))
             .child(content_probe);
         if let Some(cw) = self.content_width {
             inner = inner.w(px(cw));
-        } else {
+        } else if !horizontal {
             inner = inner.w_full();
+        } else {
+            inner = inner.min_w_full();
         }
         if let Some(ch) = self.content_height {
             inner = inner.h(px(ch));
@@ -474,23 +515,41 @@ impl RenderOnce for ScrollArea {
                     ScrollDelta::Pixels(pt) => (-f32::from(pt.x), -f32::from(pt.y)),
                     ScrollDelta::Lines(pt) => (-pt.x * 28.0, -pt.y * 28.0),
                 };
+                let shift = event.modifiers.shift;
                 let t = motion_now(cx);
+                let mut should_stop = false;
                 int_wheel.update(cx, |s, _| {
-                    if orient == ScrollAreaOrientation::Horizontal
-                        && wheel_horiz
-                        && dx.abs() < dy.abs()
-                    {
+                    let prev_top = s.scroll_top;
+                    let prev_left = s.scroll_left;
+                    let use_horizontal = (orient == ScrollAreaOrientation::Horizontal
+                        && (wheel_horiz || shift))
+                        || (horizontal && shift);
+
+                    if use_horizontal && dx.abs() < dy.abs() {
                         s.scroll_left = (s.scroll_left + dy).clamp(0.0, max_x);
+                        should_stop =
+                            shift || max_x > 0.5 || (s.scroll_left - prev_left).abs() > 0.01;
+                    } else if shift && !horizontal {
+                        should_stop = true;
                     } else {
                         if vertical {
                             s.scroll_top = (s.scroll_top + dy).clamp(0.0, max_y);
+                            if max_y > 0.5 || (s.scroll_top - prev_top).abs() > 0.01 {
+                                should_stop = true;
+                            }
                         }
                         if horizontal {
                             s.scroll_left = (s.scroll_left + dx).clamp(0.0, max_x);
+                            if shift || max_x > 0.5 || (s.scroll_left - prev_left).abs() > 0.01 {
+                                should_stop = true;
+                            }
                         }
                     }
                     s.last_scroll_at = t;
                 });
+                if should_stop {
+                    cx.stop_propagation();
+                }
                 window.refresh();
             })
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
@@ -629,10 +688,11 @@ impl RenderOnce for ScrollArea {
                     ))
                     .test_support()
                     .absolute()
-                    .top(px(3.0))
+                    .top(px(track_y_start))
                     .right(px(1.0))
-                    .bottom(px(if both_axes { 13.0 } else { 3.0 }))
+                    .bottom(px(track_y_end))
                     .w(px(11.0))
+                    .overflow_hidden()
                     .cursor_pointer()
                     .on_hover(move |hovered, window, cx| {
                         int_y_hover.update(cx, |s, _| {
@@ -644,8 +704,9 @@ impl RenderOnce for ScrollArea {
                         MouseButton::Left,
                         move |event: &MouseDownEvent, window, cx| {
                             if let Some(vp) = *vp_for_y.borrow() {
-                                let local_y =
-                                    f32::from(event.position.y) - f32::from(vp.origin.y) - 3.0;
+                                let local_y = f32::from(event.position.y)
+                                    - f32::from(vp.origin.y)
+                                    - track_y_start;
                                 if local_y < thumb_y_off || local_y > thumb_y_off + thumb_h {
                                     let dir = if local_y < thumb_y_off { -1.0 } else { 1.0 };
                                     let t = motion_now(cx);
@@ -714,10 +775,11 @@ impl RenderOnce for ScrollArea {
                     ))
                     .test_support()
                     .absolute()
-                    .left(px(3.0))
-                    .right(px(if both_axes { 13.0 } else { 3.0 }))
+                    .left(px(track_x_start))
+                    .right(px(track_x_end))
                     .bottom(px(1.0))
                     .h(px(11.0))
+                    .overflow_hidden()
                     .cursor_pointer()
                     .on_hover(move |hovered, window, cx| {
                         int_x_hover.update(cx, |s, _| {
@@ -729,8 +791,9 @@ impl RenderOnce for ScrollArea {
                         MouseButton::Left,
                         move |event: &MouseDownEvent, window, cx| {
                             if let Some(vp) = *vp_for_x.borrow() {
-                                let local_x =
-                                    f32::from(event.position.x) - f32::from(vp.origin.x) - 3.0;
+                                let local_x = f32::from(event.position.x)
+                                    - f32::from(vp.origin.x)
+                                    - track_x_start;
                                 if local_x < thumb_x_off || local_x > thumb_x_off + thumb_w {
                                     let dir = if local_x < thumb_x_off { -1.0 } else { 1.0 };
                                     let t = motion_now(cx);
@@ -816,5 +879,12 @@ mod tests {
         let (top_end, bot_end) = scroll_area_edge_fades(300.0, 300.0, 28.0);
         assert!((top_end - 28.0).abs() < 1e-4);
         assert!(bot_end.abs() < 1e-4);
+    }
+
+    #[test]
+    fn scroll_area_track_inset_clears_rounded_corners() {
+        assert!((scroll_area_track_inset(0.0) - 3.0).abs() < 1e-4);
+        assert!((scroll_area_track_inset(18.0) - 18.0).abs() < 1e-4);
+        assert!((scroll_area_track_inset(34.0) - 34.0).abs() < 1e-4);
     }
 }

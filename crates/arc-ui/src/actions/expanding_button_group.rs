@@ -388,8 +388,8 @@ impl RenderOnce for ExpandingButtonGroup {
                 (bg, fg, fg)
             } else if show_done && !is_danger {
                 let bg = oklab_mix(
-                    colors.surface,
                     colors.success,
+                    colors.surface,
                     if dark { 0.14 } else { 0.10 },
                 );
                 let fg = if is_expanded {
@@ -400,8 +400,8 @@ impl RenderOnce for ExpandingButtonGroup {
                 (bg, fg, colors.success)
             } else if is_expanded && is_danger {
                 let bg = oklab_mix(
-                    colors.surface,
                     colors.danger,
+                    colors.surface,
                     if dark { 0.14 } else { 0.10 },
                 );
                 (bg, colors.danger, colors.danger)
@@ -482,7 +482,6 @@ impl RenderOnce for ExpandingButtonGroup {
 
             let btn = BaseButton::new(btn_id)
                 .disabled(is_disabled)
-                .selected(is_expanded)
                 .accessibility_label(item.label.clone())
                 .on_click(move |_, window, cx| {
                     if is_disabled {

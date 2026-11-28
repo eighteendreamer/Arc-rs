@@ -215,7 +215,6 @@ impl Render for DrawerStory {
         let preview = div()
             .flex()
             .flex_col()
-            .gap(Spacing::S4)
             .p(Spacing::S5)
             .rounded(Radii::PANEL)
             .bg(colors.surface_raised)

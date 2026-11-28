@@ -4,6 +4,8 @@ members = [
     "crates/arc-tokens",
     "crates/arc-motion",
     "crates/arc-ui",
+    "crates/arc-flow-core",
+    "crates/arc-flow",
     "apps/arc-gallery",
 ]
 

@@ -305,7 +305,7 @@ impl RenderOnce for RadioCards {
             let card_bg = if off {
                 colors.surface_muted
             } else {
-                oklab_mix(colors.surface, checked_bg, surface_p.clamp(0.0, 1.0))
+                oklab_mix(checked_bg, colors.surface, surface_p.clamp(0.0, 1.0))
             };
 
             let indicator = canvas(

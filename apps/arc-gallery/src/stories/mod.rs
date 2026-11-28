@@ -11,13 +11,20 @@ pub mod animated_counter;
 pub mod avatar;
 pub mod avatar_group;
 pub mod badge;
+pub mod billing_toggle;
 pub mod bottom_sheet;
 pub mod breadcrumb;
 pub mod button;
 pub mod button_group;
+pub mod calendar;
 pub mod checkbox;
+pub mod chip_group;
+pub mod color_picker;
+pub mod combobox;
 pub mod context_menu;
 pub mod copy_button;
+pub mod date_picker;
+pub mod date_range_picker;
 pub mod dialog;
 pub mod drawer;
 pub mod dropdown_menu;
@@ -25,32 +32,54 @@ pub mod elastic_slider;
 pub mod expandable_card;
 pub mod expandable_text;
 pub mod expanding_button_group;
+pub mod expanding_search;
+pub mod file_dropzone;
 pub mod floating_button_group;
+pub mod flow_canvas;
 pub mod hover_card;
 pub mod icon_morph;
 pub mod in_view_title;
+pub mod inline_edit;
 pub mod input;
+pub mod mention_input;
+pub mod money_input;
+pub mod morph_select;
+pub mod multi_select;
+pub mod number_field;
 pub mod p0_motion;
 pub mod pagination;
 pub mod password_field;
+pub mod password_strength;
+pub mod phone_input;
 pub mod popover;
 pub mod progress;
 pub mod radio_cards;
 pub mod radio_group;
+pub mod range_histogram_slider;
+pub mod rating;
 pub mod resizable_panels;
+pub mod rich_text_editor;
+pub mod ruler_slider;
 pub mod scroll_area;
+pub mod scrub_input;
 pub mod search_field;
 pub mod segmented_control;
+pub mod select;
+pub mod shortcut_recorder;
+pub mod signature_pad;
 pub mod skeleton;
+pub mod slider;
 pub mod slot_text;
 pub mod split_button;
 pub mod switch;
 pub mod tabs;
+pub mod tag_input;
 pub mod text_morph;
 pub mod text_reveal;
 pub mod text_shimmer;
 pub mod textarea;
 pub mod theme_switch;
+pub mod time_picker;
 pub mod toast;
 pub mod toast_stack;
 pub mod toggle_group;
@@ -95,6 +124,7 @@ pub enum StoryId {
     TextShimmer,
     TextMorph,
     InViewTitle,
+    FlowCanvas,
     Tooltip,
     Popover,
     HoverCard,
@@ -112,6 +142,34 @@ pub enum StoryId {
     FloatingButtonGroup,
     ExpandingButtonGroup,
     Toast,
+    Select,
+    Combobox,
+    MultiSelect,
+    MorphSelect,
+    TagInput,
+    ChipGroup,
+    NumberField,
+    ScrubInput,
+    MoneyInput,
+    PhoneInput,
+    MentionInput,
+    PasswordStrength,
+    ExpandingSearch,
+    InlineEdit,
+    DateRangePicker,
+    TimePicker,
+    DatePicker,
+    Calendar,
+    Rating,
+    RulerSlider,
+    RangeHistogramSlider,
+    Slider,
+    ShortcutRecorder,
+    FileDropzone,
+    SignaturePad,
+    ColorPicker,
+    BillingToggle,
+    RichTextEditor,
 }
 
 impl StoryId {
@@ -152,6 +210,7 @@ impl StoryId {
         StoryId::TextShimmer,
         StoryId::TextMorph,
         StoryId::InViewTitle,
+        StoryId::FlowCanvas,
         StoryId::Tooltip,
         StoryId::Popover,
         StoryId::HoverCard,
@@ -169,6 +228,34 @@ impl StoryId {
         StoryId::FloatingButtonGroup,
         StoryId::ExpandingButtonGroup,
         StoryId::Toast,
+        StoryId::Select,
+        StoryId::Combobox,
+        StoryId::MultiSelect,
+        StoryId::MorphSelect,
+        StoryId::TagInput,
+        StoryId::ChipGroup,
+        StoryId::NumberField,
+        StoryId::ScrubInput,
+        StoryId::MoneyInput,
+        StoryId::PhoneInput,
+        StoryId::MentionInput,
+        StoryId::PasswordStrength,
+        StoryId::ExpandingSearch,
+        StoryId::InlineEdit,
+        StoryId::DateRangePicker,
+        StoryId::TimePicker,
+        StoryId::DatePicker,
+        StoryId::Calendar,
+        StoryId::Rating,
+        StoryId::RulerSlider,
+        StoryId::RangeHistogramSlider,
+        StoryId::Slider,
+        StoryId::ShortcutRecorder,
+        StoryId::FileDropzone,
+        StoryId::SignaturePad,
+        StoryId::ColorPicker,
+        StoryId::BillingToggle,
+        StoryId::RichTextEditor,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -209,6 +296,7 @@ impl StoryId {
             Self::TextShimmer => "story-text-shimmer",
             Self::TextMorph => "story-text-morph",
             Self::InViewTitle => "story-in-view-title",
+            Self::FlowCanvas => "story-flow-canvas-page",
             Self::Tooltip => "story-tooltip",
             Self::Popover => "story-popover",
             Self::HoverCard => "story-hover-card",
@@ -226,6 +314,34 @@ impl StoryId {
             Self::FloatingButtonGroup => "story-floating-button-group",
             Self::ExpandingButtonGroup => "story-expanding-button-group",
             Self::Toast => "story-toast",
+            Self::Select => "story-select",
+            Self::Combobox => "story-combobox",
+            Self::MultiSelect => "story-multi-select",
+            Self::MorphSelect => "story-morph-select",
+            Self::TagInput => "story-tag-input",
+            Self::ChipGroup => "story-chip-group",
+            Self::NumberField => "story-number-field",
+            Self::ScrubInput => "story-scrub-input",
+            Self::MoneyInput => "story-money-input",
+            Self::PhoneInput => "story-phone-input",
+            Self::MentionInput => "story-mention_input",
+            Self::PasswordStrength => "story-password_strength",
+            Self::ExpandingSearch => "story-expanding_search",
+            Self::InlineEdit => "story-inline_edit",
+            Self::DateRangePicker => "story-date_range_picker",
+            Self::TimePicker => "story-time_picker",
+            Self::DatePicker => "story-date_picker",
+            Self::Calendar => "story-calendar",
+            Self::Rating => "story-rating",
+            Self::RulerSlider => "story-ruler_slider",
+            Self::RangeHistogramSlider => "story-range_histogram_slider",
+            Self::Slider => "story-slider",
+            Self::ShortcutRecorder => "story-shortcut-recorder",
+            Self::FileDropzone => "story-file-dropzone",
+            Self::SignaturePad => "story-signature-pad",
+            Self::ColorPicker => "story-color-picker",
+            Self::BillingToggle => "story-billing-toggle",
+            Self::RichTextEditor => "story-rich-text-editor",
         }
     }
 
@@ -267,6 +383,7 @@ impl StoryId {
             Self::TextShimmer => "P2",
             Self::TextMorph => "P2",
             Self::InViewTitle => "P2",
+            Self::FlowCanvas => "Flow",
             Self::Tooltip => "P3",
             Self::Popover => "P3",
             Self::HoverCard => "P3",
@@ -284,6 +401,34 @@ impl StoryId {
             Self::FloatingButtonGroup => "P3",
             Self::ExpandingButtonGroup => "P3",
             Self::Toast => "P3",
+            Self::Select => "P4",
+            Self::Combobox => "P4",
+            Self::MultiSelect => "P4",
+            Self::MorphSelect => "P4",
+            Self::TagInput => "P4",
+            Self::ChipGroup => "P4",
+            Self::NumberField => "P4",
+            Self::ScrubInput => "P4",
+            Self::MoneyInput => "P4",
+            Self::PhoneInput => "P4",
+            Self::MentionInput => "P4",
+            Self::PasswordStrength => "P4",
+            Self::ExpandingSearch => "P4",
+            Self::InlineEdit => "P4",
+            Self::DateRangePicker => "P4",
+            Self::TimePicker => "P4",
+            Self::DatePicker => "P4",
+            Self::Calendar => "P4",
+            Self::Rating => "P4",
+            Self::RulerSlider => "P4",
+            Self::RangeHistogramSlider => "P4",
+            Self::Slider => "P4",
+            Self::ShortcutRecorder => "P4",
+            Self::FileDropzone => "P4",
+            Self::SignaturePad => "P4",
+            Self::ColorPicker => "P4",
+            Self::BillingToggle => "P4",
+            Self::RichTextEditor => "P4",
         }
     }
 
@@ -327,6 +472,7 @@ impl StoryId {
             Self::TextShimmer => locale.text("状态扫光 Text shimmer", "Text shimmer"),
             Self::TextMorph => locale.text("文字形变 Text morph", "Text morph"),
             Self::InViewTitle => locale.text("入场标题 In-view title", "In-view title"),
+            Self::FlowCanvas => locale.text("工作流画布 Flow canvas", "Flow canvas"),
             Self::Tooltip => locale.text("工具提示 Tooltip", "Tooltip"),
             Self::Popover => locale.text("弹出面板 Popover", "Popover"),
             Self::HoverCard => locale.text("悬停卡片 Hover card", "Hover card"),
@@ -355,6 +501,45 @@ impl StoryId {
                 "Expanding button group",
             ),
             Self::Toast => locale.text("独立通知卡片 Toast", "Toast"),
+            Self::Select => locale.text("下拉选择器 Select", "Select"),
+            Self::Combobox => locale.text("可搜索下拉框 Combobox", "Combobox"),
+            Self::MultiSelect => locale.text("多选标签选择器 Multi-select", "Multi-select"),
+            Self::MorphSelect => locale.text("形变选择器 Morph select", "Morph select"),
+            Self::TagInput => locale.text("标签输入框 Tag input", "Tag input"),
+            Self::ChipGroup => locale.text("可筛选标签胶囊组 Chip group", "Chip group"),
+            Self::NumberField => locale.text("步进数字输入框 Number field", "Number field"),
+            Self::ScrubInput => locale.text("拖拽搓动数值框 Scrub input", "Scrub input"),
+            Self::MoneyInput => locale.text("多币种金额输入框 Money input", "Money input"),
+            Self::PhoneInput => locale.text("电话号码输入框 Phone input", "Phone input"),
+            Self::MentionInput => locale.text("提及输入框 Mention input", "Mention input"),
+            Self::PasswordStrength => {
+                locale.text("密码强度 Password strength", "Password strength")
+            }
+            Self::ExpandingSearch => locale.text("展开式搜索 Expanding search", "Expanding search"),
+            Self::InlineEdit => locale.text("就地编辑 Inline edit", "Inline edit"),
+            Self::DateRangePicker => {
+                locale.text("日期区间选择器 Date range picker", "Date range picker")
+            }
+            Self::TimePicker => locale.text("时间选择器 Time picker", "Time picker"),
+            Self::DatePicker => locale.text("日期选择器 Date picker", "Date picker"),
+            Self::Calendar => locale.text("日历 Calendar", "Calendar"),
+            Self::Rating => locale.text("评分 Rating", "Rating"),
+            Self::RulerSlider => locale.text("标尺滑块 Ruler slider", "Ruler slider"),
+            Self::RangeHistogramSlider => locale.text(
+                "直方图区间滑块 Range histogram slider",
+                "Range histogram slider",
+            ),
+            Self::Slider => locale.text("滑块 Slider", "Slider"),
+            Self::ShortcutRecorder => {
+                locale.text("快捷键录制 Shortcut recorder", "Shortcut recorder")
+            }
+            Self::FileDropzone => locale.text("文件拖拽上传区 File dropzone", "File dropzone"),
+            Self::SignaturePad => locale.text("手写签名板 Signature pad", "Signature pad"),
+            Self::ColorPicker => locale.text("取色器 Color picker", "Color picker"),
+            Self::BillingToggle => locale.text("计费周期切换 Billing toggle", "Billing toggle"),
+            Self::RichTextEditor => {
+                locale.text("富文本编辑器 Rich text editor", "Rich text editor")
+            }
         }
     }
 
@@ -504,6 +689,10 @@ impl StoryId {
                 "入场标题：滚动到 45% 可见时按 5 种方式揭示一次。",
                 "In-view title: reveals once at 45% visibility in five styles.",
             ),
+            Self::FlowCanvas => locale.text(
+                "工作流画布（arc-flow F3）：平移缩放、选择与框选、拖拽吸附、连线校验与重新连接、剪贴板与撤销。",
+                "Flow canvas (arc-flow F3): pan and zoom, selection, snapping drag, validated connect and reconnect, clipboard and undo.",
+            ),
             Self::Tooltip => locale.text(
                 "工具提示：悬停 250ms 浮起，相邻触发器共享 300ms 预热窗口。",
                 "Tooltip: lifts after a 250ms hover; neighbours share a 300ms warm window.",
@@ -571,6 +760,118 @@ impl StoryId {
             Self::Toast => locale.text(
                 "独立通知卡片：120ms 手绘对勾徽章、HeightFrame 高度弹簧变形与双向滑动抛掷关闭。",
                 "Standalone toast: 120ms drawn-check badge, HeightFrame smooth height morph, and bidirectional swipe-to-throw dismissal.",
+            ),
+            Self::Select => locale.text(
+                "下拉选择器：方向性文本滚轮 (valueRoll)、180° 尖角弹簧旋转与 40ms 延迟对勾浮现。",
+                "Select: directional valueRoll label transition, 180° snappy chevron, and 40ms delayed check indicator.",
+            ),
+            Self::Combobox => locale.text(
+                "可搜索下拉框：关键词过滤、AutoHeight 弹簧高度跟随、静音占位保留与选中落位。",
+                "Combobox: keyword filtering, AutoHeight spring listbox, muted placeholder retention, and settled label rise.",
+            ),
+            Self::MultiSelect => locale.text(
+                "多选标签选择器：spring.smooth 胶囊槽位伸缩、方向性 +N 溢出滚轮与手绘勾选动画。",
+                "Multi-select: spring.smooth chip slots, directional +N count roll, and self-drawing option checkmarks.",
+            ),
+            Self::MorphSelect => locale.text(
+                "形变选择器：触发器原地膨胀为选项面板、跨分组滑行高亮与选中项腾空飞入顶盖。",
+                "Morph select: trigger grows into the options surface with a gliding highlight and lifted label flight.",
+            ),
+            Self::TagInput => locale.text(
+                "标签输入框：两步退格选中环滑行、重复标签缩放脉冲与折行高度弹簧。",
+                "Tag input: gliding selection ring, two-step Backspace removal, duplicate pulse, and wrapped row height spring.",
+            ),
+            Self::ChipGroup => locale.text(
+                "可筛选标签胶囊组：18px 联动勾选槽位手绘、+N more 错层展开与 HeightFrame 高度弹簧。",
+                "Chip group: 18px coupled check-slot growth, +N more staggered reveal, and HeightFrame row spring.",
+            ),
+            Self::NumberField => locale.text(
+                "步进数字输入框：按位值里程表滚轮、标签拖拽 10px 橡胶阻力与边界吃力回弹。",
+                "Number field: place-value odometer wheels, label scrubbing with 10px rubber resistance, and limit strain.",
+            ),
+            Self::ScrubInput => locale.text(
+                "拖拽搓动数值框：四则运算表达式解析、多单位循环、比例轨道填充与 12px 外壳越界拉伸。",
+                "Scrub input: arithmetic expression evaluation, unit cycling, proportion fill track, and 12px shell rubber strain.",
+            ),
+            Self::MoneyInput => locale.text(
+                "多币种金额输入框：幽灵分位预占位、按位值翻滚、8 币种菜单与快捷加额胶囊。",
+                "Money input: ghost cent placeholders, place-value digit rolls, 8-currency switcher, and quick-add chips.",
+            ),
+            Self::PhoneInput => locale.text(
+                "电话号码输入框：国家面板变形展开、实时分组与形状引导、国际粘贴自动识别、E.164 输出。",
+                "Phone input: morphing country panel, live grouping with a shape guide, international paste parsing, and E.164 output.",
+            ),
+            Self::Slider => locale.text(
+                "滑块：1:1 拖拽、橡皮筋越界、释放动量步进、按压轨道滑移与里程表气泡。",
+                "Slider: 1:1 drag, rubber limits, momentum stepping, pressed-track glide, and an odometer bubble.",
+            ),
+            Self::RangeHistogramSlider => locale.text(
+                "直方图区间滑块：柱条点亮裁切、柱边缘吸附、动量单柱步进、逐柱键盘行走。",
+                "Range histogram slider: lit bar clipping, bin-edge snapping, one-bar momentum, and bar-by-bar keyboard.",
+            ),
+            Self::RulerSlider => locale.text(
+                "标尺滑块：刻度带惯性滑动、点击滑移、逐位滚动读数与触控板横滚。",
+                "Ruler slider: inertial tick tape, tap glide, per-digit rolling readout, and trackpad scroll.",
+            ),
+            Self::Rating => locale.text(
+                "评分：三层星形扫入、错峰弹跳波、洗刷预览与词语滚动读数。",
+                "Rating: three-layer star sweeps, staggered pop wave, scrub preview, and a rolling word readout.",
+            ),
+            Self::Calendar => locale.text(
+                "日历：月份条带滑动、选中圆盘直线滑移、键盘网格导航与 Today。",
+                "Calendar: sliding month strip, straight-line disc glide, keyboard grid nav, and Today.",
+            ),
+            Self::DatePicker => locale.text(
+                "日期选择器：触发器 + 弹层、按部分滚动读数、Calendar 集成与 Clear 页脚。",
+                "Date picker: trigger + popover, per-part rolling readout, Calendar integration, and a Clear footer.",
+            ),
+            Self::TimePicker => locale.text(
+                "时间选择器：固定刻度列表、表盘滚动读数、循环高亮与 12h/24h 格式。",
+                "Time picker: fixed tick list, clock-face rolling readout, wrapping highlight, and 12h/24h formats.",
+            ),
+            Self::DateRangePicker => locale.text(
+                "日期区间选择器：快捷区间栏 + 双月网格、区间条拉伸、端点滑移与两次点击应用。",
+                "Date range picker: preset rail + two month grids, stretching range bars, gliding endpoints, two-click apply.",
+            ),
+            Self::InlineEdit => locale.text(
+                "就地编辑：同尺寸切换输入态、乐观保存对勾、失败回滚与校验揭示。",
+                "Inline edit: same-metric edit switch, optimistic saved check, failed rollback, and inline validation.",
+            ),
+            Self::ExpandingSearch => locale.text(
+                "展开式搜索：图标按钮变形为搜索框、分组结果与键盘遍历。",
+                "Expanding search: icon button morphs into a grouped search field with keyboard traversal.",
+            ),
+            Self::PasswordStrength => locale.text(
+                "密码强度：四段强度计、规则错峰打勾、滚动剩余计数与单眼形变。",
+                "Password strength: four meter segments, staggered rule checks, rolling counts, and a one-eye morph.",
+            ),
+            Self::MentionInput => locale.text(
+                "提及输入框：@/# 触发、排序建议、原子提及调和与值结构输出。",
+                "Mention input: @/# triggers, ranked suggestions, atomic mention reconciliation, structured output.",
+            ),
+            Self::ShortcutRecorder => locale.text(
+                "快捷键录制：冲突确认、系统保留组合提醒、平台键帽格式化与裸键拦截。",
+                "Shortcut recorder: conflict confirmation, reserved-combo warning, platform key caps, and bare-key guard.",
+            ),
+            Self::FileDropzone => locale.text(
+                "文件拖拽上传区：多状态文件行、进度条、数量上限与去重过滤。",
+                "File dropzone: staged file rows with upload progress, caps, and duplicate filtering.",
+            ),
+            Self::SignaturePad => locale.text(
+                "手写签名板：速度可变笔宽轮廓、三色三宽工具栏、60 步撤销重做、笔迹回放与 SVG 导出。",
+                "Signature pad: speed-thinned stroke outlines, 3 inks/widths, 60-step undo/redo, replay, and SVG export.",
+            ),
+            Self::ColorPicker => locale.text(
+                "取色器：2D 饱和度明度画布、色相/透明度滑块、四格式 TextMorph 读数、WCAG 对比度与色板保存。",
+                "Color picker: 2D saturation-brightness canvas, hue/alpha sliders, 4-format TextMorph readout, WCAG contrast, and swatches.",
+            ),
+            Self::BillingToggle => locale.text(
+                "计费周期切换：0.34s 临界阻尼滑行胶囊、省钱徽章语义着色与 AnimatedCounter 联动报价。",
+                "Billing toggle: 0.34s critically damped gliding pill, semantic savings badge, and AnimatedCounter price roll.",
+            ),
+            Self::RichTextEditor => locale.text(
+                "富文本编辑器：Markdown/HTML 双向转换、格式与链接双面工具栏、/ 斜杠块菜单与 300 步历史栈。",
+                "Rich text editor: bilateral Markdown/HTML conversion, 2-face format/link toolbar, / slash block menu, and 300-step undo/redo.",
             ),
         }
     }
