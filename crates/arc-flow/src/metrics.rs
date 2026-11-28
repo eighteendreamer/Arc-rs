@@ -52,3 +52,15 @@ pub const MARQUEE_FILL_ALPHA: f32 = 0.08;
 pub const PORT_TARGET_SCALE: f32 = 1.4;
 /// 边命中容差（屏幕 px）：在细线两侧各留出可点击的余量。
 pub const EDGE_HIT_RADIUS: f32 = 6.0;
+/// 对齐参考线吸附容差（屏幕 px）。
+pub const ALIGN_SNAP_RADIUS: f32 = 6.0;
+/// 参考线线宽（屏幕 px）。
+pub const GUIDE_WIDTH: f32 = 1.0;
+/// 小地图框尺寸与距画布边缘的距离（屏幕 px）。
+pub const MINIMAP_WIDTH: f32 = 200.0;
+pub const MINIMAP_HEIGHT: f32 = 140.0;
+pub const OVERLAY_MARGIN: f32 = 12.0;
+/// 小地图内容四周的留白（世界 px）。
+pub const MINIMAP_PADDING: f32 = 40.0;
+/// 小地图中当前视口框的不透明度。
+pub const MINIMAP_VIEW_FILL_ALPHA: f32 = 0.10;

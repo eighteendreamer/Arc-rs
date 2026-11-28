@@ -7,6 +7,7 @@
 //!
 //! 分层约定：`arc-flow-core` → `arc-flow`（GPUI 视图，后续阶段）→ `arc-gallery`。
 
+pub mod align;
 pub mod clipboard;
 pub mod edge;
 pub mod edge_path;
@@ -14,6 +15,7 @@ pub mod geometry;
 pub mod graph;
 pub mod history;
 pub mod ids;
+pub mod minimap;
 pub mod node;
 pub mod op;
 pub mod port;
@@ -21,6 +23,7 @@ pub mod spatial;
 pub mod validate;
 pub mod viewport;
 
+pub use align::{AlignSnap, Guide, align_snap};
 pub use clipboard::Clip;
 pub use edge::{Edge, EdgeShape, EdgeState, Marker};
 pub use edge_path::{EdgeGeometry, edge_geometry, port_anchor};
@@ -28,6 +31,7 @@ pub use geometry::{Rect, Size2, Vec2};
 pub use graph::{Graph, GraphError};
 pub use history::History;
 pub use ids::{EdgeId, NodeId, PortId};
+pub use minimap::MinimapTransform;
 pub use node::{Node, NodeStatus};
 pub use op::GraphOp;
 pub use port::{Port, PortDirection, PortScope, PortType, Side};

@@ -1,12 +1,17 @@
-//! 本地设计（arc-flow，无 Arc registry 条目）：F2 画布演示与文档页。
+//! 本地设计（arc-flow，无 Arc registry 条目）：画布演示与文档页（F2–F5）。
 //! 方案：`docs/flow/arc-flow-plan.md`。
 
 use arc_flow::FlowCanvas;
 use arc_flow::core::{
-    DefaultValidator, EdgeShape, EdgeState, Graph, GraphOp, NodeStatus, Size2, Vec2,
+    ConnectError, ConnectErrorCode, DefaultValidator, EdgeShape, EdgeState, Graph, GraphOp,
+    NodeStatus, Size2, Vec2,
 };
+use arc_motion::motion_now;
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
-use arc_ui::{Button, ButtonSize, ButtonVariant};
+use arc_ui::{
+    Button, ButtonSize, ButtonVariant, ToastOptions, ToastPosition, ToastStack, ToastStackStore,
+    ToastType,
+};
 use gpui_kit::{
     Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, prelude::*, px,
 };
@@ -15,16 +20,18 @@ use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, Key
 
 const FLOW_DOC: ComponentDoc = ComponentDoc {
     id: "flow-canvas",
-    stage: "F4",
+    stage: "F5",
     registry_id: "—（本地设计 / local design）",
     name: Bilingual::new("工作流画布 Flow canvas", "Flow canvas"),
     description: Bilingual::new(
-        "节点 / 工作流编辑器画布：平移缩放、点选与框选、拖拽与网格吸附、从端口拖线连接（即时校验）、拖动已连输入端重新连接、删除、剪贴板与撤销。数据与几何来自 `arc-flow-core`。",
-        "Node / workflow editor canvas: pan and zoom, click and marquee selection, drag with grid snap, port-to-port connect with live validation, reconnect by dragging an occupied input, delete, clipboard and undo. Data and geometry come from `arc-flow-core`.",
+        "节点 / 工作流编辑器画布：平移缩放、点选与框选、拖拽与网格吸附、从端口拖线连接（即时校验）、拖动已连输入端重新连接、删除、剪贴板与撤销、对齐参考线、小地图与控件栏。数据与几何来自 `arc-flow-core`。",
+        "Node / workflow editor canvas: pan and zoom, click and marquee selection, drag with grid snap, port-to-port connect with live validation, reconnect by dragging an occupied input, delete, clipboard and undo, alignment guides, minimap and controls. Data and geometry come from `arc-flow-core`.",
     ),
     preview_code: r#"let canvas = cx.new(|cx| {
     FlowCanvas::new("flow", graph, cx)
         .renderer("note", MyNoteRenderer)
+        .minimap(true)
+        .controls(true)
         .fit_on_mount()
 });"#,
     when_to_use: &[Bilingual::new(
@@ -45,6 +52,33 @@ let (_, inp, _) = g.add_node_with("tool", Vec2::new(260.0, 0.0), Size2::new(160.
 g.connect(out[0], inp[0])?;
 canvas.update(cx, |c, cx| c.update_graph(cx, |g| g.set_status(id, NodeStatus::Running)));"#,
     api_props: &[
+        ApiPropDoc {
+            name: ".minimap(bool) / .controls(bool)",
+            ty: "bool",
+            default: "false",
+            description: Bilingual::new(
+                "右下角小地图（点击或拖动移动视口）；左下角控件栏（放大、缩小、适配、锁定编辑）。",
+                "Bottom-right minimap (click or drag to move the view); bottom-left controls (zoom in, zoom out, fit, lock editing).",
+            ),
+        },
+        ApiPropDoc {
+            name: ".align_guides(bool)",
+            ty: "bool",
+            default: "true",
+            description: Bilingual::new(
+                "拖动节点时与其他节点的边线、中线对齐（6 px 内吸附）并画参考线。",
+                "Snaps dragged nodes to other nodes' edges and centres (within 6 px) and draws guides.",
+            ),
+        },
+        ApiPropDoc {
+            name: ".on_context_menu(|target, pos, window, cx| ..)",
+            ty: "ContextTarget",
+            default: "—",
+            description: Bilingual::new(
+                "右键回调，目标为 Pane / Node / Edge；菜单本身待 P3 context-menu 提供。",
+                "Right-click callback with a Pane / Node / Edge target; the menu itself comes with P3 context-menu.",
+            ),
+        },
         ApiPropDoc {
             name: "FlowCanvas::new(id, graph, cx)",
             ty: "SharedString, Graph",
@@ -310,21 +344,59 @@ pub fn stress_graph(cols: usize, rows: usize) -> Graph {
     g
 }
 
+/// 连线被拒绝时的提示文案。
+fn connect_error_text(err: &ConnectError) -> (&'static str, &'static str) {
+    match err.code {
+        ConnectErrorCode::WouldCreateCycle => ("会形成环", "Would create a cycle"),
+        ConnectErrorCode::PortFull => ("目标端口已占用", "Target port is full"),
+        ConnectErrorCode::TypeMismatch => ("端口类型不匹配", "Port types do not match"),
+        ConnectErrorCode::AlreadyConnected => ("已经连接过", "Already connected"),
+        ConnectErrorCode::SameNode => ("不能连到自身", "Cannot connect a node to itself"),
+        ConnectErrorCode::DirectionMismatch => (
+            "需要一个输出端和一个输入端",
+            "Needs one output and one input",
+        ),
+        _ => ("无法连接", "Cannot connect"),
+    }
+}
+
+fn make_canvas(
+    graph: Graph,
+    toasts: Entity<ToastStackStore>,
+    cx: &mut Context<FlowCanvasStory>,
+) -> Entity<FlowCanvas> {
+    cx.new(|cx| {
+        FlowCanvas::new("story-flow-canvas", graph, cx)
+            .validator(DefaultValidator::dag())
+            .snap_to_grid(Some(10.0))
+            .minimap(true)
+            .controls(true)
+            .fit_on_mount()
+            .on_connect_error(move |err, _, cx| {
+                let (zh, en) = connect_error_text(err);
+                let title = cx.arc_locale().text(zh, en);
+                let now = motion_now(cx);
+                toasts.update(cx, |s, cx| {
+                    s.toast(ToastOptions::new(title).kind(ToastType::Warning), now);
+                    cx.notify();
+                });
+            })
+    })
+}
+
 pub struct FlowCanvasStory {
     canvas: Entity<FlowCanvas>,
+    toasts: Entity<ToastStackStore>,
     stress: bool,
 }
 
 impl FlowCanvasStory {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        let canvas = cx.new(|cx| {
-            FlowCanvas::new("story-flow-canvas", demo_graph(), cx)
-                .validator(DefaultValidator::dag())
-                .snap_to_grid(Some(10.0))
-                .fit_on_mount()
-        });
+        let toasts = cx.new(|_| ToastStackStore::default());
+        let canvas = make_canvas(demo_graph(), toasts.clone(), cx);
         Self {
             canvas,
+            toasts,
             stress: false,
         }
     }
@@ -336,12 +408,7 @@ impl FlowCanvasStory {
         } else {
             demo_graph()
         };
-        self.canvas = cx.new(|cx| {
-            FlowCanvas::new("story-flow-canvas", graph, cx)
-                .validator(DefaultValidator::dag())
-                .snap_to_grid(Some(10.0))
-                .fit_on_mount()
-        });
+        self.canvas = make_canvas(graph, self.toasts.clone(), cx);
         let _ = window;
         cx.notify();
     }
@@ -355,8 +422,6 @@ impl Render for FlowCanvasStory {
         let total = self.canvas.read(cx).graph().node_count();
         let zoom = self.canvas.read(cx).viewport().zoom;
         let canvas = self.canvas.clone();
-        let canvas_zoom_in = self.canvas.clone();
-        let canvas_zoom_out = self.canvas.clone();
         let toolbar = div()
             .flex()
             .flex_wrap()
@@ -369,24 +434,6 @@ impl Render for FlowCanvasStory {
                     .size(ButtonSize::Sm)
                     .on_click(move |_, window, cx| {
                         canvas.update(cx, |c, cx| c.fit_view(window, cx))
-                    }),
-            )
-            .child(
-                Button::new("story-flow-zoom-in")
-                    .label("+")
-                    .variant(ButtonVariant::Secondary)
-                    .size(ButtonSize::Sm)
-                    .on_click(move |_, window, cx| {
-                        canvas_zoom_in.update(cx, |c, cx| c.zoom_by(1.2, window, cx))
-                    }),
-            )
-            .child(
-                Button::new("story-flow-zoom-out")
-                    .label("−")
-                    .variant(ButtonVariant::Secondary)
-                    .size(ButtonSize::Sm)
-                    .on_click(move |_, window, cx| {
-                        canvas_zoom_out.update(cx, |c, cx| c.zoom_by(1.0 / 1.2, window, cx))
                     }),
             )
             .child(
@@ -427,7 +474,14 @@ impl Render for FlowCanvasStory {
                     .border_1()
                     .border_color(colors.border)
                     .overflow_hidden()
-                    .child(self.canvas.clone()),
+                    .relative()
+                    .child(self.canvas.clone())
+                    .child(
+                        ToastStack::new("story-flow-toasts", self.toasts.clone())
+                            .contained(true)
+                            .position(ToastPosition::BottomCenter)
+                            .visible_toasts(3),
+                    ),
             );
         ComponentDocPage::new(&FLOW_DOC, preview)
     }

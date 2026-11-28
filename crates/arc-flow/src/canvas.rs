@@ -1,5 +1,6 @@
 //! `FlowCanvas`：视口（平移 / 滚轮与捏合缩放 / 适配）、分层渲染与视口裁剪（F2），
-//! 选择、框选、拖拽、吸附、连线与重新连接、删除、剪贴板、撤销与快捷键（F3）。
+//! 选择、框选、拖拽、吸附、连线与重新连接、删除、剪贴板、撤销与快捷键（F3），
+//! 边命中与选中（F4），对齐参考线、小地图、控件栏、锁定与右键菜单回调（F5）。
 //!
 //! 节点内控件若不希望触发拖拽，在其上 `on_mouse_down(.., |_, _, cx| cx.stop_propagation())`
 //! （等价于 xyflow 的 `nodrag`）；键盘快捷键只在画布本身持有焦点时生效，不会抢节点内输入框的按键。
@@ -11,16 +12,19 @@ use std::sync::Arc;
 
 use arc_flow_core::edge_path::{infer_target_side, path_between};
 use arc_flow_core::{
-    Clip, ConnectError, ConnectionValidator, DefaultValidator, Edge, EdgeGeometry, EdgeId,
-    EdgeShape, EdgeState, Graph, GraphOp, History, Marker, NodeId, PortDirection, PortId, Rect,
-    Size2, SpatialGrid, Vec2, Viewport, edge_geometry, port_anchor,
+    AlignSnap, Clip, ConnectError, ConnectionValidator, DefaultValidator, Edge, EdgeGeometry,
+    EdgeId, EdgeShape, EdgeState, Graph, GraphOp, Guide, History, Marker, MinimapTransform, NodeId,
+    PortDirection, PortId, Rect, Size2, SpatialGrid, Vec2, Viewport, align_snap, edge_geometry,
+    port_anchor,
 };
 use arc_tokens::{ActiveArcTheme as _, Radii, Spacing, Typography};
+use arc_ui::{Button, ButtonSize, ButtonVariant};
 use gpui_kit::{
     App, BorderStyle, Bounds, Context, Corners, Edges, ElementId, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, ParentElement, PinchEvent, Pixels, Render, Role, ScrollDelta, ScrollEvent,
-    SharedString, Styled, TestSupportExt as _, Window, canvas, div, prelude::*, px, quad, size,
+    SharedString, Styled, TestSupportExt as _, Window, assets::IconName, canvas, div, prelude::*,
+    px, quad, size,
 };
 
 use crate::metrics::*;
@@ -82,6 +86,14 @@ enum Drag {
         start: Vec2,
         origins: Vec<(NodeId, Vec2)>,
         moved: bool,
+        /// 拖动开始时被拖节点的世界包围盒（首次移动时计算），用于对齐。
+        base: Option<Rect>,
+    },
+    /// 在小地图上按住拖动：视口中心跟随指针。变换在按下时冻结，
+    /// 否则视口移动会改变小地图的内容范围，指针下的世界点随之漂移。
+    Minimap {
+        transform: MinimapTransform,
+        origin: Vec2,
     },
     Marquee {
         start: Vec2,
@@ -93,6 +105,16 @@ enum Drag {
 
 type ViewportHandler = Rc<dyn Fn(&Viewport, &mut Window, &mut App)>;
 type ConnectErrorHandler = Rc<dyn Fn(&ConnectError, &mut Window, &mut App)>;
+type ContextMenuHandler =
+    Rc<dyn Fn(&ContextTarget, gpui_kit::Point<Pixels>, &mut Window, &mut App)>;
+
+/// 右键菜单的目标。菜单本身由调用方用 arc-ui 的 context-menu（P3）渲染。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContextTarget {
+    Pane,
+    Node(NodeId),
+    Edge(EdgeId),
+}
 
 pub struct FlowCanvas {
     id: SharedString,
@@ -116,6 +138,12 @@ pub struct FlowCanvas {
     fit_pending: bool,
     on_viewport_change: Option<ViewportHandler>,
     on_connect_error: Option<ConnectErrorHandler>,
+    on_context_menu: Option<ContextMenuHandler>,
+    align_guides: bool,
+    guides: Vec<Guide>,
+    show_minimap: bool,
+    show_controls: bool,
+    interactive: bool,
     rendered_nodes: usize,
     rendered_edges: usize,
 }
@@ -150,6 +178,12 @@ impl FlowCanvas {
             fit_pending: false,
             on_viewport_change: None,
             on_connect_error: None,
+            on_context_menu: None,
+            align_guides: true,
+            guides: Vec::new(),
+            show_minimap: false,
+            show_controls: false,
+            interactive: true,
             rendered_nodes: 0,
             rendered_edges: 0,
         }
@@ -182,6 +216,33 @@ impl FlowCanvas {
     }
 
     /// 首次布局后自动适配视图。
+    /// 拖动节点时与其他节点的边线 / 中线对齐并画参考线（默认开启）。
+    pub fn align_guides(mut self, enabled: bool) -> Self {
+        self.align_guides = enabled;
+        self
+    }
+
+    /// 右下角小地图（点击或拖动可移动视口）。
+    pub fn minimap(mut self, show: bool) -> Self {
+        self.show_minimap = show;
+        self
+    }
+
+    /// 左下角控件栏：放大、缩小、适配视图、锁定编辑。
+    pub fn controls(mut self, show: bool) -> Self {
+        self.show_controls = show;
+        self
+    }
+
+    /// 右键回调：给出目标与窗口坐标，调用方据此弹出菜单。
+    pub fn on_context_menu(
+        mut self,
+        handler: impl Fn(&ContextTarget, gpui_kit::Point<Pixels>, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_context_menu = Some(Rc::new(handler));
+        self
+    }
+
     pub fn fit_on_mount(mut self) -> Self {
         self.fit_pending = true;
         self
@@ -290,6 +351,26 @@ impl FlowCanvas {
 
     pub fn last_connect_error(&self) -> Option<&ConnectError> {
         self.last_connect_error.as_ref()
+    }
+
+    /// 是否允许编辑（拖动、连线、删除、粘贴、选择）。锁定时仍可平移缩放。
+    pub fn interactive(&self) -> bool {
+        self.interactive
+    }
+
+    pub fn set_interactive(&mut self, interactive: bool, cx: &mut Context<Self>) {
+        self.interactive = interactive;
+        if !interactive {
+            self.selection.clear();
+            self.edge_selection.clear();
+            self.drag = None;
+        }
+        cx.notify();
+    }
+
+    /// 当前绘制中的对齐参考线（世界坐标）。
+    pub fn guides(&self) -> &[Guide] {
+        &self.guides
     }
 
     pub fn viewport(&self) -> Viewport {
@@ -459,6 +540,119 @@ impl FlowCanvas {
             .map(|(_, id)| id)
     }
 
+    /// `id` 是否是 `roots` 之一或其后代。
+    fn in_subtree(&self, id: NodeId, roots: &HashSet<NodeId>) -> bool {
+        let mut cur = Some(id);
+        while let Some(c) = cur {
+            if roots.contains(&c) {
+                return true;
+            }
+            cur = self.graph.node(c).and_then(|n| n.parent);
+        }
+        false
+    }
+
+    /// 被拖动的包围盒（已含增量）相对可见的其他节点的对齐吸附。
+    fn compute_align(&mut self, moving: Rect, roots: &HashSet<NodeId>) -> AlignSnap {
+        self.refresh_cache();
+        let tol = ALIGN_SNAP_RADIUS / self.viewport.zoom;
+        let area = match self.view_size() {
+            Some(v) => self.viewport.visible_world_rect(v),
+            None => moving.inflate(1024.0),
+        };
+        let others: Vec<Rect> = self
+            .cache
+            .nodes
+            .query(&area)
+            .into_iter()
+            .filter(|id| !self.in_subtree(*id, roots))
+            .filter_map(|id| self.graph.world_rect(id))
+            .collect();
+        align_snap(moving, &others, tol)
+    }
+
+    /// 小地图的坐标变换与其在画布内的左上角（屏幕坐标）。
+    fn minimap_transform(&self) -> Option<(MinimapTransform, Vec2)> {
+        let view = self.view_size()?;
+        let visible = self.viewport.visible_world_rect(view);
+        let content = self.graph.bounds().map_or(visible, |b| b.union(visible));
+        let t = MinimapTransform::new(
+            content,
+            Size2::new(MINIMAP_WIDTH, MINIMAP_HEIGHT),
+            MINIMAP_PADDING,
+        );
+        let origin = Vec2::new(
+            view.w - MINIMAP_WIDTH - OVERLAY_MARGIN,
+            view.h - MINIMAP_HEIGHT - OVERLAY_MARGIN,
+        );
+        Some((t, origin))
+    }
+
+    /// 把视口中心移到小地图上 `local`（画布坐标）对应的世界点。
+    fn center_from_minimap(
+        &mut self,
+        t: &MinimapTransform,
+        origin: Vec2,
+        local: Vec2,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let target = t.to_world(local.minus(origin));
+        let center = self.viewport.screen_to_world(self.view_center());
+        self.viewport
+            .pan_by(center.minus(target).scale(self.viewport.zoom));
+        self.viewport_changed(window, cx);
+    }
+
+    fn on_minimap_down(
+        &mut self,
+        ev: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        window.focus(&self.focus, cx);
+        let local = self.local(ev.position);
+        let Some((transform, origin)) = self.minimap_transform() else {
+            return;
+        };
+        self.center_from_minimap(&transform, origin, local, window, cx);
+        self.drag = Some(Drag::Minimap { transform, origin });
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn on_right_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+        let Some(handler) = self.on_context_menu.clone() else {
+            return;
+        };
+        let world = self.viewport.screen_to_world(self.local(ev.position));
+        let target = if let Some(n) = self.hit_node(world) {
+            ContextTarget::Node(n)
+        } else if let Some(e) = self.hit_edge(world, EDGE_HIT_RADIUS) {
+            ContextTarget::Edge(e)
+        } else {
+            ContextTarget::Pane
+        };
+        // 与桌面习惯一致：右键未选中的元素时先改为选中它。
+        if self.interactive {
+            match target {
+                ContextTarget::Node(n) if !self.selection.contains(&n) => {
+                    self.selection = HashSet::from([n]);
+                    self.edge_selection.clear();
+                }
+                ContextTarget::Edge(e) if !self.edge_selection.contains(&e) => {
+                    self.selection.clear();
+                    self.edge_selection = HashSet::from([e]);
+                }
+                _ => {}
+            }
+        }
+        cx.stop_propagation();
+        cx.notify();
+        handler(&target, ev.position, window, cx);
+    }
+
     /// 选中边的源端把手：返回 (边, 固定的目标端口)。
     fn hit_selected_edge_source(&self, world: Vec2) -> Option<(EdgeId, PortId)> {
         let r = PORT_HIT_RADIUS / self.viewport.zoom;
@@ -495,7 +689,14 @@ impl FlowCanvas {
         let world = self.viewport.screen_to_world(local);
         let additive = ev.modifiers.shift || ev.modifiers.secondary(cx) || ev.modifiers.control;
 
-        if let Some((edge, fixed)) = self.hit_selected_edge_source(world) {
+        if !self.interactive {
+            self.drag = Some(Drag::Pan {
+                last: ev.position,
+                start: local,
+                moved: false,
+                clear_on_click: false,
+            });
+        } else if let Some((edge, fixed)) = self.hit_selected_edge_source(world) {
             // 选中边的源端把手：固定目标端，拖动源端重新连接。
             self.drag = Some(Drag::Connect(ConnectDrag {
                 origin: fixed,
@@ -527,6 +728,7 @@ impl FlowCanvas {
                     start: local,
                     origins,
                     moved: false,
+                    base: None,
                 });
             }
         } else if let Some(edge) = self.hit_edge(world, EDGE_HIT_RADIUS) {
@@ -621,12 +823,34 @@ impl FlowCanvas {
                 start,
                 origins,
                 moved,
+                mut base,
             } => {
                 let moved = moved || local.distance(start) > DRAG_THRESHOLD;
                 if moved && let Some((_, first)) = origins.first() {
+                    if base.is_none() {
+                        // 首次移动前图里仍是原位置。
+                        base = origins
+                            .iter()
+                            .filter_map(|(id, _)| self.graph.world_rect(*id))
+                            .reduce(|a, b| a.union(b));
+                    }
                     let mut delta = local.minus(start).scale(1.0 / zoom);
                     if let Some(g) = self.snap_grid {
                         delta = first.plus(delta).snap(g).minus(*first);
+                    }
+                    self.guides.clear();
+                    if self.align_guides
+                        && let Some(b) = base
+                    {
+                        let roots: HashSet<NodeId> = origins.iter().map(|(id, _)| *id).collect();
+                        let moving = Rect {
+                            min: b.min.plus(delta),
+                            max: b.max.plus(delta),
+                        };
+                        let snap = self.compute_align(moving, &roots);
+                        // 参考线优先于网格：对齐的轴上取消网格取整。
+                        delta = delta.plus(Vec2::new(snap.dx, snap.dy));
+                        self.guides = snap.guides;
                     }
                     let moves = origins.iter().map(|(id, o)| (*id, o.plus(delta))).collect();
                     let _ = self.graph.apply(GraphOp::MoveNodes { moves });
@@ -636,7 +860,12 @@ impl FlowCanvas {
                     start,
                     origins,
                     moved,
+                    base,
                 }
+            }
+            Drag::Minimap { transform, origin } => {
+                self.center_from_minimap(&transform, origin, local, window, cx);
+                Drag::Minimap { transform, origin }
             }
             Drag::Marquee { start, base, .. } => {
                 let rect = Rect::from_corners(
@@ -694,7 +923,9 @@ impl FlowCanvas {
                     self.edge_selection.clear();
                 }
             }
+            Drag::Minimap { .. } => {}
             Drag::Nodes { origins, moved, .. } => {
+                self.guides.clear();
                 if moved {
                     self.history
                         .record(GraphOp::MoveNodes { moves: origins }, "移动节点", None);
@@ -828,6 +1059,23 @@ impl FlowCanvas {
         } else {
             NUDGE_STEP
         };
+        let editing = matches!(
+            k.key.as_str(),
+            "z" | "y"
+                | "a"
+                | "x"
+                | "v"
+                | "d"
+                | "backspace"
+                | "delete"
+                | "left"
+                | "right"
+                | "up"
+                | "down"
+        );
+        if !self.interactive && editing {
+            return;
+        }
         let mut handled = true;
         match k.key.as_str() {
             "=" | "+" if secondary => self.zoom_by(KEY_ZOOM_STEP, window, cx),
@@ -872,6 +1120,7 @@ impl FlowCanvas {
                     {
                         let _ = self.graph.apply(GraphOp::MoveNodes { moves: origins });
                     }
+                    self.guides.clear();
                 } else {
                     self.selection.clear();
                     self.edge_selection.clear();
@@ -1094,6 +1343,11 @@ impl Render for FlowCanvas {
         };
         let accent = colors.accent;
         let danger = colors.danger;
+        let guides: Vec<(Vec2, Vec2)> = self
+            .guides
+            .iter()
+            .map(|g| (vp.world_to_screen(g.from), vp.world_to_screen(g.to)))
+            .collect();
         let front_layer = canvas(
             |_, _, _| {},
             move |b, _, window, _| {
@@ -1126,6 +1380,19 @@ impl Render for FlowCanvas {
                         paint_port(b, &big, *t, port_fill, color, window);
                     }
                 }
+                for (a, c) in &guides {
+                    let r = Rect::from_corners(*a, *c).inflate(GUIDE_WIDTH * 0.5);
+                    window.paint_quad(gpui_kit::fill(
+                        Bounds {
+                            origin: gpui_kit::point(
+                                b.origin.x + px(r.min.x),
+                                b.origin.y + px(r.min.y),
+                            ),
+                            size: size(px(r.width()), px(r.height())),
+                        },
+                        accent,
+                    ));
+                }
                 if let Some(r) = marquee {
                     let origin =
                         gpui_kit::point(b.origin.x + px(r.min.x), b.origin.y + px(r.min.y));
@@ -1146,6 +1413,92 @@ impl Render for FlowCanvas {
         .absolute()
         .size_full();
 
+        // ---- 外围：小地图（右下）与控件栏（左下） ----
+        let minimap = self
+            .show_minimap
+            .then(|| self.minimap_transform())
+            .flatten()
+            .map(|(t, origin)| {
+                let rects: Vec<(Rect, bool)> = self
+                    .graph
+                    .node_ids()
+                    .iter()
+                    .filter_map(|id| {
+                        let r = self.graph.world_rect(*id)?;
+                        Some((t.rect_to_frame(&r), self.selection.contains(id)))
+                    })
+                    .collect();
+                let view_rect = t.rect_to_frame(&vp.visible_world_rect(view));
+                minimap_element(
+                    ElementId::Name(format!("{}-minimap", self.id).into()),
+                    origin,
+                    rects,
+                    view_rect,
+                    &colors,
+                    cx.listener(Self::on_minimap_down),
+                )
+            });
+        let controls = self.show_controls.then(|| {
+            let this = cx.entity().downgrade();
+            let id = self.id.clone();
+            let button = |key: &str, icon: IconName, label: &'static str| {
+                Button::new(ElementId::Name(format!("{id}-{key}").into()))
+                    .variant(ButtonVariant::Ghost)
+                    .size(ButtonSize::Sm)
+                    .icon(icon)
+                    .accessibility_label(label)
+            };
+            let act = |f: fn(&mut FlowCanvas, &mut Window, &mut Context<FlowCanvas>)| {
+                let this = this.clone();
+                move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {
+                    let _ = this.update(cx, |c, cx| f(c, window, cx));
+                }
+            };
+            div()
+                .id(ElementId::Name(format!("{}-controls", self.id).into()))
+                .absolute()
+                .left(px(OVERLAY_MARGIN))
+                .bottom(px(OVERLAY_MARGIN))
+                .flex()
+                .flex_col()
+                .gap(Spacing::S1)
+                .p(Spacing::S1)
+                .rounded(Radii::CONTROL)
+                .bg(colors.surface_raised)
+                .border_1()
+                .border_color(colors.border)
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(
+                    button("zoom-in", IconName::ZoomIn, "放大")
+                        .on_click(act(|c, w, cx| c.zoom_by(KEY_ZOOM_STEP, w, cx))),
+                )
+                .child(
+                    button("zoom-out", IconName::ZoomOut, "缩小")
+                        .on_click(act(|c, w, cx| c.zoom_by(1.0 / KEY_ZOOM_STEP, w, cx))),
+                )
+                .child(
+                    button("fit", IconName::Maximize, "适配视图")
+                        .on_click(act(|c, w, cx| c.fit_view(w, cx))),
+                )
+                .child(
+                    button(
+                        "lock",
+                        if self.interactive {
+                            IconName::LockOpen
+                        } else {
+                            IconName::Lock
+                        },
+                        if self.interactive {
+                            "锁定编辑"
+                        } else {
+                            "解锁编辑"
+                        },
+                    )
+                    .selected(!self.interactive)
+                    .on_click(act(|c, _, cx| c.set_interactive(!c.interactive, cx))),
+                )
+        });
+
         div()
             .id(self.id.clone())
             .test_support()
@@ -1161,6 +1514,7 @@ impl Render for FlowCanvas {
             })
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_left_down))
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::on_middle_down))
+            .on_mouse_down(MouseButton::Right, cx.listener(Self::on_right_down))
             .on_scroll(cx.listener(Self::on_scroll))
             .on_pinch(cx.listener(Self::on_pinch))
             .on_key_down(cx.listener(Self::on_key))
@@ -1168,7 +1522,63 @@ impl Render for FlowCanvas {
             .children(labels)
             .children(node_elements)
             .child(front_layer)
+            .children(minimap)
+            .children(controls)
     }
+}
+
+/// 小地图面板：节点块、当前视口框。坐标均为面板内的屏幕 px。
+fn minimap_element(
+    id: ElementId,
+    origin: Vec2,
+    rects: Vec<(Rect, bool)>,
+    view_rect: Rect,
+    colors: &arc_tokens::ArcColors,
+    on_down: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
+) -> gpui_kit::AnyElement {
+    let (node_fill, accent) = (colors.border_strong, colors.accent);
+    let to_bounds = |b: Bounds<Pixels>, r: &Rect| Bounds {
+        origin: gpui_kit::point(b.origin.x + px(r.min.x), b.origin.y + px(r.min.y)),
+        size: size(px(r.width().max(1.0)), px(r.height().max(1.0))),
+    };
+    div()
+        .id(id)
+        .test_support()
+        .role(Role::Group)
+        .aria_label(SharedString::from("Minimap"))
+        .absolute()
+        .left(px(origin.x))
+        .top(px(origin.y))
+        .w(px(MINIMAP_WIDTH))
+        .h(px(MINIMAP_HEIGHT))
+        .rounded(Radii::CONTROL)
+        .overflow_hidden()
+        .bg(colors.surface_raised)
+        .border_1()
+        .border_color(colors.border)
+        .on_mouse_down(MouseButton::Left, on_down)
+        .child(
+            canvas(
+                |_, _, _| {},
+                move |b, _, window, _| {
+                    for (r, selected) in &rects {
+                        let fill = if *selected { accent } else { node_fill };
+                        window.paint_quad(gpui_kit::fill(to_bounds(b, r), fill));
+                    }
+                    window.paint_quad(quad(
+                        to_bounds(b, &view_rect),
+                        Corners::default(),
+                        accent.opacity(MINIMAP_VIEW_FILL_ALPHA),
+                        Edges::all(px(1.0)),
+                        accent,
+                        BorderStyle::Solid,
+                    ));
+                },
+            )
+            .absolute()
+            .size_full(),
+        )
+        .into_any_element()
 }
 
 #[cfg(test)]
@@ -1705,6 +2115,175 @@ mod tests {
             assert_eq!(e.from, g.node(src).unwrap().outputs[0]);
             assert!(g.edges_of_port(g.node(llm).unwrap().outputs[0]).is_empty());
             assert_eq!(c.history().undo_label(), Some("重新连接"));
+        });
+    }
+
+    // ---------- F5：外围 ----------
+
+    fn mouse(window: &mut Window, ev: PlatformInput, cx: &mut App) {
+        window.dispatch_event(ev, cx);
+        window.render_frame(cx);
+    }
+
+    fn down(button: MouseButton, at: gpui_kit::Point<Pixels>) -> PlatformInput {
+        PlatformInput::MouseDown(MouseDownEvent {
+            button,
+            position: at,
+            modifiers: Modifiers::default(),
+            click_count: 1,
+            first_mouse: false,
+        })
+    }
+
+    fn moved(at: gpui_kit::Point<Pixels>) -> PlatformInput {
+        PlatformInput::MouseMove(MouseMoveEvent {
+            position: at,
+            pressed_button: Some(MouseButton::Left),
+            modifiers: Modifiers::default(),
+        })
+    }
+
+    fn up(at: gpui_kit::Point<Pixels>) -> PlatformInput {
+        PlatformInput::MouseUp(MouseUpEvent {
+            button: MouseButton::Left,
+            position: at,
+            modifiers: Modifiers::default(),
+            click_count: 1,
+        })
+    }
+
+    #[gpui_kit::test]
+    fn dragging_aligns_to_neighbours_and_shows_guides(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup(cx);
+        let sink = canvas.read_with(cx, |c, _| id_of(c, "sink"));
+        // sink(260,200) 上移 75 → y=125，距 end 的上边 120 只差 5 px，吸附过去；
+        // x 与 llm 左边 260 重合，画一条竖线。
+        cx.update(|window, cx| {
+            mouse(window, down(MouseButton::Left, p(340.0, 232.0)), cx);
+            mouse(window, moved(p(340.0, 200.0)), cx);
+            mouse(window, moved(p(340.0, 157.0)), cx);
+        });
+        canvas.read_with(cx, |c, _| {
+            assert_eq!(c.graph().node(sink).unwrap().pos, Vec2::new(260.0, 120.0));
+            assert_eq!(c.guides().len(), 2);
+            assert!(
+                c.guides()
+                    .iter()
+                    .any(|g| g.from.x == 260.0 && g.to.x == 260.0)
+            );
+            assert!(
+                c.guides()
+                    .iter()
+                    .any(|g| g.from.y == 120.0 && g.to.y == 120.0)
+            );
+        });
+        cx.update(|window, cx| mouse(window, up(p(340.0, 157.0)), cx));
+        canvas.read_with(cx, |c, _| {
+            assert!(c.guides().is_empty());
+            assert_eq!(c.graph().node(sink).unwrap().pos, Vec2::new(260.0, 120.0));
+        });
+
+        // 关闭后按指针原样移动。
+        canvas.update(cx, |c, _| c.align_guides = false);
+        cx.update(|window, cx| window.press("ctrl-z", cx));
+        cx.update(|window, cx| window.drag(p(340.0, 232.0), p(340.0, 157.0), cx));
+        canvas.read_with(cx, |c, _| {
+            assert_eq!(c.graph().node(sink).unwrap().pos, Vec2::new(260.0, 125.0));
+            assert!(c.guides().is_empty());
+        });
+    }
+
+    #[gpui_kit::test]
+    fn minimap_click_recentres_without_touching_selection(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup(cx);
+        canvas.update(cx, |c, cx| {
+            c.show_minimap = true;
+            // 去掉远处节点，小地图比例更直观。
+            let far = id_of(c, "far");
+            c.commit(c.graph.delete_ops(&[far], &[]), "删除", cx)
+                .unwrap();
+            let llm = id_of(c, "llm");
+            c.select([llm], cx);
+        });
+        cx.update(|window, cx| window.render_frame(cx));
+        let (t, origin) = canvas.read_with(cx, |c, _| c.minimap_transform().unwrap());
+        // 点小地图框内的 (50, 40)。
+        let local = origin.plus(Vec2::new(50.0, 40.0));
+        let target = t.to_world(Vec2::new(50.0, 40.0));
+        cx.update(|window, cx| window.drag(p(local.x, local.y), p(local.x, local.y), cx));
+        canvas.read_with(cx, |c, _| {
+            let centre = c.viewport().screen_to_world(c.view_center());
+            assert!(centre.distance(target) < 0.5, "{centre:?} vs {target:?}");
+            assert_eq!(c.selection().len(), 1);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn controls_zoom_fit_and_lock(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup(cx);
+        canvas.update(cx, |c, _| c.show_controls = true);
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.click("flow-zoom-in", cx);
+        });
+        let z = canvas.read_with(cx, |c, _| c.viewport().zoom);
+        assert!((z - KEY_ZOOM_STEP).abs() < 1e-4);
+        cx.update(|window, cx| window.click("flow-zoom-out", cx));
+        assert!((canvas.read_with(cx, |c, _| c.viewport().zoom) - 1.0).abs() < 1e-4);
+
+        cx.update(|window, cx| window.click("flow-lock", cx));
+        let llm = canvas.read_with(cx, |c, _| {
+            assert!(!c.interactive());
+            id_of(c, "llm")
+        });
+        // 锁定后：拖节点变成平移，节点位置不变；Delete 无效。
+        cx.update(|window, cx| {
+            window.drag(p(340.0, 32.0), p(400.0, 32.0), cx);
+            window.press("delete", cx);
+        });
+        canvas.read_with(cx, |c, _| {
+            assert_eq!(c.graph().node(llm).unwrap().pos, Vec2::new(260.0, 0.0));
+            assert_eq!(c.graph().node_count(), 7);
+            assert!(c.viewport().offset.distance(Vec2::new(60.0, 0.0)) < 1e-3);
+        });
+        cx.update(|window, cx| {
+            window.click("flow-lock", cx);
+            window.click("flow-fit", cx);
+        });
+        canvas.read_with(cx, |c, _| {
+            assert!(c.interactive());
+            assert!(c.viewport().zoom < 1.0, "fit 包含远处节点，必然缩小");
+        });
+    }
+
+    #[gpui_kit::test]
+    fn right_click_reports_target_and_selects_it(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup(cx);
+        let hits: Rc<std::cell::RefCell<Vec<ContextTarget>>> = Rc::default();
+        let sink = hits.clone();
+        canvas.update(cx, |c, _| {
+            c.on_context_menu = Some(Rc::new(move |t, _, _, _| sink.borrow_mut().push(*t)));
+        });
+        cx.update(|window, cx| {
+            mouse(window, down(MouseButton::Right, p(340.0, 32.0)), cx);
+            mouse(window, down(MouseButton::Right, p(210.0, 32.0)), cx);
+            mouse(window, down(MouseButton::Right, p(700.0, 560.0)), cx);
+        });
+        canvas.read_with(cx, |c, _| {
+            let llm = id_of(c, "llm");
+            let out = c.graph().node(id_of(c, "start")).unwrap().outputs[0];
+            let edge = c.graph().edges_of_port(out)[0];
+            assert_eq!(
+                *hits.borrow(),
+                vec![
+                    ContextTarget::Node(llm),
+                    ContextTarget::Edge(edge),
+                    ContextTarget::Pane
+                ]
+            );
+            // 最后一次右键空白不清空选择（右键边时已改为选中该边）。
+            assert!(c.selection().is_empty());
+            assert_eq!(c.edge_selection(), &HashSet::from([edge]));
         });
     }
 }
