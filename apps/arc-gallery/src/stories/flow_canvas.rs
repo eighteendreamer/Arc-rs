@@ -1,4 +1,4 @@
-//! 本地设计（arc-flow，无 Arc registry 条目）：画布演示与文档页（F2–F5）。
+//! 本地设计（arc-flow，无 Arc registry 条目）：画布演示与文档页（F2–F6, F8–F9）。
 //! 方案：`docs/flow/arc-flow-plan.md`。
 
 use arc_flow::FlowCanvas;
@@ -20,12 +20,12 @@ use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, Key
 
 const FLOW_DOC: ComponentDoc = ComponentDoc {
     id: "flow-canvas",
-    stage: "F5",
+    stage: "F9",
     registry_id: "—（本地设计 / local design）",
     name: Bilingual::new("工作流画布 Flow canvas", "Flow canvas"),
     description: Bilingual::new(
-        "节点 / 工作流编辑器画布：平移缩放、点选与框选、拖拽与网格吸附、从端口拖线连接（即时校验）、拖动已连输入端重新连接、删除、剪贴板与撤销、对齐参考线、小地图与控件栏。数据与几何来自 `arc-flow-core`。",
-        "Node / workflow editor canvas: pan and zoom, click and marquee selection, drag with grid snap, port-to-port connect with live validation, reconnect by dragging an occupied input, delete, clipboard and undo, alignment guides, minimap and controls. Data and geometry come from `arc-flow-core`.",
+        "节点 / 工作流编辑器画布：平移缩放、点选与框选、拖拽与网格吸附、从端口拖线连接（即时校验）、拖动已连输入端重新连接、删除、剪贴板与撤销、对齐参考线、小地图与控件栏，以及 Arc 动效（弹簧落位、进出场、连线绘入、运行中虚线流动、视口过渡，遵循 reduced motion）与 LOD 性能优化。键盘：Tab 切换节点，Alt+方向键沿连线移动，读屏可遍历全部节点。数据与几何来自 `arc-flow-core`。",
+        "Node / workflow editor canvas: pan and zoom, click and marquee selection, drag with grid snap, port-to-port connect with live validation, reconnect by dragging an occupied input, delete, clipboard and undo, alignment guides, minimap and controls, plus Arc motion (spring settle, enter / exit, edge draw-in, flowing dashes on running edges, viewport transitions; honours reduced motion) and LOD performance optimisations. Keyboard: Tab moves between nodes, Alt+arrows follow edges; screen readers can traverse every node. Data and geometry come from `arc-flow-core`.",
     ),
     preview_code: r#"let canvas = cx.new(|cx| {
     FlowCanvas::new("flow", graph, cx)
@@ -319,7 +319,8 @@ pub fn demo_graph() -> Graph {
 }
 
 /// 压力测试图：`cols × rows` 网格，每个节点连向右侧与右下。
-pub fn stress_graph(cols: usize, rows: usize) -> Graph {
+/// 压力测试网格：先连横向，再按行连纵向，直到边数达到 `edges`。
+pub fn stress_graph(cols: usize, rows: usize, edges: usize) -> Graph {
     let mut g = Graph::new();
     let sz = Size2::new(140.0, 56.0);
     let mut ports = Vec::with_capacity(cols * rows);
@@ -329,16 +330,29 @@ pub fn stress_graph(cols: usize, rows: usize) -> Graph {
                 "task",
                 Vec2::new(c as f32 * 220.0, r as f32 * 110.0),
                 sz,
-                1,
-                1,
+                2,
+                2,
             );
-            ports.push((i[0], o[0]));
+            ports.push((i, o));
         }
     }
-    for r in 0..rows {
+    let mut n = 0;
+    'h: for r in 0..rows {
         for c in 0..cols.saturating_sub(1) {
-            let from = ports[r * cols + c].1;
-            let _ = g.connect(from, ports[r * cols + c + 1].0);
+            if n == edges {
+                break 'h;
+            }
+            let _ = g.connect(ports[r * cols + c].1[0], ports[r * cols + c + 1].0[0]);
+            n += 1;
+        }
+    }
+    'v: for r in 0..rows.saturating_sub(1) {
+        for c in 0..cols {
+            if n == edges {
+                break 'v;
+            }
+            let _ = g.connect(ports[r * cols + c].1[1], ports[(r + 1) * cols + c].0[1]);
+            n += 1;
         }
     }
     g
@@ -387,7 +401,8 @@ fn make_canvas(
 pub struct FlowCanvasStory {
     canvas: Entity<FlowCanvas>,
     toasts: Entity<ToastStackStore>,
-    stress: bool,
+    /// 0 示例工作流，1 为 1,000 节点，2 为 5,000 节点 / 8,000 边。
+    stress: u8,
 }
 
 impl FlowCanvasStory {
@@ -397,16 +412,16 @@ impl FlowCanvasStory {
         Self {
             canvas,
             toasts,
-            stress: false,
+            stress: 0,
         }
     }
 
     fn toggle_stress(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.stress = !self.stress;
-        let graph = if self.stress {
-            stress_graph(40, 25)
-        } else {
-            demo_graph()
+        self.stress = (self.stress + 1) % 3;
+        let graph = match self.stress {
+            1 => stress_graph(40, 25, 975),
+            2 => stress_graph(100, 50, 8000),
+            _ => demo_graph(),
         };
         self.canvas = make_canvas(graph, self.toasts.clone(), cx);
         let _ = window;
@@ -438,10 +453,13 @@ impl Render for FlowCanvasStory {
             )
             .child(
                 Button::new("story-flow-stress")
-                    .label(if self.stress {
-                        locale.text("返回示例工作流", "Back to demo workflow")
-                    } else {
-                        locale.text("压力测试 1,000 节点", "Stress test: 1,000 nodes")
+                    .label(match self.stress {
+                        0 => locale.text("压力测试 1,000 节点", "Stress test: 1,000 nodes"),
+                        1 => locale.text(
+                            "压力测试 5,000 节点 / 8,000 边",
+                            "Stress test: 5,000 nodes / 8,000 edges",
+                        ),
+                        _ => locale.text("返回示例工作流", "Back to demo workflow"),
                     })
                     .variant(ButtonVariant::Secondary)
                     .size(ButtonSize::Sm)

@@ -215,6 +215,7 @@ name = "arc-flow"
 version = "0.1.0"
 dependencies = [
  "arc-flow-core",
+ "arc-motion",
  "arc-tokens",
  "arc-ui",
  "gpui-kit",

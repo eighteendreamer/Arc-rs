@@ -1,6 +1,7 @@
 //! `FlowCanvas`：视口（平移 / 滚轮与捏合缩放 / 适配）、分层渲染与视口裁剪（F2），
 //! 选择、框选、拖拽、吸附、连线与重新连接、删除、剪贴板、撤销与快捷键（F3），
-//! 边命中与选中（F4），对齐参考线、小地图、控件栏、锁定与右键菜单回调（F5）。
+//! 边命中与选中（F4），对齐参考线、小地图、控件栏、锁定与右键菜单回调（F5），
+//! Arc 动效（F6，见 `motion`）。
 //!
 //! 节点内控件若不希望触发拖拽，在其上 `on_mouse_down(.., |_, _, cx| cx.stop_propagation())`
 //! （等价于 xyflow 的 `nodrag`）；键盘快捷键只在画布本身持有焦点时生效，不会抢节点内输入框的按键。
@@ -14,10 +15,10 @@ use arc_flow_core::edge_path::{infer_target_side, path_between};
 use arc_flow_core::{
     AlignSnap, Clip, ConnectError, ConnectionValidator, DefaultValidator, Edge, EdgeGeometry,
     EdgeId, EdgeShape, EdgeState, Graph, GraphOp, Guide, History, Marker, MinimapTransform, NodeId,
-    PortDirection, PortId, Rect, Size2, SpatialGrid, Vec2, Viewport, align_snap, edge_geometry,
-    port_anchor,
+    PortDirection, PortId, Rect, Side, Size2, SpatialGrid, Vec2, Viewport, align_snap, port_anchor,
 };
-use arc_tokens::{ActiveArcTheme as _, Radii, Spacing, Typography};
+use arc_motion::{is_reduced_motion, motion_now};
+use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
 use arc_ui::{Button, ButtonSize, ButtonVariant};
 use gpui_kit::{
     App, BorderStyle, Bounds, Context, Corners, Edges, ElementId, FocusHandle, Focusable,
@@ -27,8 +28,10 @@ use gpui_kit::{
     px, quad, size,
 };
 
+use crate::a11y;
 use crate::metrics::*;
-use crate::paint::{EdgeColors, EdgePaint, paint_edge, paint_grid, paint_port};
+use crate::motion::{Appear, FlowMotion};
+use crate::paint::{EdgeColors, EdgePaint, paint_edge, paint_edge_batch, paint_grid, paint_port};
 use crate::renderer::{DefaultNodeRenderer, NodeRenderCtx, NodeRenderer};
 
 /// 空间索引格子边长（世界 px）。
@@ -41,9 +44,32 @@ struct DerivedCache {
     revision: u64,
     nodes: SpatialGrid<NodeId>,
     order: HashMap<NodeId, usize>,
-    edges: Vec<(EdgeId, Rc<EdgeGeometry>)>,
     edge_index: SpatialGrid<EdgeId>,
     edge_lookup: HashMap<EdgeId, Rc<EdgeGeometry>>,
+    /// 每条边几何的输入；没变就复用上次的几何（F8：拖动少量节点时不必重算全部边）。
+    edge_keys: HashMap<EdgeId, EdgeKey>,
+    /// 每条边的 (源端口, 目标端口, 形状, 源节点, 目标节点)，用于判断结构是否变化。
+    edge_ends: HashMap<EdgeId, (PortId, PortId, EdgeShape, NodeId, NodeId)>,
+}
+
+type EdgeKey = (Vec2, Side, Vec2, Side, EdgeShape);
+
+/// 可见集合缓存（F8 静态层缓存）：图与视口都没变时直接复用。
+struct VisibleCache {
+    key: (u64, [u32; 5], Option<EdgeId>),
+    nodes: Vec<NodeId>,
+    edges: Vec<(EdgeId, Rc<EdgeGeometry>)>,
+}
+
+/// 节点的细节层级（F8）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lod {
+    /// 完整渲染（div + 自定义渲染器 + 端口）。
+    Full,
+    /// 只画外壳（圆角矩形），批量绘制。
+    Shell,
+    /// 只画一个点。
+    Dot,
 }
 
 impl DerivedCache {
@@ -52,9 +78,10 @@ impl DerivedCache {
             revision: u64::MAX,
             nodes: SpatialGrid::new(GRID_CELL),
             order: HashMap::new(),
-            edges: Vec::new(),
             edge_index: SpatialGrid::new(GRID_CELL),
             edge_lookup: HashMap::new(),
+            edge_keys: HashMap::new(),
+            edge_ends: HashMap::new(),
         }
     }
 }
@@ -144,6 +171,22 @@ pub struct FlowCanvas {
     show_minimap: bool,
     show_controls: bool,
     interactive: bool,
+    motion: FlowMotion,
+    /// 视口动画的终点（连续按缩放键时在它上面累加）。
+    view_target: Option<Viewport>,
+    /// 上一次同步进出场时的节点 / 边集合。
+    known_nodes: HashSet<NodeId>,
+    known_edges: HashSet<EdgeId>,
+    presence_revision: Option<u64>,
+    visible_cache: Option<VisibleCache>,
+    rendered_lod: (usize, usize, usize),
+    /// 键盘沿连线导航的上下文：(出发节点, 是否下游, 在相邻节点中的序号)。
+    nav_ring: Option<(NodeId, bool, usize)>,
+    /// 阅读顺序缓存：(图修订号, 节点 → 序号)。
+    reading_order: (u64, HashMap<NodeId, usize>),
+    /// 画布的可访问名称。
+    label: SharedString,
+    rendered_offscreen: usize,
     rendered_nodes: usize,
     rendered_edges: usize,
 }
@@ -184,6 +227,17 @@ impl FlowCanvas {
             show_minimap: false,
             show_controls: false,
             interactive: true,
+            motion: FlowMotion::default(),
+            view_target: None,
+            known_nodes: HashSet::new(),
+            known_edges: HashSet::new(),
+            presence_revision: None,
+            visible_cache: None,
+            rendered_lod: (0, 0, 0),
+            nav_ring: None,
+            reading_order: (u64::MAX, HashMap::new()),
+            label: SharedString::from("Flow canvas"),
+            rendered_offscreen: 0,
             rendered_nodes: 0,
             rendered_edges: 0,
         }
@@ -377,6 +431,120 @@ impl FlowCanvas {
         self.viewport
     }
 
+    /// 画布在可访问性树中的名称（默认 “Flow canvas”）。
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = label.into();
+        self
+    }
+
+    /// 上一帧以合成可访问节点暴露的视口外节点数（F9）。
+    pub fn rendered_offscreen(&self) -> usize {
+        self.rendered_offscreen
+    }
+
+    /// 键盘导航的当前节点：恰好选中一个节点时即它。
+    pub fn active_node(&self) -> Option<NodeId> {
+        (self.selection.len() == 1)
+            .then(|| self.selection.iter().next().copied())
+            .flatten()
+    }
+
+    fn ensure_reading_order(&mut self) {
+        let rev = self.graph.revision();
+        if self.reading_order.0 != rev {
+            let order = a11y::reading_order(&self.graph)
+                .into_iter()
+                .enumerate()
+                .map(|(i, id)| (id, i))
+                .collect();
+            self.reading_order = (rev, order);
+        }
+    }
+
+    /// 键盘导航到节点：选中它，必要时把视口平移过去（保持缩放）。
+    fn nav_to(&mut self, id: NodeId, window: &mut Window, cx: &mut Context<Self>) {
+        self.selection = HashSet::from([id]);
+        self.edge_selection.clear();
+        if let (Some(rect), Some(view)) = (self.graph.world_rect(id), self.view_size()) {
+            let target = self.target_viewport();
+            let shown = target
+                .visible_world_rect(view)
+                .inflate(-FIT_PADDING / target.zoom);
+            if !shown.contains_rect(&rect) {
+                let mut vp = target;
+                vp.offset = self.view_center().minus(rect.center().scale(vp.zoom));
+                self.animate_viewport(vp, window, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Tab / Shift+Tab / Alt+方向键。返回是否处理。
+    fn on_nav_key(
+        &mut self,
+        key: &str,
+        shift: bool,
+        alt: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let active = self.active_node();
+        match (key, alt) {
+            ("tab", false) => {
+                let order = a11y::reading_order(&self.graph);
+                if order.is_empty() {
+                    return true;
+                }
+                let n = order.len();
+                let next = match active.and_then(|a| order.iter().position(|x| *x == a)) {
+                    Some(i) if shift => (i + n - 1) % n,
+                    Some(i) => (i + 1) % n,
+                    None if shift => n - 1,
+                    None => 0,
+                };
+                self.nav_ring = None;
+                self.nav_to(order[next], window, cx);
+                true
+            }
+            ("right" | "left", true) => {
+                let Some(a) = active else {
+                    return true;
+                };
+                let downstream = key == "right";
+                if let Some(first) = a11y::neighbours(&self.graph, a, downstream).first() {
+                    self.nav_ring = Some((a, downstream, 0));
+                    self.nav_to(*first, window, cx);
+                }
+                true
+            }
+            ("down" | "up", true) => {
+                let Some((origin, downstream, i)) = self.nav_ring else {
+                    return true;
+                };
+                let ring = a11y::neighbours(&self.graph, origin, downstream);
+                if ring.is_empty() || active != ring.get(i).copied() {
+                    self.nav_ring = None;
+                    return true;
+                }
+                let n = ring.len();
+                let j = if key == "down" {
+                    (i + 1) % n
+                } else {
+                    (i + n - 1) % n
+                };
+                self.nav_ring = Some((origin, downstream, j));
+                self.nav_to(ring[j], window, cx);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// 上一帧按细节层级统计的节点数：(完整, 外壳, 点)。
+    pub fn rendered_lod(&self) -> (usize, usize, usize) {
+        self.rendered_lod
+    }
+
     pub fn rendered_counts(&self) -> (usize, usize) {
         (self.rendered_nodes, self.rendered_edges)
     }
@@ -387,8 +555,88 @@ impl FlowCanvas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.stop_view_animation();
         self.viewport = viewport;
         self.viewport_changed(window, cx);
+    }
+
+    /// 平滑过渡到 `target`（`spring.smooth`）；reduced motion 下立即跳转。
+    pub fn animate_viewport(
+        &mut self,
+        target: Viewport,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let now = self.motion_now(cx);
+        let center = self.view_center();
+        if self
+            .motion
+            .animate_view(&self.viewport, &target, center, now)
+        {
+            self.view_target = Some(target);
+            cx.notify();
+        } else {
+            self.view_target = None;
+            self.viewport = target;
+            self.viewport_changed(window, cx);
+        }
+    }
+
+    /// 视口动画的终点；没有动画时即当前视口。
+    pub fn target_viewport(&self) -> Viewport {
+        self.view_target.unwrap_or(self.viewport)
+    }
+
+    fn stop_view_animation(&mut self) {
+        self.motion.cancel_view();
+        self.view_target = None;
+    }
+
+    /// 动效时钟（随 gallery 慢放缩放），顺带同步 reduced motion 设置。
+    fn motion_now(&mut self, cx: &mut App) -> f64 {
+        self.motion.set_reduced(is_reduced_motion(cx));
+        motion_now(cx)
+    }
+
+    /// 只读访问动效状态（测试与调试）。
+    pub fn motion(&self) -> &FlowMotion {
+        &self.motion
+    }
+
+    /// 节点显示位置相对模型位置的偏移（含祖先的偏移）。
+    fn visual_offset(&self, id: NodeId, now: f64) -> Vec2 {
+        if !self.motion.has_offsets() {
+            return Vec2::ZERO;
+        }
+        let mut sum = Vec2::ZERO;
+        let mut cur = Some(id);
+        while let Some(c) = cur {
+            sum = sum.plus(self.motion.own_offset(c, now));
+            cur = self.graph.node(c).and_then(|n| n.parent);
+        }
+        sum
+    }
+
+    /// 图修订号变化后，对比节点 / 边集合，给新出现的节点进场、新出现的边绘入。
+    fn sync_presence(&mut self, now: f64) {
+        let rev = self.graph.revision();
+        if self.presence_revision == Some(rev) {
+            return;
+        }
+        let nodes: HashSet<NodeId> = self.graph.node_ids().iter().copied().collect();
+        let edges: HashSet<EdgeId> = self.graph.edges().map(|e| e.id).collect();
+        if self.presence_revision.is_some() {
+            for id in nodes.difference(&self.known_nodes) {
+                self.motion.drop_ghost(*id);
+                self.motion.node_entered(*id, now);
+            }
+            for id in edges.difference(&self.known_edges) {
+                self.motion.edge_added(*id, now);
+            }
+        }
+        self.known_nodes = nodes;
+        self.known_edges = edges;
+        self.presence_revision = Some(rev);
     }
 
     fn viewport_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -414,9 +662,10 @@ impl FlowCanvas {
     pub fn fit_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match (self.view_size(), self.graph.bounds()) {
             (Some(view), Some(world)) => {
-                self.viewport.fit(&world, view, FIT_PADDING);
+                let mut target = self.target_viewport();
+                target.fit(&world, view, FIT_PADDING);
                 self.fit_pending = false;
-                self.viewport_changed(window, cx);
+                self.animate_viewport(target, window, cx);
             }
             (None, _) => {
                 self.fit_pending = true;
@@ -429,8 +678,9 @@ impl FlowCanvas {
     /// 以画布中心缩放。
     pub fn zoom_by(&mut self, factor: f32, window: &mut Window, cx: &mut Context<Self>) {
         let center = self.view_center();
-        self.viewport.zoom_by_at(factor, center);
-        self.viewport_changed(window, cx);
+        let mut target = self.target_viewport();
+        target.zoom_by_at(factor, center);
+        self.animate_viewport(target, window, cx);
     }
 
     fn local(&self, p: gpui_kit::Point<Pixels>) -> Vec2 {
@@ -442,6 +692,98 @@ impl FlowCanvas {
         if self.cache.revision == self.graph.revision() {
             return;
         }
+        if !self.refresh_cache_incremental() {
+            self.rebuild_cache();
+        }
+        self.cache.revision = self.graph.revision();
+    }
+
+    /// 端口所属节点。
+    fn port_node(&self, port: PortId) -> Option<NodeId> {
+        self.graph.port(port).map(|p| p.node)
+    }
+
+    fn edge_geometry_for(&self, e: &Edge) -> Option<(EdgeKey, Rc<EdgeGeometry>)> {
+        let (a, sa) = port_anchor(&self.graph, e.from)?;
+        let (b, sb) = port_anchor(&self.graph, e.to)?;
+        let key: EdgeKey = (a, sa, b, sb, e.shape);
+        let geo = match (
+            self.cache.edge_keys.get(&e.id),
+            self.cache.edge_lookup.get(&e.id),
+        ) {
+            (Some(k), Some(g)) if *k == key => g.clone(),
+            _ => Rc::new(path_between(a, sa, b, sb, e.shape)),
+        };
+        Some((key, geo))
+    }
+
+    /// 结构（节点集合、边的端口与形状）没变、只是节点移动或缩放时，只更新动过的节点
+    /// 和连到它们的边（F8：拖动 200 个节点时不必重建 5,000 节点 / 8,000 边的索引）。
+    fn refresh_cache_incremental(&mut self) -> bool {
+        if self.cache.revision == u64::MAX
+            || self.graph.node_count() != self.cache.nodes.len()
+            || self.graph.edge_count() != self.cache.edge_ends.len()
+        {
+            return false;
+        }
+        let same_edges = self.graph.edges().all(|e| {
+            self.cache
+                .edge_ends
+                .get(&e.id)
+                .is_some_and(|x| x.0 == e.from && x.1 == e.to && x.2 == e.shape)
+        });
+        if !same_edges {
+            return false;
+        }
+        let mut moved = HashSet::new();
+        for id in self.graph.node_ids() {
+            let Some(old) = self.cache.nodes.rect(*id) else {
+                return false;
+            };
+            let Some(new) = self.graph.world_rect(*id) else {
+                return false;
+            };
+            if old != new {
+                moved.insert(*id);
+            }
+        }
+        // 绘制顺序（置顶会改变它）。
+        self.cache.order = self
+            .graph
+            .node_ids()
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (*id, i))
+            .collect();
+        if moved.is_empty() {
+            return true;
+        }
+        for id in &moved {
+            if let Some(r) = self.graph.world_rect(*id) {
+                self.cache.nodes.insert(*id, r);
+            }
+        }
+        let affected: Vec<EdgeId> = self
+            .cache
+            .edge_ends
+            .iter()
+            .filter(|(_, x)| moved.contains(&x.3) || moved.contains(&x.4))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in affected {
+            let Some(e) = self.graph.edge(id) else {
+                continue;
+            };
+            if let Some((key, geo)) = self.edge_geometry_for(e) {
+                self.cache.edge_index.insert(id, geo.bounds);
+                self.cache.edge_lookup.insert(id, geo);
+                self.cache.edge_keys.insert(id, key);
+            }
+        }
+        true
+    }
+
+    fn rebuild_cache(&mut self) {
         let mut nodes = SpatialGrid::new(GRID_CELL);
         let mut order = HashMap::with_capacity(self.graph.node_count());
         for (i, id) in self.graph.node_ids().iter().enumerate() {
@@ -450,25 +792,30 @@ impl FlowCanvas {
                 nodes.insert(*id, r);
             }
         }
-        let mut edges: Vec<(EdgeId, Rc<EdgeGeometry>)> = self
-            .graph
-            .edges()
-            .filter_map(|e| edge_geometry(&self.graph, e).map(|g| (e.id, Rc::new(g))))
-            .collect();
-        edges.sort_by_key(|(id, _)| *id);
+        let n = self.graph.edge_count();
+        let mut edge_keys = HashMap::with_capacity(n);
+        let mut edge_ends = HashMap::with_capacity(n);
         let mut edge_index = SpatialGrid::new(GRID_CELL);
-        let mut edge_lookup = HashMap::with_capacity(edges.len());
-        for (id, g) in &edges {
-            edge_index.insert(*id, g.bounds);
-            edge_lookup.insert(*id, g.clone());
+        let mut edge_lookup = HashMap::with_capacity(n);
+        for e in self.graph.edges() {
+            let (Some(fa), Some(fb)) = (self.port_node(e.from), self.port_node(e.to)) else {
+                continue;
+            };
+            edge_ends.insert(e.id, (e.from, e.to, e.shape, fa, fb));
+            if let Some((key, geo)) = self.edge_geometry_for(e) {
+                edge_index.insert(e.id, geo.bounds);
+                edge_lookup.insert(e.id, geo);
+                edge_keys.insert(e.id, key);
+            }
         }
         self.cache = DerivedCache {
             revision: self.graph.revision(),
             nodes,
             order,
-            edges,
             edge_index,
             edge_lookup,
+            edge_keys,
+            edge_ends,
         };
     }
 
@@ -611,6 +958,7 @@ impl FlowCanvas {
         cx: &mut Context<Self>,
     ) {
         window.focus(&self.focus, cx);
+        self.stop_view_animation();
         let local = self.local(ev.position);
         let Some((transform, origin)) = self.minimap_transform() else {
             return;
@@ -684,6 +1032,7 @@ impl FlowCanvas {
 
     fn on_left_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
+        self.stop_view_animation();
         self.history.seal();
         let local = self.local(ev.position);
         let world = self.viewport.screen_to_world(local);
@@ -760,6 +1109,7 @@ impl FlowCanvas {
 
     fn on_middle_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
+        self.stop_view_animation();
         self.drag = Some(Drag::Pan {
             last: ev.position,
             start: self.local(ev.position),
@@ -798,6 +1148,7 @@ impl FlowCanvas {
     ) {
         let local = self.local(position);
         let zoom = self.viewport.zoom;
+        let now = self.motion_now(cx);
         let Some(drag) = self.drag.take() else {
             return;
         };
@@ -834,7 +1185,8 @@ impl FlowCanvas {
                             .filter_map(|(id, _)| self.graph.world_rect(*id))
                             .reduce(|a, b| a.union(b));
                     }
-                    let mut delta = local.minus(start).scale(1.0 / zoom);
+                    let raw = local.minus(start).scale(1.0 / zoom);
+                    let mut delta = raw;
                     if let Some(g) = self.snap_grid {
                         delta = first.plus(delta).snap(g).minus(*first);
                     }
@@ -854,6 +1206,15 @@ impl FlowCanvas {
                     }
                     let moves = origins.iter().map(|(id, o)| (*id, o.plus(delta))).collect();
                     let _ = self.graph.apply(GraphOp::MoveNodes { moves });
+                    // 模型落在吸附位置，显示跟手；松手后弹簧落位（reduced motion 下直接吸附）。
+                    let follow = if self.motion.reduced() {
+                        Vec2::ZERO
+                    } else {
+                        raw.minus(delta)
+                    };
+                    for (id, _) in &origins {
+                        self.motion.set_live_offset(*id, follow);
+                    }
                     cx.notify();
                 }
                 Drag::Nodes {
@@ -889,6 +1250,7 @@ impl FlowCanvas {
                     _ => PortDirection::Output,
                 };
                 c.target = self.hit_port(c.pointer, CONNECT_SNAP_RADIUS, Some(want));
+                self.motion.target_changed(c.target, now);
                 c.error = c.target.and_then(|t| {
                     let (from, to) = DefaultValidator::normalise(&self.graph, c.origin, t)?;
                     if let Some(e) = c.replacing.and_then(|e| self.graph.edge(e))
@@ -912,6 +1274,9 @@ impl FlowCanvas {
         let Some(drag) = self.drag.take() else {
             return;
         };
+        let now = self.motion_now(cx);
+        self.motion.release(now);
+        self.motion.target_changed(None, now);
         match drag {
             Drag::Pan {
                 moved,
@@ -939,6 +1304,10 @@ impl FlowCanvas {
 
     fn finish_connect(&mut self, c: ConnectDrag, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(err) = c.error {
+            if let Some(t) = c.target {
+                let now = self.motion_now(cx);
+                self.motion.reject(t, now);
+            }
             if let Some(h) = self.on_connect_error.clone() {
                 h(&err, window, cx);
             }
@@ -974,6 +1343,7 @@ impl FlowCanvas {
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.stop_view_animation();
         let delta = ev.delta.pixel_delta(px(LINE_HEIGHT));
         let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
         if ev.modifiers.secondary(cx) || ev.modifiers.control {
@@ -994,6 +1364,7 @@ impl FlowCanvas {
     }
 
     fn on_pinch(&mut self, ev: &PinchEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.stop_view_animation();
         let anchor = self.local(ev.position);
         self.viewport.zoom_by_at(1.0 + ev.delta, anchor);
         self.viewport_changed(window, cx);
@@ -1001,15 +1372,27 @@ impl FlowCanvas {
 
     // ---------- 键盘 ----------
 
-    fn delete_selection(&mut self, label: &'static str) {
+    fn delete_selection(&mut self, label: &'static str, now: f64) {
         let nodes: Vec<NodeId> = self.selection_roots();
         let mut edges: Vec<EdgeId> = self.edge_selection.iter().copied().collect();
         edges.sort();
         if nodes.is_empty() && edges.is_empty() {
             return;
         }
+        let roots: HashSet<NodeId> = nodes.iter().copied().collect();
+        let doomed: Vec<(arc_flow_core::Node, Rect)> = self
+            .graph
+            .node_ids()
+            .iter()
+            .filter(|id| self.in_subtree(**id, &roots))
+            .filter_map(|id| Some((self.graph.node(*id)?.clone(), self.graph.world_rect(*id)?)))
+            .collect();
         let op = self.graph.delete_ops(&nodes, &edges);
-        let _ = self.history.commit(&mut self.graph, op, label);
+        if self.history.commit(&mut self.graph, op, label).is_ok() {
+            for (node, rect) in doomed {
+                self.motion.node_removed(node, rect, now);
+            }
+        }
         self.prune_selection();
     }
 
@@ -1053,6 +1436,12 @@ impl FlowCanvas {
         }
         let k = &ev.keystroke;
         let m = k.modifiers;
+        // 导航不改图，锁定模式下也可用。
+        if !m.control && !m.platform && self.on_nav_key(k.key.as_str(), m.shift, m.alt, window, cx)
+        {
+            cx.stop_propagation();
+            return;
+        }
         let secondary = m.secondary(cx) || m.control;
         let step = if m.shift {
             NUDGE_STEP_LARGE
@@ -1081,9 +1470,9 @@ impl FlowCanvas {
             "=" | "+" if secondary => self.zoom_by(KEY_ZOOM_STEP, window, cx),
             "-" if secondary => self.zoom_by(1.0 / KEY_ZOOM_STEP, window, cx),
             "0" if secondary => {
-                let mut vp = self.viewport;
+                let mut vp = self.target_viewport();
                 vp.zoom_to_at(1.0, self.view_center());
-                self.set_viewport(vp, window, cx);
+                self.animate_viewport(vp, window, cx);
             }
             "1" | "!" if m.shift => self.fit_view(window, cx),
             "z" if secondary && m.shift => self.redo(cx),
@@ -1096,7 +1485,8 @@ impl FlowCanvas {
             "c" if secondary => self.copy_selection(),
             "x" if secondary => {
                 self.copy_selection();
-                self.delete_selection("剪切");
+                let now = self.motion_now(cx);
+                self.delete_selection("剪切", now);
             }
             "v" if secondary => {
                 if let Some(clip) = self.clipboard.clone() {
@@ -1108,7 +1498,10 @@ impl FlowCanvas {
                 let clip = self.graph.copy_nodes(&self.selection_roots());
                 self.paste(&clip, 1, "复制副本");
             }
-            "backspace" | "delete" => self.delete_selection("删除"),
+            "backspace" | "delete" => {
+                let now = self.motion_now(cx);
+                self.delete_selection("删除", now);
+            }
             "escape" => {
                 if self.drag.is_some() {
                     // 取消拖拽：节点回到原位，不记历史。
@@ -1120,6 +1513,7 @@ impl FlowCanvas {
                     {
                         let _ = self.graph.apply(GraphOp::MoveNodes { moves: origins });
                     }
+                    self.motion.cancel_live();
                     self.guides.clear();
                 } else {
                     self.selection.clear();
@@ -1147,7 +1541,23 @@ impl Render for FlowCanvas {
             self.viewport.fit(&world, view, FIT_PADDING);
             self.fit_pending = false;
         }
+        let now = self.motion_now(cx);
+        if let Some((vp, done)) = self
+            .motion
+            .view_sample(&self.viewport, self.view_center(), now)
+        {
+            self.viewport = vp;
+            if done {
+                self.motion.finish_view();
+                self.view_target = None;
+                if let Some(h) = self.on_viewport_change.clone() {
+                    h(&self.viewport, window, cx);
+                }
+            }
+        }
         self.refresh_cache();
+        self.sync_presence(now);
+        let animating = self.motion.tick(now);
 
         let theme = cx.arc_theme().clone();
         let colors = theme.colors;
@@ -1156,42 +1566,95 @@ impl Render for FlowCanvas {
         let view = self.view_size().unwrap_or(Size2::new(4096.0, 4096.0));
         let visible = vp.visible_world_rect(view).inflate(CULL_MARGIN);
 
-        let mut nodes = self.cache.nodes.query(&visible);
-        nodes.sort_by_key(|id| self.cache.order.get(id).copied().unwrap_or(usize::MAX));
         let hidden_edge = self.connect_drag().and_then(|c| c.replacing);
-        let edges: Vec<(EdgeId, Rc<EdgeGeometry>)> = self
-            .cache
-            .edges
-            .iter()
-            .filter(|(id, g)| {
-                Some(*id) != hidden_edge && g.bounds.inflate(ARROW_LENGTH).intersects(&visible)
-            })
-            .cloned()
-            .collect();
+        let vkey = (
+            self.graph.revision(),
+            [
+                vp.offset.x.to_bits(),
+                vp.offset.y.to_bits(),
+                vp.zoom.to_bits(),
+                view.w.to_bits(),
+                view.h.to_bits(),
+            ],
+            hidden_edge,
+        );
+        if self.visible_cache.as_ref().is_none_or(|c| c.key != vkey) {
+            let mut nodes = self.cache.nodes.query(&visible);
+            nodes.sort_by_key(|id| self.cache.order.get(id).copied().unwrap_or(usize::MAX));
+            let mut edges: Vec<(EdgeId, Rc<EdgeGeometry>)> = self
+                .cache
+                .edge_index
+                .query(&visible.inflate(ARROW_LENGTH))
+                .into_iter()
+                .filter(|id| Some(*id) != hidden_edge)
+                .filter_map(|id| {
+                    let g = self.cache.edge_lookup.get(&id)?;
+                    g.bounds
+                        .inflate(ARROW_LENGTH)
+                        .intersects(&visible)
+                        .then(|| (id, g.clone()))
+                })
+                .collect();
+            edges.sort_by_key(|(id, _)| *id);
+            self.visible_cache = Some(VisibleCache {
+                key: vkey,
+                nodes,
+                edges,
+            });
+        }
+        let (nodes, edges) = {
+            let c = self.visible_cache.as_ref().expect("filled above");
+            (c.nodes.clone(), c.edges.clone())
+        };
+        // 细节层级：大图缩得很小时整体只画外壳；单个节点在屏幕上过小时也降级。
+        let global_shell = self.graph.node_count() >= LOD_MIN_NODES && vp.zoom <= LOD_ZOOM;
+        // 拖拽降级：拖动节点时暂停边标签与节点阴影。
+        let dragging_nodes = matches!(self.drag, Some(Drag::Nodes { moved: true, .. }));
         self.rendered_nodes = nodes.len();
         self.rendered_edges = edges.len();
 
         // ---- 第 1 层：点阵 + 边 ----
-        let edge_paint: Vec<(Rc<EdgeGeometry>, EdgeState, Marker, bool)> = edges
+        let offsets_on = self.motion.has_offsets();
+        let node_of = |port: PortId| self.graph.port(port).map(|p| p.node);
+        let edge_paint: Vec<(Rc<EdgeGeometry>, EdgeState, Marker, bool, f32)> = edges
             .iter()
             .filter_map(|(id, g)| {
-                self.graph.edge(*id).map(|e| {
-                    (
-                        g.clone(),
-                        e.state,
-                        e.marker_end,
-                        self.edge_selection.contains(id),
-                    )
-                })
+                let e = self.graph.edge(*id)?;
+                let mut geo = g.clone();
+                if offsets_on {
+                    // 落位动画中的节点：边端点跟随显示位置，不和节点脱开。
+                    let o1 = node_of(e.from).map_or(Vec2::ZERO, |n| self.visual_offset(n, now));
+                    let o2 = node_of(e.to).map_or(Vec2::ZERO, |n| self.visual_offset(n, now));
+                    if (o1 != Vec2::ZERO || o2 != Vec2::ZERO)
+                        && let (Some((a, sa)), Some((b, sb))) = (
+                            port_anchor(&self.graph, e.from),
+                            port_anchor(&self.graph, e.to),
+                        )
+                    {
+                        geo = Rc::new(path_between(a.plus(o1), sa, b.plus(o2), sb, e.shape));
+                    }
+                }
+                Some((
+                    geo,
+                    e.state,
+                    if global_shell {
+                        Marker::None
+                    } else {
+                        e.marker_end
+                    },
+                    self.edge_selection.contains(id),
+                    self.motion.draw_progress(*id, now),
+                ))
             })
             .collect();
         // 选中边两端的把手（源端可拖动重新连接）。
-        let edge_handles: Vec<Vec2> = self
-            .edge_selection
+        let edge_handles: Vec<Vec2> = edge_paint
             .iter()
-            .filter_map(|id| self.cache.edge_lookup.get(id))
-            .flat_map(|g| [g.points[0], *g.points.last().expect("non-empty")])
+            .filter(|e| e.3)
+            .flat_map(|(g, ..)| [g.points[0], *g.points.last().expect("non-empty")])
             .collect();
+        let dash_phase = self.motion.dash_phase(now);
+        let has_active = edge_paint.iter().any(|e| e.1 == EdgeState::Active);
         let edge_colors = EdgeColors {
             idle: colors.border_strong,
             selected: colors.accent,
@@ -1229,12 +1692,24 @@ impl Render for FlowCanvas {
                     });
                 }
                 paint_grid(b, &vp, grid_color, window);
-                for (g, state, marker, selected) in &edge_paint {
+                // 同色同宽的普通边合并成一条路径；选中、运行中、出错、正在绘入的单独画。
+                let batch: Vec<(&EdgeGeometry, Marker)> = edge_paint
+                    .iter()
+                    .filter(|e| e.1 == EdgeState::Idle && !e.3 && e.4 >= 1.0)
+                    .map(|e| (&*e.0, e.2))
+                    .collect();
+                paint_edge_batch(b, &vp, &batch, edge_colors.idle, global_shell, window);
+                for (g, state, marker, selected, progress) in edge_paint
+                    .iter()
+                    .filter(|e| !(e.1 == EdgeState::Idle && !e.3 && e.4 >= 1.0))
+                {
                     let ep = EdgePaint {
                         geometry: g,
                         state: *state,
                         marker: *marker,
                         selected: *selected,
+                        progress: *progress,
+                        dash_phase,
                     };
                     paint_edge(b, &vp, &ep, &edge_colors, window);
                 }
@@ -1246,6 +1721,7 @@ impl Render for FlowCanvas {
         // ---- 第 2 层：边标签 ----
         let labels: Vec<_> = edges
             .iter()
+            .filter(|_| !(global_shell || dragging_nodes))
             .filter_map(|(id, g)| {
                 let label = self.graph.edge(*id)?.label.clone()?;
                 let p = vp.world_to_screen(g.label);
@@ -1280,17 +1756,83 @@ impl Render for FlowCanvas {
         // ---- 第 3 层：节点 ----
         let mut node_elements = Vec::with_capacity(nodes.len());
         let mut port_paint: Vec<Vec2> = Vec::new();
+        let pulse = self.motion.pulse(now);
+        let mut has_running = false;
+        let active = self.active_node();
+        let locale = cx.arc_locale();
+        self.ensure_reading_order();
+        let total = self.graph.node_count();
+        // LOD 外壳与点：(屏幕矩形, 层级, 是否高亮)，在一个 canvas 里批量画。
+        let mut shells: Vec<(Rect, Lod, bool)> = Vec::new();
+        // 删除后的残影画在最底下，避免挡住仍在的节点。
+        for (ghost, appear) in self.motion.ghosts(now) {
+            let s = scale_about_center(vp.world_rect_to_screen(&ghost.rect), appear.scale);
+            let ctx = NodeRenderCtx {
+                zoom: vp.zoom * appear.scale,
+                selected: false,
+                colors: &colors,
+                mode: theme.mode,
+                pulse,
+                interacting: false,
+            };
+            let renderer = self
+                .renderers
+                .get(&ghost.node.kind)
+                .unwrap_or(&self.default_renderer)
+                .clone();
+            let content = renderer.render(&ghost.node, &ctx, window, cx);
+            node_elements.push(
+                div()
+                    .id(ElementId::NamedInteger(
+                        format!("{}-ghost", self.id).into(),
+                        ghost.node.id.0,
+                    ))
+                    .absolute()
+                    .left(px(s.min.x))
+                    .top(px(s.min.y))
+                    .w(px(s.width()))
+                    .h(px(s.height()))
+                    .opacity(appear.opacity)
+                    .child(content)
+                    .into_any_element(),
+            );
+        }
         for id in &nodes {
             let (Some(node), Some(rect)) = (self.graph.node(*id), self.graph.world_rect(*id))
             else {
                 continue;
             };
-            let s = vp.world_rect_to_screen(&rect);
+            has_running |= node.status == arc_flow_core::NodeStatus::Running;
+            let offset = self.visual_offset(*id, now);
+            let appear: Appear = self.motion.enter_sample(*id, now);
+            let moved = Rect {
+                min: rect.min.plus(offset),
+                max: rect.max.plus(offset),
+            };
+            let s = scale_about_center(vp.world_rect_to_screen(&moved), appear.scale);
+            let lod = if active == Some(*id) {
+                // 键盘当前节点始终完整渲染，读屏才能把它报告为焦点。
+                Lod::Full
+            } else if s.height() < LOD_DOT_PX {
+                Lod::Dot
+            } else if global_shell || s.height() < LOD_SHELL_PX {
+                Lod::Shell
+            } else {
+                Lod::Full
+            };
+            if lod != Lod::Full {
+                let selected = self.selection.contains(id);
+                let running = node.status == arc_flow_core::NodeStatus::Running;
+                shells.push((s, lod, selected || running));
+                continue;
+            }
             let ctx = NodeRenderCtx {
-                zoom: vp.zoom,
+                zoom: vp.zoom * appear.scale,
                 selected: self.selection.contains(id),
                 colors: &colors,
                 mode: theme.mode,
+                pulse,
+                interacting: dragging_nodes,
             };
             let renderer = self
                 .renderers
@@ -1304,20 +1846,85 @@ impl Render for FlowCanvas {
                     .test_support()
                     .role(Role::Group)
                     .aria_label(SharedString::from(node.label.to_string()))
+                    .aria_description(SharedString::from(a11y::describe_node(
+                        &self.graph,
+                        *id,
+                        locale,
+                    )))
+                    .aria_selected(self.selection.contains(id))
+                    .aria_position_in_set(self.reading_order.1.get(id).copied().unwrap_or(0) + 1)
+                    .aria_size_of_set(total)
+                    .when(active == Some(*id), |d| d.aria_active_descendant())
                     .absolute()
                     .left(px(s.min.x))
                     .top(px(s.min.y))
                     .w(px(s.width()))
                     .h(px(s.height()))
-                    .child(content),
+                    .when(appear.opacity < 1.0, |d| d.opacity(appear.opacity))
+                    .child(content)
+                    .into_any_element(),
             );
             port_paint.extend(
                 self.graph
                     .ports_of(*id)
                     .filter_map(|p| port_anchor(&self.graph, p.id))
-                    .map(|(a, _)| a),
+                    .map(|(a, _)| a.plus(offset)),
             );
         }
+
+        let full_count = node_elements.len() - self.motion.ghosts(now).count();
+        let shell_count = shells.iter().filter(|s| s.1 == Lod::Shell).count();
+        self.rendered_lod = (full_count, shell_count, shells.len() - shell_count);
+        let shell_fill = colors.surface_raised;
+        let shell_border = colors.border_strong;
+        let shell_accent = colors.accent;
+        let shell_radius = f32::from(Radii::CONTROL) * vp.zoom;
+        let shell_layer = (!shells.is_empty()).then(|| {
+            canvas(
+                |_, _, _| {},
+                move |b, _, window, _| {
+                    for (r, lod, hot) in &shells {
+                        let border = if *hot { shell_accent } else { shell_border };
+                        match lod {
+                            Lod::Dot => {
+                                let c = r.center();
+                                let w = r.width().max(LOD_DOT_MIN);
+                                let h = r.height().max(LOD_DOT_MIN);
+                                window.paint_quad(gpui_kit::fill(
+                                    Bounds {
+                                        origin: gpui_kit::point(
+                                            b.origin.x + px(c.x - w / 2.0),
+                                            b.origin.y + px(c.y - h / 2.0),
+                                        ),
+                                        size: size(px(w), px(h)),
+                                    },
+                                    border,
+                                ));
+                            }
+                            _ => {
+                                let radius = shell_radius.min(r.height() / 2.0);
+                                window.paint_quad(quad(
+                                    Bounds {
+                                        origin: gpui_kit::point(
+                                            b.origin.x + px(r.min.x),
+                                            b.origin.y + px(r.min.y),
+                                        ),
+                                        size: size(px(r.width()), px(r.height())),
+                                    },
+                                    Corners::all(px(radius)),
+                                    shell_fill,
+                                    Edges::all(px(1.0)),
+                                    border,
+                                    BorderStyle::Solid,
+                                ));
+                            }
+                        }
+                    }
+                },
+            )
+            .absolute()
+            .size_full()
+        });
 
         // ---- 第 4 层：端口、连线草稿、框选（canvas 无命中区，不拦截指针） ----
         let port_fill = colors.surface_raised;
@@ -1329,11 +1936,17 @@ impl Render for FlowCanvas {
                 None => (c.pointer, infer_target_side(a, side, c.pointer)),
             };
             let geo = path_between(a, side, end, end_side, self.new_edge_shape);
-            let target = c
-                .target
-                .and_then(|t| port_anchor(&self.graph, t))
-                .map(|t| t.0);
+            let target = c.target.and_then(|t| {
+                let (a, _) = port_anchor(&self.graph, t)?;
+                let (scale, glow) = self.motion.target_sample(t, now);
+                Some((a, scale, glow))
+            });
             Some((geo, target, c.error.is_some()))
+        });
+        let shake = self.motion.shake(now).and_then(|(port, dx)| {
+            let (a, _) = port_anchor(&self.graph, port)?;
+            let node = self.graph.port(port)?.node;
+            Some((a.plus(self.visual_offset(node, now)), dx))
         });
         let marquee = match &self.drag {
             Some(Drag::Marquee { start, current, .. }) => {
@@ -1364,6 +1977,8 @@ impl Render for FlowCanvas {
                         state: EdgeState::Idle,
                         marker: Marker::None,
                         selected: true,
+                        progress: 1.0,
+                        dash_phase: 0.0,
                     };
                     let colors = EdgeColors {
                         idle: color,
@@ -1372,13 +1987,37 @@ impl Render for FlowCanvas {
                         error: color,
                     };
                     paint_edge(b, &vp, &ep, &colors, window);
-                    if let Some(t) = target {
+                    if let Some((t, scale, glow)) = target {
+                        if let Some(g) = glow {
+                            // 吸附光晕：从端口向外扩散并淡出。
+                            let c = vp.world_to_screen(*t);
+                            let r = PORT_RADIUS * vp.zoom * (1.0 + (TARGET_GLOW_SCALE - 1.0) * g);
+                            window.paint_quad(quad(
+                                Bounds {
+                                    origin: gpui_kit::point(
+                                        b.origin.x + px(c.x - r),
+                                        b.origin.y + px(c.y - r),
+                                    ),
+                                    size: size(px(r * 2.0), px(r * 2.0)),
+                                },
+                                Corners::all(px(r)),
+                                color.opacity(TARGET_GLOW_ALPHA * (1.0 - g)),
+                                Edges::default(),
+                                color,
+                                BorderStyle::Solid,
+                            ));
+                        }
                         let mut big = vp;
-                        big.zoom *= PORT_TARGET_SCALE;
+                        big.zoom *= *scale;
                         // 放大后的端口仍以原锚点为中心。
                         big.offset = vp.world_to_screen(*t).minus(t.scale(big.zoom));
                         paint_port(b, &big, *t, port_fill, color, window);
                     }
+                }
+                if let Some((a, dx)) = shake {
+                    let mut shifted = vp;
+                    shifted.offset.x += dx;
+                    paint_port(b, &shifted, a, port_fill, danger, window);
                 }
                 for (a, c) in &guides {
                     let r = Rect::from_corners(*a, *c).inflate(GUIDE_WIDTH * 0.5);
@@ -1412,6 +2051,58 @@ impl Render for FlowCanvas {
         )
         .absolute()
         .size_full();
+
+        // 一次性动画在跑，或有运行中的边 / 节点（虚线流动、边框呼吸）时持续请求下一帧。
+        if animating || (!self.motion.reduced() && (has_active || has_running)) {
+            window.request_animation_frame();
+        }
+
+        // ---- 视口外节点的可访问列表（F9）：裁剪掉的节点以合成节点暴露，读屏可遍历整张图 ----
+        let offscreen: Vec<(NodeId, String, String, usize)> = if window.is_a11y_active() {
+            let shown: HashSet<NodeId> = nodes.iter().copied().collect();
+            let mut list: Vec<(NodeId, String, String, usize)> = self
+                .graph
+                .node_ids()
+                .iter()
+                .filter(|id| !shown.contains(id))
+                .filter_map(|id| {
+                    let n = self.graph.node(*id)?;
+                    Some((
+                        *id,
+                        n.label.to_string(),
+                        a11y::describe_node(&self.graph, *id, locale),
+                        self.reading_order.1.get(id).copied().unwrap_or(0),
+                    ))
+                })
+                .collect();
+            list.sort_by_key(|x| x.3);
+            list
+        } else {
+            Vec::new()
+        };
+        self.rendered_offscreen = offscreen.len();
+        let outline = (!offscreen.is_empty()).then(|| {
+            div()
+                .id(SharedString::from(format!("{}-offscreen", self.id)))
+                .role(Role::List)
+                .aria_label(SharedString::from(match locale {
+                    arc_tokens::Locale::ZhCn => "视口外的节点",
+                    arc_tokens::Locale::EnUs => "Nodes outside the viewport",
+                }))
+                .absolute()
+                .size_0()
+                .a11y_synthetic_children(move |b| {
+                    for (id, label, desc, pos) in offscreen {
+                        let mut node = gpui_kit::accesskit::Node::new(Role::ListItem);
+                        node.set_label(label);
+                        node.set_description(desc);
+                        node.set_position_in_set(pos + 1);
+                        node.set_size_of_set(total);
+                        let nid = b.synthetic_node_id(id.0);
+                        b.push_child(nid, node);
+                    }
+                })
+        });
 
         // ---- 外围：小地图（右下）与控件栏（左下） ----
         let minimap = self
@@ -1503,7 +2194,12 @@ impl Render for FlowCanvas {
             .id(self.id.clone())
             .test_support()
             .role(Role::Application)
-            .aria_label(SharedString::from("Flow canvas"))
+            .aria_label(self.label.clone())
+            .aria_description(SharedString::from(a11y::describe_canvas(
+                &self.graph,
+                locale,
+            )))
+            .aria_keyshortcuts(a11y::KEY_SHORTCUTS)
             .track_focus(&self.focus)
             .relative()
             .size_full()
@@ -1520,10 +2216,25 @@ impl Render for FlowCanvas {
             .on_key_down(cx.listener(Self::on_key))
             .child(back_layer)
             .children(labels)
+            .children(shell_layer)
             .children(node_elements)
             .child(front_layer)
+            .children(outline)
             .children(minimap)
             .children(controls)
+    }
+}
+
+/// 以中心为原点缩放矩形（进出场的 0.96→1）。
+fn scale_about_center(r: Rect, scale: f32) -> Rect {
+    if scale == 1.0 {
+        return r;
+    }
+    let c = r.center();
+    let half = Vec2::new(r.width() * 0.5 * scale, r.height() * 0.5 * scale);
+    Rect {
+        min: c.minus(half),
+        max: c.plus(half),
     }
 }
 
@@ -1663,10 +2374,26 @@ mod tests {
             .unwrap()
     }
 
+    /// 交互测试默认开启 reduced motion，位移与视口变化即时生效；F6 测试用 `setup_with(.., false)`。
     fn setup(cx: &mut TestAppContext) -> (Entity<FlowCanvas>, FocusHandle, &mut VisualTestContext) {
+        setup_with(cx, true)
+    }
+
+    fn setup_with(
+        cx: &mut TestAppContext,
+        reduced: bool,
+    ) -> (Entity<FlowCanvas>, FocusHandle, &mut VisualTestContext) {
         cx.update(|cx| {
             gpui_kit::init(cx);
             install_arc_theme(ThemeMode::Light, Accent::Blue, cx);
+            arc_motion::set_reduced_motion(
+                if reduced {
+                    arc_motion::ReducedMotionChoice::Reduce
+                } else {
+                    arc_motion::ReducedMotionChoice::Allow
+                },
+                cx,
+            );
         });
         let mut canvas = None;
         let mut field = None;
@@ -2100,7 +2827,7 @@ mod tests {
         let mid = canvas.read_with(cx, |c, _| {
             let out = c.graph().node(llm).unwrap().outputs[0];
             let e = c.graph().edge(c.graph().edges_of_port(out)[0]).unwrap();
-            let g = edge_geometry(c.graph(), e).unwrap();
+            let g = arc_flow_core::edge_geometry(c.graph(), e).unwrap();
             let s = c.viewport().world_to_screen(g.points[g.points.len() / 2]);
             p(s.x, s.y)
         });
@@ -2285,5 +3012,399 @@ mod tests {
             assert!(c.selection().is_empty());
             assert_eq!(c.edge_selection(), &HashSet::from([edge]));
         });
+    }
+
+    // ---------- F6：动效 ----------
+
+    fn advance(cx: &mut VisualTestContext, ms: u64) {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(ms));
+        cx.update(|window, cx| window.render_frame(cx));
+    }
+
+    #[gpui_kit::test]
+    fn release_springs_into_grid_slot(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup_with(cx, false);
+        canvas.update(cx, |c, _| {
+            c.snap_grid = Some(20.0);
+            c.align_guides = false;
+        });
+        let llm = canvas.read_with(cx, |c, _| id_of(c, "llm"));
+        // 拖 47 px：模型吸附到 +40，显示跟手在 +47。
+        cx.update(|window, cx| {
+            mouse(window, down(MouseButton::Left, p(340.0, 32.0)), cx);
+            mouse(window, moved(p(387.0, 32.0)), cx);
+        });
+        canvas.read_with(cx, |c, _| {
+            assert_eq!(c.graph().node(llm).unwrap().pos, Vec2::new(300.0, 0.0));
+            assert_eq!(c.motion().own_offset(llm, 0.0), Vec2::new(7.0, 0.0));
+        });
+        cx.update(|window, cx| mouse(window, up(p(387.0, 32.0)), cx));
+        advance(cx, 16);
+        let mid = canvas.read_with(cx, |c, _| c.motion().has_offsets());
+        assert!(mid, "松手后仍在弹簧落位");
+        advance(cx, 1500);
+        canvas.read_with(cx, |c, _| {
+            assert!(!c.motion().has_offsets());
+            assert_eq!(c.graph().node(llm).unwrap().pos, Vec2::new(300.0, 0.0));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn zoom_and_fit_animate_viewport(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup_with(cx, false);
+        cx.update(|window, cx| {
+            // 先点一下空白处让画布获得焦点。
+            window.drag(p(700.0, 560.0), p(700.0, 560.0), cx);
+            window.press("ctrl-=", cx);
+        });
+        canvas.read_with(cx, |c, _| {
+            assert!((c.target_viewport().zoom - KEY_ZOOM_STEP).abs() < 1e-4);
+            assert!(c.viewport().zoom < KEY_ZOOM_STEP);
+            assert!(c.motion().view_animating());
+        });
+        // 连按：终点在上一个终点上累加。
+        cx.update(|window, cx| window.press("ctrl-=", cx));
+        let want = KEY_ZOOM_STEP * KEY_ZOOM_STEP;
+        assert!((canvas.read_with(cx, |c, _| c.target_viewport().zoom) - want).abs() < 1e-4);
+        advance(cx, 120);
+        let z = canvas.read_with(cx, |c, _| c.viewport().zoom);
+        assert!(z > 1.0 && z < want, "{z}");
+        advance(cx, 1500);
+        canvas.read_with(cx, |c, _| {
+            assert!((c.viewport().zoom - want).abs() < 1e-3);
+            assert!(!c.motion().view_animating());
+        });
+        // 滚轮打断动画，立即生效。
+        cx.update(|window, cx| window.press("shift-1", cx));
+        canvas.read_with(cx, |c, _| assert!(c.motion().view_animating()));
+        cx.update(|window, cx| {
+            window.scroll("flow", ScrollDelta::Pixels(point(px(0.0), px(-10.0))), cx)
+        });
+        canvas.read_with(cx, |c, _| assert!(!c.motion().view_animating()));
+    }
+
+    #[gpui_kit::test]
+    fn nodes_fade_in_and_out_and_new_edges_draw_in(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup_with(cx, false);
+        let llm = canvas.read_with(cx, |c, _| id_of(c, "llm"));
+        cx.update(|window, cx| {
+            window.drag(p(340.0, 32.0), p(340.0, 32.0), cx);
+            window.press("delete", cx);
+            window.render_frame(cx);
+        });
+        canvas.read_with(cx, |c, _| {
+            assert!(c.graph().node(llm).is_none());
+            assert_eq!(c.motion().ghosts(0.0).count(), 1);
+        });
+        // 撤销：节点回来，残影撤掉，节点重新进场，连线重新绘入。
+        cx.update(|window, cx| {
+            window.press("ctrl-z", cx);
+            window.render_frame(cx);
+        });
+        let edge = canvas.read_with(cx, |c, _| {
+            let out = c.graph().node(llm).unwrap().outputs[0];
+            c.graph().edges_of_port(out)[0]
+        });
+        canvas.update(cx, |c, cx| {
+            let now = motion_now(cx);
+            assert_eq!(c.motion().ghosts(now).count(), 0);
+            assert!(c.motion().enter_sample(llm, now).opacity < 1.0);
+            assert!(c.motion().draw_progress(edge, now) < 1.0);
+        });
+        advance(cx, 400);
+        canvas.update(cx, |c, cx| {
+            let now = motion_now(cx);
+            assert_eq!(c.motion().enter_sample(llm, now), Appear::FULL);
+            assert_eq!(c.motion().draw_progress(edge, now), 1.0);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn invalid_target_shakes(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup_with(cx, false);
+        canvas.update(cx, |c, _| c.validator = Rc::new(DefaultValidator::dag()));
+        // 从 llm 输出拖到 llm 自己的输入：SameNode，非法。
+        let from = anchor(&canvas, cx, "llm", false);
+        let to = anchor(&canvas, cx, "llm", true);
+        cx.update(|window, cx| window.drag(from, to, cx));
+        canvas.update(cx, |c, cx| {
+            let now = motion_now(cx);
+            assert!(c.last_connect_error().is_some());
+            assert!(c.motion().shake(now).is_some());
+        });
+    }
+
+    // ---------- F8：LOD 与性能 ----------
+
+    /// cols × rows 网格；先连横向，再按行连纵向，直到边数达到 `edges`。
+    fn grid_graph(cols: usize, rows: usize, edges: usize) -> Graph {
+        let mut g = Graph::new();
+        let mut ports = Vec::new();
+        for r in 0..rows {
+            for c in 0..cols {
+                let (_, i, o) =
+                    g.add_node_with("n", Vec2::new(c as f32 * 220.0, r as f32 * 110.0), SZ, 2, 2);
+                ports.push((i, o));
+            }
+        }
+        let mut n = 0;
+        'h: for r in 0..rows {
+            for c in 0..cols.saturating_sub(1) {
+                if n == edges {
+                    break 'h;
+                }
+                let _ = g.connect(ports[r * cols + c].1[0], ports[r * cols + c + 1].0[0]);
+                n += 1;
+            }
+        }
+        'v: for r in 0..rows.saturating_sub(1) {
+            for c in 0..cols {
+                if n == edges {
+                    break 'v;
+                }
+                let _ = g.connect(ports[r * cols + c].1[1], ports[(r + 1) * cols + c].0[1]);
+                n += 1;
+            }
+        }
+        g
+    }
+
+    fn load(canvas: &Entity<FlowCanvas>, cx: &mut VisualTestContext, graph: Graph) {
+        canvas.update(cx, |c, _| {
+            c.graph = graph;
+            c.cache = DerivedCache::empty();
+            c.visible_cache = None;
+            c.presence_revision = None;
+            c.selection.clear();
+            c.edge_selection.clear();
+        });
+        cx.update(|window, cx| window.render_frame(cx));
+    }
+
+    fn set_zoom(canvas: &Entity<FlowCanvas>, cx: &mut VisualTestContext, zoom: f32) {
+        canvas.update(cx, |c, _| {
+            c.viewport.zoom = zoom;
+            c.viewport.offset = Vec2::new(10.0, 10.0);
+        });
+        cx.update(|window, cx| window.render_frame(cx));
+    }
+
+    #[gpui_kit::test]
+    fn lod_switches_between_full_shell_and_dot(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup(cx);
+        load(&canvas, cx, grid_graph(30, 20, 600));
+        set_zoom(&canvas, cx, 1.0);
+        let (full, shell, dot) = canvas.read_with(cx, |c, _| c.rendered_lod());
+        assert!(full > 0 && shell == 0 && dot == 0);
+        // ≥500 节点且缩放 ≤0.2：整体外壳，不建节点元素。
+        set_zoom(&canvas, cx, 0.15);
+        let (full, shell, dot) = canvas.read_with(cx, |c, _| c.rendered_lod());
+        assert_eq!((full, dot), (0, 0));
+        assert!(shell > 100, "{shell}");
+        // 节点在屏幕上不足 4 px：只画点。
+        set_zoom(&canvas, cx, 0.05);
+        let (full, shell, dot) = canvas.read_with(cx, |c, _| c.rendered_lod());
+        assert_eq!((full, shell), (0, 0));
+        assert_eq!(dot, 600);
+        // 小图即使缩到 0.15 也保留完整渲染（节点 64 × 0.15 < 12 px 时按单个节点降级）。
+        load(&canvas, cx, sample_graph());
+        set_zoom(&canvas, cx, 0.3);
+        let (full, shell, _) = canvas.read_with(cx, |c, _| c.rendered_lod());
+        assert!(full > 0 && shell == 0);
+    }
+
+    #[gpui_kit::test]
+    fn moving_one_node_only_recomputes_its_edges(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup(cx);
+        let (llm, untouched, touched) = canvas.read_with(cx, |c, _| {
+            let llm = id_of(c, "llm");
+            let start_out = c.graph().node(id_of(c, "start")).unwrap().outputs[0];
+            let touched = c.graph().edges_of_port(start_out)[0];
+            (llm, c.cache.edge_lookup.clone(), touched)
+        });
+        canvas.update(cx, |c, cx| {
+            c.update_graph(cx, |g| {
+                let _ = g.apply(GraphOp::MoveNodes {
+                    moves: vec![(llm, Vec2::new(260.0, 40.0))],
+                });
+            })
+        });
+        cx.update(|window, cx| window.render_frame(cx));
+        canvas.read_with(cx, |c, _| {
+            for (id, old) in &untouched {
+                let new = &c.cache.edge_lookup[id];
+                let llm_edge = {
+                    let e = c.graph().edge(*id).unwrap();
+                    [e.from, e.to]
+                        .iter()
+                        .any(|p| c.graph().port(*p).unwrap().node == llm)
+                };
+                assert_eq!(Rc::ptr_eq(old, new), !llm_edge, "{id:?}");
+            }
+            assert!(!Rc::ptr_eq(
+                &untouched[&touched],
+                &c.cache.edge_lookup[&touched]
+            ));
+        });
+    }
+
+    /// 无窗口帧耗时基准（布局 + 场景构建，不含 GPU 光栅化）。
+    /// `cargo test -p arc-flow --release -- --ignored --nocapture bench_frame_times`
+    #[gpui_kit::test]
+    #[ignore]
+    fn bench_frame_times(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup(cx);
+        let report = |name: &str,
+                      cx: &mut VisualTestContext,
+                      frames: usize,
+                      step: &dyn Fn(&mut FlowCanvas, usize)| {
+            // 预热
+            cx.update(|window, cx| window.render_frame(cx));
+            let mut times = Vec::with_capacity(frames);
+            for i in 0..frames {
+                canvas.update(cx, |c, _| step(c, i));
+                let t = std::time::Instant::now();
+                cx.update(|window, cx| window.render_frame(cx));
+                times.push(t.elapsed().as_secs_f64() * 1000.0);
+            }
+            times.sort_by(f64::total_cmp);
+            let avg = times.iter().sum::<f64>() / times.len() as f64;
+            let p95 = times[(times.len() * 95 / 100).min(times.len() - 1)];
+            let (n, e) = canvas.read_with(cx, |c, _| c.rendered_counts());
+            let lod = canvas.read_with(cx, |c, _| c.rendered_lod());
+            println!(
+                "BENCH {name:<34} avg {avg:6.2} ms  p95 {p95:6.2} ms  drawn {n} nodes / {e} edges  lod {lod:?}"
+            );
+        };
+        let pan = |c: &mut FlowCanvas, i: usize| {
+            c.viewport.offset.x += if i.is_multiple_of(2) { 3.0 } else { -3.0 };
+        };
+
+        load(&canvas, cx, grid_graph(40, 25, 975));
+        set_zoom(&canvas, cx, 1.0);
+        report("1000 nodes pan @1.0", cx, 60, &pan);
+        canvas.update(cx, |c, _| {
+            let b = c.graph.bounds().unwrap();
+            c.viewport.fit(&b, c.view_size().unwrap(), FIT_PADDING);
+        });
+        report("1000 nodes pan @fit", cx, 60, &pan);
+
+        load(&canvas, cx, grid_graph(100, 50, 8000));
+        set_zoom(&canvas, cx, 1.0);
+        report("5000 nodes / 8000 edges pan @1.0", cx, 60, &pan);
+        set_zoom(&canvas, cx, 0.4);
+        report("5000 / 8000 pan @0.4", cx, 60, &pan);
+        canvas.update(cx, |c, _| {
+            let b = c.graph.bounds().unwrap();
+            c.viewport.fit(&b, c.view_size().unwrap(), FIT_PADDING);
+        });
+        report("5000 / 8000 pan @fit (LOD)", cx, 60, &pan);
+        report("5000 / 8000 zoom @fit (LOD)", cx, 60, &|c, i| {
+            let k = if i.is_multiple_of(2) {
+                1.02
+            } else {
+                1.0 / 1.02
+            };
+            c.viewport.zoom_by_at(k, Vec2::new(400.0, 300.0));
+        });
+
+        // 对照：同样 5,000 节点但没有边，区分节点外壳与边路径各自的开销。
+        load(&canvas, cx, grid_graph(100, 50, 0));
+        canvas.update(cx, |c, _| {
+            let b = c.graph.bounds().unwrap();
+            c.viewport.fit(&b, c.view_size().unwrap(), FIT_PADDING);
+        });
+        report("5000 / 0 edges pan @fit (LOD)", cx, 60, &pan);
+        load(&canvas, cx, grid_graph(100, 50, 8000));
+
+        // 拖动 200 个选中节点：直接施加 MoveNodes（与拖拽路径相同的重建开销）。
+        set_zoom(&canvas, cx, 0.5);
+        let ids: Vec<NodeId> = canvas.read_with(cx, |c, _| c.graph.node_ids()[..200].to_vec());
+        let origins: Vec<(NodeId, Vec2)> = canvas.read_with(cx, |c, _| {
+            ids.iter()
+                .map(|id| (*id, c.graph.node(*id).unwrap().pos))
+                .collect()
+        });
+        report("drag 200 of 5000 nodes @0.5", cx, 60, &|c, i| {
+            let d = Vec2::new(i as f32 * 2.0, 0.0);
+            let moves = origins.iter().map(|(id, p)| (*id, p.plus(d))).collect();
+            let _ = c.graph.apply(GraphOp::MoveNodes { moves });
+        });
+    }
+
+    // ---------- F9：无障碍 ----------
+
+    #[gpui_kit::test]
+    fn tab_walks_reading_order_and_scrolls_to_far_nodes(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup(cx);
+        let order = canvas.read_with(cx, |c, _| crate::a11y::reading_order(c.graph()));
+        cx.update(|window, cx| {
+            // 点空白处获得焦点（不选中任何节点）。
+            window.drag(p(700.0, 560.0), p(700.0, 560.0), cx);
+            window.press("tab", cx);
+        });
+        assert_eq!(canvas.read_with(cx, |c, _| c.active_node()), Some(order[0]));
+        cx.update(|window, cx| window.press("shift-tab", cx));
+        assert_eq!(
+            canvas.read_with(cx, |c, _| c.active_node()),
+            Some(order[0]).map(|_| *order.last().unwrap())
+        );
+        // 走一圈：每个节点都会成为当前节点，并且都在视口内。
+        for want in &order {
+            cx.update(|window, cx| window.press("tab", cx));
+            canvas.read_with(cx, |c, _| {
+                assert_eq!(c.active_node(), Some(*want));
+                let rect = c.graph().world_rect(*want).unwrap();
+                let view = c.viewport().visible_world_rect(c.view_size().unwrap());
+                assert!(view.contains_rect(&rect), "{want:?} 不在视口内");
+            });
+        }
+    }
+
+    #[gpui_kit::test]
+    fn alt_arrows_follow_edges_and_nodes_describe_themselves(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup(cx);
+        let (start, llm, end) = canvas.read_with(cx, |c, _| {
+            (id_of(c, "start"), id_of(c, "llm"), id_of(c, "end"))
+        });
+        cx.update(|window, cx| {
+            window.drag(p(40.0, 32.0), p(40.0, 32.0), cx);
+            window.press("alt-right", cx);
+        });
+        assert_eq!(canvas.read_with(cx, |c, _| c.active_node()), Some(llm));
+        cx.update(|window, cx| window.press("alt-right", cx));
+        assert_eq!(canvas.read_with(cx, |c, _| c.active_node()), Some(end));
+        cx.update(|window, cx| window.press("alt-left", cx));
+        assert_eq!(canvas.read_with(cx, |c, _| c.active_node()), Some(llm));
+        cx.update(|window, cx| window.press("alt-left", cx));
+        assert_eq!(canvas.read_with(cx, |c, _| c.active_node()), Some(start));
+        // 只有一个相邻节点时 Alt+↓ 停在原地。
+        cx.update(|window, cx| window.press("alt-down", cx));
+        assert_eq!(canvas.read_with(cx, |c, _| c.active_node()), Some(start));
+
+        cx.update(|window, cx| window.render_frame(cx));
+        let node =
+            cx.update(|window, _| window.find(ElementId::NamedInteger("flow".into(), start.0)));
+        assert_eq!(node.role(), Some(Role::Group));
+        assert_eq!(node.selected(), Some(true));
+        let want = canvas.read_with(cx, |c, cx| {
+            crate::a11y::describe_node(c.graph(), start, cx.arc_locale())
+        });
+        assert_eq!(node.description(), Some(want.as_str()));
+        assert!(want.contains("llm") || want.contains("LLM"), "{want}");
+        let root = cx.update(|window, _| window.find("flow"));
+        assert!(root.description().unwrap().contains("Tab"));
+    }
+
+    #[gpui_kit::test]
+    fn navigation_works_when_locked(cx: &mut TestAppContext) {
+        let (canvas, _, cx) = setup(cx);
+        cx.update(|window, cx| {
+            window.drag(p(700.0, 560.0), p(700.0, 560.0), cx);
+            canvas.update(cx, |c, cx| c.set_interactive(false, cx));
+            window.press("tab", cx);
+        });
+        assert!(canvas.read_with(cx, |c, _| c.active_node()).is_some());
     }
 }

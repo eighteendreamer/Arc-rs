@@ -64,3 +64,22 @@ pub const OVERLAY_MARGIN: f32 = 12.0;
 pub const MINIMAP_PADDING: f32 = 40.0;
 /// 小地图中当前视口框的不透明度。
 pub const MINIMAP_VIEW_FILL_ALPHA: f32 = 0.10;
+/// 非法连接时目标端口的抖动幅度（屏幕 px）。本地设计，Arc 无对应值。
+pub const SHAKE_AMPLITUDE: f32 = 3.0;
+/// 运行中边虚线的流动速度（屏幕 px / 秒）。本地设计，Arc 无对应值。
+pub const DASH_FLOW_SPEED: f32 = 22.0;
+/// Running 节点边框呼吸周期（秒）。本地设计，Arc 无对应值。
+pub const RUNNING_PULSE_PERIOD: f32 = 1.6;
+/// 呼吸时边框不透明度的下限。
+pub const RUNNING_PULSE_MIN_ALPHA: f32 = 0.35;
+/// 吸附光晕的最大半径倍数（相对端口半径）与起始不透明度。
+pub const TARGET_GLOW_SCALE: f32 = 2.4;
+pub const TARGET_GLOW_ALPHA: f32 = 0.35;
+/// LOD（F8，方案 6.4）：节点数达到该值且缩放不大于 `LOD_ZOOM` 时整体只画外壳。
+pub const LOD_MIN_NODES: usize = 500;
+pub const LOD_ZOOM: f32 = 0.2;
+/// 节点在屏幕上矮于该高度时只画外壳；矮于 `LOD_DOT_PX` 时只画点。
+pub const LOD_SHELL_PX: f32 = 12.0;
+pub const LOD_DOT_PX: f32 = 4.0;
+/// 点模式下每个节点的最小边长（屏幕 px）。
+pub const LOD_DOT_MIN: f32 = 2.0;

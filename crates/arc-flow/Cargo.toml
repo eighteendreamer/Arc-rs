@@ -9,6 +9,7 @@ description = "GPUI node / workflow editor canvas built on arc-flow-core and Arc
 gpui-kit.workspace = true
 arc-tokens.workspace = true
 arc-ui.workspace = true
+arc-motion.workspace = true
 arc-flow-core = { path = "../arc-flow-core" }
 
 [dev-dependencies]
