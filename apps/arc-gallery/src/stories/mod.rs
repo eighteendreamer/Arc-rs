@@ -30,6 +30,8 @@ pub mod chip_group;
 pub mod code_block;
 pub mod color_picker;
 pub mod combobox;
+pub mod command_palette;
+pub mod p7_blocks;
 pub mod comment_thread;
 pub mod confirm_morph;
 pub mod context_menu;
@@ -52,6 +54,7 @@ pub mod file_dropzone;
 pub mod filter_toolbar;
 pub mod floating_button_group;
 pub mod flow_canvas;
+pub mod graph_canvas;
 pub mod gauge;
 pub mod hold_to_confirm;
 pub mod hover_card;
@@ -246,11 +249,21 @@ pub enum StoryId {
     WaffleChart,
     SlopeChart,
     ActivityHeatmap,
+    CommandPalette,
+    NotificationCenter,
+    FileUpload,
+    OtpInput,
+    EmptyStates,
+    PageHeader,
+    ComparisonTable,
+    ChangelogFeed,
+    GraphCanvas,
 }
 
 impl StoryId {
     pub const ALL: &'static [StoryId] = &[
         StoryId::FlowCanvas,
+        StoryId::GraphCanvas,
         StoryId::P0Motion,
         StoryId::Switch,
         StoryId::Tabs,
@@ -370,6 +383,14 @@ impl StoryId {
         StoryId::WaffleChart,
         StoryId::SlopeChart,
         StoryId::ActivityHeatmap,
+        StoryId::CommandPalette,
+        StoryId::NotificationCenter,
+        StoryId::FileUpload,
+        StoryId::OtpInput,
+        StoryId::EmptyStates,
+        StoryId::PageHeader,
+        StoryId::ComparisonTable,
+        StoryId::ChangelogFeed,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -411,6 +432,7 @@ impl StoryId {
             Self::TextMorph => "story-text-morph",
             Self::InViewTitle => "story-in-view-title",
             Self::FlowCanvas => "story-flow-canvas-page",
+            Self::GraphCanvas => "story-graph-canvas-page",
             Self::Tooltip => "story-tooltip",
             Self::Popover => "story-popover",
             Self::HoverCard => "story-hover-card",
@@ -494,6 +516,14 @@ impl StoryId {
             Self::WaffleChart => "story-waffle-chart",
             Self::SlopeChart => "story-slope-chart",
             Self::ActivityHeatmap => "story-activity-heatmap",
+            Self::CommandPalette => "story-command-palette",
+            Self::NotificationCenter => "story-notification-center",
+            Self::FileUpload => "story-file-upload",
+            Self::OtpInput => "story-otp-input",
+            Self::EmptyStates => "story-empty-states",
+            Self::PageHeader => "story-page-header",
+            Self::ComparisonTable => "story-comparison-table",
+            Self::ChangelogFeed => "story-changelog-feed",
         }
     }
 
@@ -536,6 +566,7 @@ impl StoryId {
             Self::TextMorph => "P2",
             Self::InViewTitle => "P2",
             Self::FlowCanvas => "Flow",
+            Self::GraphCanvas => "Graph",
             Self::Tooltip => "P3",
             Self::Popover => "P3",
             Self::HoverCard => "P3",
@@ -619,6 +650,7 @@ impl StoryId {
             Self::WaffleChart => "P6",
             Self::SlopeChart => "P6",
             Self::ActivityHeatmap => "P6",
+            Self::CommandPalette | Self::NotificationCenter | Self::FileUpload | Self::OtpInput | Self::EmptyStates | Self::PageHeader | Self::ComparisonTable | Self::ChangelogFeed => "P7",
         }
     }
 
@@ -663,6 +695,7 @@ impl StoryId {
             Self::TextMorph => locale.text("文字形变 Text morph", "Text morph"),
             Self::InViewTitle => locale.text("入场标题 In-view title", "In-view title"),
             Self::FlowCanvas => locale.text("工作流画布 Flow canvas", "Flow canvas"),
+            Self::GraphCanvas => locale.text("知识图谱 Knowledge graph", "Knowledge graph"),
             Self::Tooltip => locale.text("工具提示 Tooltip", "Tooltip"),
             Self::Popover => locale.text("弹出面板 Popover", "Popover"),
             Self::HoverCard => locale.text("悬停卡片 Hover card", "Hover card"),
@@ -792,6 +825,14 @@ impl StoryId {
             Self::WaffleChart => locale.text("华夫饼图 Waffle chart", "Waffle chart"),
             Self::SlopeChart => locale.text("斜率图 Slope chart", "Slope chart"),
             Self::ActivityHeatmap => locale.text("活动热力图 Activity heatmap", "Activity heatmap"),
+            Self::CommandPalette => locale.text("命令面板 Command palette", "Command palette"),
+            Self::NotificationCenter => locale.text("通知中心 Notification center", "Notification center"),
+            Self::FileUpload => locale.text("文件上传 File upload", "File upload"),
+            Self::OtpInput => locale.text("验证码输入 Otp input", "OTP input"),
+            Self::EmptyStates => locale.text("空状态区块 Empty states", "Empty states"),
+            Self::PageHeader => locale.text("页面头部 Page header", "Page header"),
+            Self::ComparisonTable => locale.text("对比表 Comparison table", "Comparison table"),
+            Self::ChangelogFeed => locale.text("更新日志 Changelog feed", "Changelog feed"),
         }
     }
 
@@ -944,6 +985,10 @@ impl StoryId {
             Self::FlowCanvas => locale.text(
                 "工作流画布（arc-flow F2–F5）：平移缩放、选择与框选、拖拽吸附与对齐参考线、连线校验与重新连接、小地图与控件栏、剪贴板与撤销。",
                 "Flow canvas (arc-flow F2–F5): pan and zoom, selection, snapping drag with alignment guides, validated connect and reconnect, minimap and controls, clipboard and undo.",
+            ),
+            Self::GraphCanvas => locale.text(
+                "知识图谱（arc-graph G3）：后台力导向布局 + 坐标快照、LOD 三级渲染（点 / 外壳 / 卡片）、度数优先标签碰撞剔除与视口裁剪。",
+                "Knowledge graph (arc-graph G3): background force layout with snapshot polling, three LOD levels (dots / shells / cards), degree-ranked label collision culling and viewport culling.",
             ),
             Self::Tooltip => locale.text(
                 "工具提示：悬停 250ms 浮起，相邻触发器共享 300ms 预热窗口。",
@@ -1276,6 +1321,17 @@ impl StoryId {
             Self::ActivityHeatmap => locale.text(
                 "活动热力图：GitHub 风格贡献日历、自动四分位 0–4 级强度着色、对角线波浪入场与等级筛选图例。",
                 "Activity heatmap: GitHub-style calendar grid, automatic quartile levels, diagonal wave reveal, and level filter legend.",
+            ),
+            Self::NotificationCenter => locale.text("通知中心：已读筛选、详情、批量标记与清理。", "Notification center: read filters, details, bulk marking, and cleanup."),
+            Self::FileUpload => locale.text("文件上传：类型大小验证、进度、取消与失败重试。", "File upload: type/size validation, progress, cancellation, and retry."),
+            Self::OtpInput => locale.text("验证码：逐槽输入、粘贴、方向键和错误状态。", "OTP: per-slot input, paste, arrows, and errors."),
+            Self::EmptyStates => locale.text("四种空状态及本地加载/完成流程，简化矢量适配。", "Four empty scenes with local loading/completion and adapted vectors."),
+            Self::PageHeader => locale.text("项目头部：页签、归档、问题完成与滚动收紧。", "Project header: tabs, archive, issue completion, and scroll condensation."),
+            Self::ComparisonTable => locale.text("对比表：只看差异、窄布局竞品切换与行动按钮。", "Comparison: differences, narrow competitor picker, and CTA."),
+            Self::ChangelogFeed => locale.text("更新日志：月份、多类型筛选与详情折叠。", "Changelog: months, multi-kind filters, and collapsible details."),
+            Self::CommandPalette => locale.text(
+                "命令面板：多词加权搜索、最佳命中分组、高亮与不循环键盘导航。",
+                "Command palette: weighted multi-word search, best-match groups, highlights, and non-wrapping keyboard navigation.",
             ),
         }
     }

@@ -12,8 +12,9 @@ keywords = ["gpui", "ui", "components", "desktop", "workflow"]
 categories = ["gui", "graphics", "visualization"]
 
 [features]
-default = ["flow"]
+default = ["flow", "graph"]
 flow = ["dep:arc-flow", "dep:arc-flow-core"]
+graph = ["dep:arc-graph", "dep:arc-graph-core"]
 
 [dependencies]
 gpui-kit.workspace = true
@@ -22,3 +23,5 @@ arc-motion.workspace = true
 arc-ui.workspace = true
 arc-flow-core = { workspace = true, optional = true }
 arc-flow = { workspace = true, optional = true }
+arc-graph-core = { workspace = true, optional = true }
+arc-graph = { workspace = true, optional = true }

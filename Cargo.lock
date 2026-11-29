@@ -234,11 +234,13 @@ name = "arc-gallery"
 version = "0.1.0"
 dependencies = [
  "arc-flow",
+ "arc-graph",
  "arc-motion",
  "arc-tokens",
  "arc-ui",
  "embed-resource",
  "gpui-kit",
+ "rust-embed",
  "serde",
  "serde_json",
 ]
@@ -249,6 +251,8 @@ version = "0.1.0"
 dependencies = [
  "arc-flow",
  "arc-flow-core",
+ "arc-graph",
+ "arc-graph-core",
  "arc-motion",
  "arc-tokens",
  "arc-ui",
@@ -256,9 +260,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "arc-graph"
+version = "0.1.0"
+dependencies = [
+ "arc-flow-core",
+ "arc-graph-core",
+ "arc-tokens",
+ "gpui-kit",
+]
+
+[[package]]
 name = "arc-graph-core"
 version = "0.1.0"
 dependencies = [
+ "arc-flow-core",
  "serde",
  "serde_json",
 ]

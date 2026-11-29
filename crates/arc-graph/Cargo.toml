@@ -1,0 +1,21 @@
+[package]
+name = "arc-graph"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+readme = "../../README.md"
+description = "GPUI knowledge-graph canvas (2D) built on arc-graph-core: force layout in a background thread, LOD, label culling and viewport culling."
+keywords = ["gpui", "knowledge-graph", "graph-visualization", "force-layout", "canvas"]
+categories = ["gui", "visualization"]
+
+[dependencies]
+gpui-kit.workspace = true
+arc-tokens.workspace = true
+arc-flow-core.workspace = true
+arc-graph-core.workspace = true
+
+[dev-dependencies]
+gpui-kit = { version = "=0.11.0", features = ["test-support"] }

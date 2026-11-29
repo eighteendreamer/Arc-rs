@@ -32,6 +32,10 @@ pub use gpui_kit;
 pub use arc_flow as flow;
 #[cfg(feature = "flow")]
 pub use arc_flow_core as flow_core;
+#[cfg(feature = "graph")]
+pub use arc_graph as graph;
+#[cfg(feature = "graph")]
+pub use arc_graph_core as graph_core;
 
 /// Re-export all UI components & charts at the crate root for ergonomic imports
 /// (`use arc_gpui::{Button, Toast, LineChart, ...};`).
@@ -60,6 +64,8 @@ pub use arc_ui::{
 
 #[cfg(feature = "flow")]
 pub use arc_flow::{DefaultNodeRenderer, FlowCanvas, NodeRenderCtx, NodeRenderer};
+#[cfg(feature = "graph")]
+pub use arc_graph::{Graph2D, Lod, RenderCounts};
 
 /// Convenient prelude for bootstrapping an Arc-rs GPUI application.
 pub mod prelude {
@@ -74,6 +80,8 @@ pub mod prelude {
     pub use crate::ui::install_overlay_layer;
     #[cfg(feature = "flow")]
     pub use crate::flow::{DefaultNodeRenderer, FlowCanvas, NodeRenderCtx, NodeRenderer};
+    #[cfg(feature = "graph")]
+    pub use crate::graph::{Graph2D, Lod, RenderCounts};
 }
 
 /// One-shot Arc-rs initialization helper to run inside `gpui_kit::application().run(|cx| ...)`.
