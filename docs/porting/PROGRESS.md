@@ -161,7 +161,20 @@
 - [x] P6 全部 28 个数据展示与图表组件完成
 
 ## P7–P8（按序推进）
-- P7 桌面端区块（8 个）：待启动
+- P7 桌面端区块（8 个）：全部已有 Rust 实现与 Gallery 入口，当前为功能回归/对齐中；下列未勾选项均未满足完整 DoD，不等于已完成上游复刻。
+  - [ ] `command-palette` — Command palette：Rust 组件、tokens、公共导出与双语 Gallery Story 已接线；多词排序、Unicode 高亮、分组视觉顺序、Home/End、选择/清空/关闭已有自动化回归。
+  - 已补充：结果/空状态 wait 退场保留、反向查询连续反转、过滤行绝对位置淡出（popLayout，不占新布局且禁用旧命令）、激活背景保留淡出；15 项算法/UI 回归通过。
+  - 未完成：完整分组退场、行退场视觉细节对齐与面板 scale；亮暗/窄宽像素差异 <2%、动画曲线误差 <5%、真机 120Hz、真实桌面读屏验收。自动化测试通过不等于完整 DoD 通过。
+  - 尚未发布；Gallery 安装说明使用当前仓库 `arc-ui` path 依赖，不复用已发布 v0.1.0 的安装承诺。
+  - [ ] `notification-center` — 通知中心：全部/未读、展开、单项/批量已读、删除和清理；复用 GPUI Popover。待补：完整 portal 关闭退场、删除后焦点恢复与定位翻转对齐。
+  - [ ] `file-upload` — 文件上传：原生选择、ExternalPaths 拖入、类型/大小限制、进度、失败重试、移除/卸载取消与旧代次保护。无内建网络；MIME 仅按扩展名推断，不作为安全校验。
+  - [ ] `otp-input` — 验证码：逐槽输入、真实剪贴板粘贴、左右导航、退格、受控值、错误与禁用；捕获输入 action 避免二次删除。待补：共享滑行焦点环、字形错层和错误摇动。
+  - [ ] `empty-states` — 四场景、本地异步动作、加载/完成与切换取消；复用统一弹簧。插画为简化桌面适配，非上游逐点变形；NotFound 使用本地档案卡片。
+  - [ ] `page-header` — 标题/状态、四页签、归档/恢复、问题完成与进度、带滞回的滚动收紧；已补本地关注、新建问题、分享更新、复制链接菜单、Updates/Files 列表和归档禁建。待补：人员资源、里程碑/活动细节、窄屏操作收纳、方向过渡与延时分享反馈。
+  - [ ] `comparison-table` — 分节/列/三类值、受控/非受控差异筛选、窄宽竞品选择、固定表头和回调式 CTA；缺失值按不支持归一。待补：带注释的 partial 值与绘制勾选动画。
+  - [ ] `changelog-feed` — 月份分组、多类型筛选、默认展开、可反向折叠详情；月份按钮当前是筛选。待补：月份滚动同步、订阅、媒体/代码附件。
+  - 七项共用双语 Story/API/已知差异与 workspace path 安装说明：`apps/arc-gallery/src/stories/p7_blocks.rs`；源码为 `crates/arc-ui/src/blocks/`。
+  - 2026-11-29 验证：`cargo test --workspace` 通过，`arc-ui` 313 项通过（含七区块 21 项）、Gallery 5 项通过；`cargo clippy --workspace --all-targets -- -D warnings` 通过。新增区块测试覆盖上传验证/代次取消、OTP 粘贴/替换/退格/禁用、通知单项/批量操作、页签/归档/新建/分享/文件列表、差异筛选和更新日志展开。Gallery 中英双语与亮→暗→亮、区块 280/960 px 渲染通过；无窗口测试不验证绘制像素。P7 相关文件定向 rustfmt 与 `git diff --check` 通过；全仓库 fmt check 仍有其他既有文件格式差异，未批量改写。像素差异 <2%、曲线误差 <5%、真机 120Hz、真实读屏仍未验收；P7 不标记完成，不进入 P8。
 - P8 官网营销类区块（14 个）：按方案默认不做
 
 ## arc-flow 节点 / 工作流编辑器（方案 `docs/flow/arc-flow-plan.md`，本地设计）
@@ -184,3 +197,16 @@
   - 未完成：真机帧率（M 系列 Mac / 中端 Windows）待实测；全景 LOD 下 8,000 边的路径开销仍超 60 fps 预算（下一步：边路径按视口平移缓存、或改 GPU 实例化线段）
 - [x] F9 无障碍（`arc-flow/src/a11y.rs`）：画布 `Application` 角色，名称可配（`.aria_label`），描述含规模与键盘用法、`aria_keyshortcuts`；节点 `Group` 带标题、状态与上下游描述（中英双语，跟随 arc 语言）、选中状态、阅读顺序位置（拓扑序）；视口外被裁剪的节点以合成 `ListItem` 挂在画布下（仅在辅助技术连接时构建）；Tab / Shift+Tab 按阅读顺序切换、Alt+← / → 沿连线到上游 / 下游、Alt+↑ / ↓ 在同组相邻节点间切换，锁定模式下仍可用；当前节点为 active descendant、强制完整渲染、移出视口时画布跟随；a11y 2 项 + 窗口 3 项测试
   - 未验证：真实读屏（VoiceOver / NVDA / Orca）实测；合成节点在测试平台不构建（`is_a11y_active` 为假），未被自动化测试覆盖；连线本身没有独立的可聚焦节点（信息在两端节点的描述里）
+
+## KnowledgeGraph 2D / 3D 知识图谱（方案 `docs/graph/knowledge-graph-plan.md`，本地设计）
+
+- [x] G0 API 核验（`docs/graph/G0-API-CHECK.md`：三端后端确认；GPU 着色器探针核验不通 → 3D 限定 CPU 投影，原 G6 取消；2D quad/path 批量、arc-flow 可复用资产确认）
+- [ ] G0 数据模型设计（`arc-graph-core` 模型草图）
+- [ ] G1 `arc-graph-core`（模型、邻接索引、JSON/CSV 导入、筛选搜索）
+- [ ] G2 Barnes–Hut 力导向（2D 四叉树 / 3D 八叉树）+ 后台线程（可取消、panic 隔离、坐标快照）
+- [ ] G3 2D 视图（渲染、LOD、标签碰撞剔除、裁剪、纯平移路径复用）
+- [ ] G4 2D 交互 + Arc 动效（悬停邻居高亮、框选、双击展开、搜索飞行、筛选、固定/拖动）
+- [ ] G5 3D 视图（CPU 投影 + 轨道相机 + 深度雾效；验收 2,000 节点 ≤ 16 ms）
+- [ ] G6 取消（核验不通，见 G0-API-CHECK；可选动态纹理 sprite 探针并入 G7）
+- [ ] G7 性能调优（2D 5,000 节点 / 10,000 边 ≤ 16 ms）+ `bench_frame_times` 基准进 CI
+- [ ] G8 无障碍、gallery 页、文档
