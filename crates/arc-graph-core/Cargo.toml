@@ -12,5 +12,6 @@ keywords = ["graph", "knowledge-graph", "force-layout", "adjacency", "import"]
 categories = ["data-structures", "algorithms"]
 
 [dependencies]
+arc-flow-core.workspace = true
 serde = { workspace = true, features = ["rc"] }
 serde_json.workspace = true

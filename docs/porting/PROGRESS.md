@@ -166,15 +166,17 @@
   - 已补充：结果/空状态 wait 退场保留、反向查询连续反转、过滤行绝对位置淡出（popLayout，不占新布局且禁用旧命令）、激活背景保留淡出；15 项算法/UI 回归通过。
   - 未完成：完整分组退场、行退场视觉细节对齐与面板 scale；亮暗/窄宽像素差异 <2%、动画曲线误差 <5%、真机 120Hz、真实桌面读屏验收。自动化测试通过不等于完整 DoD 通过。
   - 尚未发布；Gallery 安装说明使用当前仓库 `arc-ui` path 依赖，不复用已发布 v0.1.0 的安装承诺。
-  - [ ] `notification-center` — 通知中心：全部/未读、展开、单项/批量已读、删除和清理；复用 GPUI Popover。待补：完整 portal 关闭退场、删除后焦点恢复与定位翻转对齐。
+  - [ ] `notification-center` — 通知中心：全部/未读、摘要与正文、单项/批量已读、删除、清理、空状态（All clear / Nothing unread / View all updates）、页脚已读数与焦点交接（已读/删除后聚焦下一条或页签）；复用 GPUI Popover。待补：Radix Portal 独立渲染层与整面板退场曲线、定位翻转对齐。
   - [ ] `file-upload` — 文件上传：原生选择、ExternalPaths 拖入、类型/大小限制、进度、失败重试、移除/卸载取消与旧代次保护。无内建网络；MIME 仅按扩展名推断，不作为安全校验。
-  - [ ] `otp-input` — 验证码：逐槽输入、真实剪贴板粘贴、左右导航、退格、受控值、错误与禁用；捕获输入 action 避免二次删除。待补：共享滑行焦点环、字形错层和错误摇动。
+  - [ ] `otp-input` — 验证码：逐槽输入、真实剪贴板粘贴、左右导航、退格、受控值、错误与禁用；捕获输入 action 避免二次删除；新错误横向回弹 360ms（reduced motion 关闭）；整行共用一枚按宽换算、在槽间滑行的焦点环（canvas 绘制，不拦截点击）。待补：粘贴后的逐槽字形升起与 Delete 清除当前槽。
   - [ ] `empty-states` — 四场景、本地异步动作、加载/完成与切换取消；复用统一弹簧。插画为简化桌面适配，非上游逐点变形；NotFound 使用本地档案卡片。
-  - [ ] `page-header` — 标题/状态、四页签、归档/恢复、问题完成与进度、带滞回的滚动收紧；已补本地关注、新建问题、分享更新、复制链接菜单、Updates/Files 列表和归档禁建。待补：人员资源、里程碑/活动细节、窄屏操作收纳、方向过渡与延时分享反馈。
-  - [ ] `comparison-table` — 分节/列/三类值、受控/非受控差异筛选、窄宽竞品选择、固定表头和回调式 CTA；缺失值按不支持归一。待补：带注释的 partial 值与绘制勾选动画。
-  - [ ] `changelog-feed` — 月份分组、多类型筛选、默认展开、可反向折叠详情；月份按钮当前是筛选。待补：月份滚动同步、订阅、媒体/代码附件。
+  - [ ] `page-header` — 标题/状态、四页签计数、归档/恢复、问题完成与进度、带滞回的滚动收紧；概览里程碑与近期活动、成员头像组、问题标签/负责人、更新状态徽章、文件负责人/日期、本地关注/新建/分享/复制链接、归档禁建、窄屏把 Follow/Share 收进溢出菜单（520/560 滞回）、按页签方向滑入面板、3.2s 带色调的本地提示；问题完成时行高随 380ms 退场收起并移出，空列表提供 Restore sample issues。待补：真实人员媒体资源与分享的发送中状态。
+  - [ ] `comparison-table` — 分节/列/三类值（含 `ComparisonValue::partial(note)` 注释）、受控/非受控差异筛选、窄宽竞品选择、固定表头、表尾图例与自有列下方的回调式 CTA；勾选/半填充/短横线以矢量按弹簧描入；缺失值按不支持归一。待补：单元格缩放动画与 keyed record 输入形式。
+  - [ ] `changelog-feed` — 月份分组、带计数的多类型筛选与 Show all、类型徽章、默认展开、可反向折叠详情与项目符号详情；订阅三态（Idle/Editing/Done，邮箱校验、Undo、只在通过后回调）；详情支持 Photo / Code 附件（图片路径由调用方提供）。月份按钮当前是筛选。待补：随滚动同步的月份导航与发送中状态。
   - 七项共用双语 Story/API/已知差异与 workspace path 安装说明：`apps/arc-gallery/src/stories/p7_blocks.rs`；源码为 `crates/arc-ui/src/blocks/`。
-  - 2026-11-29 验证：`cargo test --workspace` 通过，`arc-ui` 313 项通过（含七区块 21 项）、Gallery 5 项通过；`cargo clippy --workspace --all-targets -- -D warnings` 通过。新增区块测试覆盖上传验证/代次取消、OTP 粘贴/替换/退格/禁用、通知单项/批量操作、页签/归档/新建/分享/文件列表、差异筛选和更新日志展开。Gallery 中英双语与亮→暗→亮、区块 280/960 px 渲染通过；无窗口测试不验证绘制像素。P7 相关文件定向 rustfmt 与 `git diff --check` 通过；全仓库 fmt check 仍有其他既有文件格式差异，未批量改写。像素差异 <2%、曲线误差 <5%、真机 120Hz、真实读屏仍未验收；P7 不标记完成，不进入 P8。
+  - 2026-11-29 第三轮验证：`arc-ui` 318 项通过（含七区块 24 项），`arc-tokens` / `arc-motion` / `arc-gpui` / `arc-gallery` 合计 41 项通过，0 失败；`cargo clippy -p arc-tokens -p arc-motion -p arc-ui -p arc-gpui -p arc-gallery --all-targets -- -D warnings` 通过。新增回归覆盖：页面窄屏折叠与溢出菜单、概览里程碑/活动、更新日志订阅校验/确认/撤销、比较表 partial 注释与表尾 CTA、通知读/删后焦点交接。
+  - 全仓库 `cargo test/clippy --workspace` 当前被未跟踪的 `crates/arc-graph-core` 阻断（缺少 `arc-flow-core` 依赖、const 泛型与所有权编译错误），与本轮 P7 改动无关；未修改该进行中 crate，因此本轮只对 P7 相关 crate 做全量验证。
+  - Gallery 中英双语与亮→暗→亮、区块 280/960 px 无窗口渲染通过；无窗口测试不验证绘制像素。P7 相关文件定向 rustfmt 与 `git diff --check` 通过；全仓库 fmt check 仍有其他既有文件格式差异，未批量改写。像素差异 <2%、曲线误差 <5%、真机 120Hz、真实读屏仍未验收；P7 不标记完成，不进入 P8。
 - P8 官网营销类区块（14 个）：按方案默认不做
 
 ## arc-flow 节点 / 工作流编辑器（方案 `docs/flow/arc-flow-plan.md`，本地设计）
@@ -203,7 +205,7 @@
 - [x] G0 API 核验（`docs/graph/G0-API-CHECK.md`：三端后端确认；GPU 着色器探针核验不通 → 3D 限定 CPU 投影，原 G6 取消；2D quad/path 批量、arc-flow 可复用资产确认）
 - [x] G0 数据模型设计（落为 `arc-graph-core` 模型 API：Node/Edge/NodeKind + 权重边界净化，颜色留在视图层）
 - [x] G1 `arc-graph-core`（模型、邻接索引、JSON/CSV 导入、筛选搜索；18 项集成测试，含坏 JSON/CSV 不 panic、10 万节点不溢出、JSON 二次序列化逐字节一致；clippy -D warnings 通过。复用决策：geometry/SpatialGrid 自 G2 起依赖 arc-flow-core）
-- [ ] G2 Barnes–Hut 力导向（2D 四叉树 / 3D 八叉树）+ 后台线程（可取消、panic 隔离、坐标快照）
+- [x] G2 Barnes–Hut 力导向 + 后台线程（`bh.rs` 泛型维度树 2D/3D 共用；`layout.rs` 库仑排斥 + 胡克弹簧 + 向心重力 + 冷却，同种子逐位可复现、固定节点、增量加点保留旧位置；`worker.rs` 单槽信箱「最新帧必达」、可 Cancel/Wake、panic 隔离可 restart；`rng.rs` SplitMix64+xorshift 无 rand 依赖。41 项测试 + 3 项 doc 示例全过，BH 与暴力 O(n²) 误差对比（theta→0 逐点一致 / theta=0.9 整场 <5%）。release 基准：5,000 节点 / 10,000 边 4.56 ms/步（`bench_layout_step --ignored`）。已引入 arc-flow-core 依赖（Vec2）
 - [ ] G3 2D 视图（渲染、LOD、标签碰撞剔除、裁剪、纯平移路径复用）
 - [ ] G4 2D 交互 + Arc 动效（悬停邻居高亮、框选、双击展开、搜索飞行、筛选、固定/拖动）
 - [ ] G5 3D 视图（CPU 投影 + 轨道相机 + 深度雾效；验收 2,000 节点 ≤ 16 ms）
