@@ -201,8 +201,8 @@
 ## KnowledgeGraph 2D / 3D 知识图谱（方案 `docs/graph/knowledge-graph-plan.md`，本地设计）
 
 - [x] G0 API 核验（`docs/graph/G0-API-CHECK.md`：三端后端确认；GPU 着色器探针核验不通 → 3D 限定 CPU 投影，原 G6 取消；2D quad/path 批量、arc-flow 可复用资产确认）
-- [ ] G0 数据模型设计（`arc-graph-core` 模型草图）
-- [ ] G1 `arc-graph-core`（模型、邻接索引、JSON/CSV 导入、筛选搜索）
+- [x] G0 数据模型设计（落为 `arc-graph-core` 模型 API：Node/Edge/NodeKind + 权重边界净化，颜色留在视图层）
+- [x] G1 `arc-graph-core`（模型、邻接索引、JSON/CSV 导入、筛选搜索；18 项集成测试，含坏 JSON/CSV 不 panic、10 万节点不溢出、JSON 二次序列化逐字节一致；clippy -D warnings 通过。复用决策：geometry/SpatialGrid 自 G2 起依赖 arc-flow-core）
 - [ ] G2 Barnes–Hut 力导向（2D 四叉树 / 3D 八叉树）+ 后台线程（可取消、panic 隔离、坐标快照）
 - [ ] G3 2D 视图（渲染、LOD、标签碰撞剔除、裁剪、纯平移路径复用）
 - [ ] G4 2D 交互 + Arc 动效（悬停邻居高亮、框选、双击展开、搜索飞行、筛选、固定/拖动）
