@@ -56,6 +56,9 @@ pub struct GpuGraphPanel {
     state: Arc<Mutex<GpuFrameState>>,
     world_min: [f32; 2],
     world_max: [f32; 2],
+    /// 首次显示时才上传到 GPU，构造期不创建设备。
+    node_instances: Vec<NodeInstance>,
+    edge_instances: Vec<EdgeInstance>,
     /// 上一次 paint 的 CPU 耗时（微秒），仅 UI 线程写。
     last_frame_us: Arc<AtomicU64>,
     /// 拖拽平移时的上一次光标位置（窗口坐标）。
@@ -65,36 +68,58 @@ pub struct GpuGraphPanel {
 }
 
 impl GpuGraphPanel {
-    /// 构建静态压力图（确定性网格布局 + 确定性伪随机边）并创建面板。
+    /// 构建静态压力图（确定性网格布局 + 确定性伪随机边）。
     ///
-    /// `n` 节点、`m` 边；无可用 GPU adapter 时面板显示占位说明。
+    /// `n` 节点、`m` 边；GPU 快照推迟到首次显示时才创建，避免拖慢应用启动。
     pub fn new(id: &str, n: usize, m: usize) -> Self {
         let (node_instances, edge_instances, world_min, world_max) = build_data(n, m);
-        let edge_count = edge_instances.len();
-        let mut snapshot = GraphGpuSnapshot::new(640, 480, edge_count.max(1), n.max(1));
-        // 静态图：实例缓冲只在构造时写入一次，此后平移缩放只更新相机。
-        if let Some(snap) = snapshot.as_mut() {
-            let camera = Camera::new([world_min[0], world_min[1]], 1.0);
-            let _ = snap.render_rgba(camera, Some(&edge_instances), Some(&node_instances));
-        }
         Self {
             id: SharedString::from(id.to_string()),
             state: Arc::new(Mutex::new(GpuFrameState {
-                snapshot,
+                snapshot: None,
                 zoom: 1.0,
                 pan: [0.0, 0.0],
                 fitted: false,
             })),
             world_min,
             world_max,
+            node_instances,
+            edge_instances,
             last_frame_us: Arc::new(AtomicU64::new(0)),
             drag_last: None,
             bounds_cell: Arc::new(Mutex::new(None)),
         }
     }
 
-    /// 面板是否成功拿到 GPU 渲染器。
+    /// 首次需要显示时创建 GPU 快照并一次性上传实例数据。
+    fn ensure_gpu(&self) {
+        let Ok(mut state) = self.state.lock() else {
+            return;
+        };
+        if state.snapshot.is_some() {
+            return;
+        }
+        let mut snapshot = GraphGpuSnapshot::new(
+            640,
+            480,
+            self.edge_instances.len().max(1),
+            self.node_instances.len().max(1),
+        );
+        if let Some(snap) = snapshot.as_mut() {
+            let camera = Camera::new(self.world_min, 1.0);
+            let _ = snap.render_rgba(
+                camera,
+                Some(&self.edge_instances),
+                Some(&self.node_instances),
+            );
+        }
+        state.snapshot = snapshot;
+        state.fitted = false;
+    }
+
+    /// 面板是否成功拿到 GPU 渲染器；首次调用时才真正创建。
     pub fn gpu_available(&self) -> bool {
+        self.ensure_gpu();
         self.state
             .lock()
             .map(|s| s.snapshot.is_some())

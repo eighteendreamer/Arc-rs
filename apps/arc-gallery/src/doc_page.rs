@@ -171,7 +171,7 @@ fn install_snippets(doc: &ComponentDoc, locale: Locale) -> (&'static str, String
             ("arc-gpui / arc-ui", cli, toml)
         }
     };
-    // 安装片段跟随实际构建版本，避免发行包继续提示旧SDK或工作区绝对路径。
+    // 安装片段指向已发布的 SDK 版本（与 Gallery 应用版本解耦），避免发行包提示不存在的版本。
     cli = cli
         .lines()
         .map(|line| {
@@ -180,7 +180,7 @@ fn install_snippets(doc: &ComponentDoc, locale: Locale) -> (&'static str, String
                     "cargo add {}",
                     packages
                         .split_whitespace()
-                        .map(|package| format!("{package}@{}", env!("CARGO_PKG_VERSION")))
+                        .map(|package| format!("{package}@{}", crate::home::SDK_VERSION))
                         .collect::<Vec<_>>()
                         .join(" ")
                 )
@@ -190,7 +190,7 @@ fn install_snippets(doc: &ComponentDoc, locale: Locale) -> (&'static str, String
         })
         .collect::<Vec<_>>()
         .join("\n");
-    toml = toml.replace("\"0.1\"", &format!("\"{}\"", env!("CARGO_PKG_VERSION")));
+    toml = toml.replace("\"0.1\"", &format!("\"{}\"", crate::home::SDK_VERSION));
     (label, cli, toml)
 }
 
@@ -219,7 +219,7 @@ mod installation_tests {
     };
 
     #[test]
-    fn release_installation_matches_package_version_in_both_locales() {
+    fn release_installation_matches_published_sdk_version_in_both_locales() {
         for locale in [Locale::ZhCn, Locale::EnUs] {
             for id in [
                 "command-palette",
@@ -229,8 +229,8 @@ mod installation_tests {
             ] {
                 let doc = ComponentDoc { id, ..DOC };
                 let (_, cli, toml) = install_snippets(&doc, locale);
-                assert!(cli.contains(&format!("cargo add arc-gpui@{}", env!("CARGO_PKG_VERSION"))));
-                assert!(toml.contains(&format!("arc-gpui = \"{}\"", env!("CARGO_PKG_VERSION"))));
+                assert!(cli.contains(&format!("cargo add arc-gpui@{}", crate::home::SDK_VERSION)));
+                assert!(toml.contains(&format!("arc-gpui = \"{}\"", crate::home::SDK_VERSION)));
                 assert!(!cli.contains("--path"));
                 assert!(!toml.contains("0.1\""));
             }

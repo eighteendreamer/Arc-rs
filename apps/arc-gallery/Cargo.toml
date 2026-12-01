@@ -20,6 +20,8 @@ arc-graph-gpu.workspace = true
 arc-graphics3d.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# 首页光瀑背景直接合成 BGRA 帧，复用 graphics3d 已锁定的同一版本。
+image = { version = "0.25", default-features = false }
 
 [dev-dependencies]
 gpui-kit = { version = "=0.11.0", features = ["test-support"] }

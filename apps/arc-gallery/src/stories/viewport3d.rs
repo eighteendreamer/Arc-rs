@@ -249,39 +249,9 @@ impl ViewportState {
 
 impl ViewportState {
     fn new() -> Self {
-        let instances = build_scene();
-        // 预热一帧：构造期就建立异步回读链，避免首屏空白。
-        // 实例缓冲由 dirty 驱动更新；只有轨道变化时仅更新相机。
-        let mut viewport = Viewport3d::new(640, 480, &Mesh3d::cube(), instances.len());
-        if let Some(vp) = viewport.as_mut() {
-            vp.render_bgra_frame(
-                Camera3d::orbit(
-                    [0.0, 0.3, 0.0],
-                    INITIAL_YAW,
-                    INITIAL_PITCH,
-                    INITIAL_DISTANCE,
-                ),
-                DirectionalLight::default(),
-                Some(&instances),
-            );
-        }
-        if let Some(vp) = viewport.as_mut() {
-            vp.set_scene(&Scene3d {
-                meshes: vec![Mesh3d::cube()],
-                objects: instances
-                    .iter()
-                    .enumerate()
-                    .map(|(i, instance)| Object3d {
-                        name: format!("Cube {}", i + 1),
-                        mesh_index: 0,
-                        instance: *instance,
-                    })
-                    .collect(),
-            })
-            .expect("内建场景有效");
-        }
+        // 只准备数据，不在构造期创建 wgpu 设备：应用启动时不必为未打开的页面付出几百毫秒。
         Self {
-            viewport,
+            viewport: None,
             yaw: INITIAL_YAW,
             pitch: INITIAL_PITCH,
             distance: INITIAL_DISTANCE,
@@ -296,6 +266,22 @@ impl ViewportState {
             selected: None,
             dirty: true,
         }
+    }
+
+    /// 首次真正需要显示三维内容时才创建 GPU 视口并上传场景。
+    fn ensure_viewport(&mut self) {
+        if self.viewport.is_some() {
+            return;
+        }
+        let Some(mut viewport) = Viewport3d::new(640, 480, &self.meshes[0], self.objects.len())
+        else {
+            return;
+        };
+        if let Err(error) = viewport.set_scene(&self.scene(false)) {
+            self.resource_error = Some(error.to_string());
+        }
+        self.viewport = Some(viewport);
+        self.dirty = true;
     }
 }
 
@@ -426,12 +412,13 @@ impl Viewport3dPanel {
         }
     }
 
-    /// 面板是否成功拿到 GPU 渲染器。
+    /// 面板是否成功拿到 GPU 渲染器；首次调用时才真正创建（按需初始化）。
     pub fn gpu_available(&self) -> bool {
-        self.state
-            .lock()
-            .map(|s| s.viewport.is_some())
-            .unwrap_or(false)
+        let Ok(mut state) = self.state.lock() else {
+            return false;
+        };
+        state.ensure_viewport();
+        state.viewport.is_some()
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, _window: &mut Window, cx: &mut Context<Self>) {

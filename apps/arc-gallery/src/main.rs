@@ -5,6 +5,8 @@
 
 mod app;
 mod doc_page;
+mod home;
+mod lightfall;
 mod stories;
 
 use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
@@ -103,7 +105,18 @@ fn main() {
         };
 
         gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| GalleryApp::new(window, cx))
+            let boot = std::time::Instant::now();
+            let view = cx.new(|cx| GalleryApp::new(window, cx));
+            // 诊断用：ARC_GALLERY_BOOT_LOG=1 输出启动各阶段耗时。
+            if std::env::var_os("ARC_GALLERY_BOOT_LOG").is_some() {
+                eprintln!(
+                    "boot: gallery state {:.1} ms",
+                    boot.elapsed().as_secs_f64() * 1000.0
+                );
+            }
+            #[cfg(all(debug_assertions, target_os = "windows"))]
+            app::start_home_preview(view.clone(), window, cx);
+            view
         })
         .expect("failed to open arc-gallery window");
         cx.activate(true);

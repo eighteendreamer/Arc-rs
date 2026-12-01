@@ -2,14 +2,16 @@
 //! Root gallery shell: sidebar story list, preview stage, parameter inspector panel,
 //! zh-CN / en-US language switch, theme/accent controls, 0.25x slow-mo, and FPS readout.
 
-use std::time::Instant;
+use std::{rc::Rc, time::Instant};
 
 use arc_motion::{ArcPresence, ReducedMotionChoice, set_reduced_motion, set_time_scale};
 use arc_tokens::{
     Accent, ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing, ThemeMode,
     Typography, install_arc_theme, set_locale,
 };
-use arc_ui::{InputState, SearchField};
+use arc_ui::{
+    Announcement, AnnouncementAction, AnnouncementBar, AnnouncementBarTone, InputState, SearchField,
+};
 use gpui_kit::component::input::InputEvent;
 use gpui_kit::{
     Context, Entity, Focusable as _, IntoElement, ParentElement, Render, ScrollEvent, ScrollHandle,
@@ -286,6 +288,11 @@ pub struct GalleryApp {
     rendered_story: Option<StoryId>,
     page_transition_generation: usize,
     page_transition_progress: f32,
+    /// 首页 Hero 的光瀑渲染器：只在首页画布挂载时推进。
+    pub(crate) home_lightfall: Rc<std::cell::RefCell<crate::lightfall::Lightfall>>,
+    /// 首页各区块的滚动入场状态，由 1px 探针在 prepaint 阶段触发。
+    /// 每个区块用 `Rc` 共享，避免克隆时把状态复制走。
+    pub(crate) home_reveal: Rc<Vec<Rc<crate::home::RevealCell>>>,
 }
 
 impl GalleryApp {
@@ -293,6 +300,9 @@ impl GalleryApp {
         // 测试辅助：ARC_GALLERY_STORY=<story id 短名> 启动时直达组件，
         // 例如 page-header / empty-states / otp-input / changelog-feed。
         let initial_story = std::env::var("ARC_GALLERY_STORY").ok().and_then(|name| {
+            if name.trim().eq_ignore_ascii_case("home") {
+                return Some(StoryId::Home);
+            }
             StoryId::ALL.iter().copied().find(|story| {
                 story
                     .id()
@@ -327,7 +337,7 @@ impl GalleryApp {
         Self {
             shell_focus,
             sidebar_query,
-            active_story: initial_story.unwrap_or(StoryId::FlowCanvas),
+            active_story: initial_story.unwrap_or(StoryId::Home),
             mode: ThemeMode::Light,
             accent: Accent::Neutral,
             locale: cx.arc_locale(),
@@ -465,6 +475,12 @@ impl GalleryApp {
             rendered_story: None,
             page_transition_generation: 0,
             page_transition_progress: 1.0,
+            home_lightfall: Rc::new(std::cell::RefCell::new(crate::lightfall::Lightfall::new())),
+            home_reveal: Rc::new(
+                (0..crate::home::HOME_SECTIONS)
+                    .map(|_| Rc::new(crate::home::RevealCell::default()))
+                    .collect(),
+            ),
         }
     }
 
@@ -490,6 +506,18 @@ impl GalleryApp {
     }
 
     /// 在唯一内容入口采样，统一覆盖侧栏、搜索及程序导航；初始页面直接显示。
+    /// 从首页进入画廊：切换页面并把焦点交还画廊壳层，保证 Ctrl/⌘K 立即可用。
+    pub(crate) fn enter_gallery(
+        &mut self,
+        story: StoryId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.active_story = story;
+        window.focus(&self.shell_focus, cx);
+        cx.notify();
+    }
+
     fn sample_page_transition(&mut self, window: &mut Window, cx: &mut Context<Self>) -> f32 {
         if self.rendered_story != Some(self.active_story) {
             if self.rendered_story.is_some() {
@@ -584,6 +612,15 @@ impl GalleryApp {
                 // Idle gap (no animation running): a pause is not dropped frames, so restart the
                 // reading instead of letting emptiness drag the number down.
                 self.fps_ema = instant_fps;
+            }
+        }
+        // 诊断用：ARC_GALLERY_FPS_LOG=1 时每 120 帧输出一次平滑帧率。
+        if cfg!(debug_assertions) && std::env::var_os("ARC_GALLERY_FPS_LOG").is_some() {
+            use std::sync::atomic::{AtomicU64, Ordering};
+            static FRAMES: AtomicU64 = AtomicU64::new(0);
+            let count = FRAMES.fetch_add(1, Ordering::Relaxed);
+            if count.is_multiple_of(120) {
+                eprintln!("fps {:>6.1} | frame {:>6.2} ms", self.fps_ema, dt * 1000.0);
             }
         }
     }
@@ -779,6 +816,7 @@ impl Render for GalleryApp {
 
         let sidebar = div()
             .id("gallery-sidebar")
+            .test_support()
             .w(px(244.0))
             .flex_none()
             .h_full()
@@ -797,6 +835,13 @@ impl Render for GalleryApp {
                     .gap(Spacing::S2)
                     .child(
                         div()
+                            .id("gallery-brand-home")
+                            .test_support()
+                            .cursor_pointer()
+                            .on_click(cx.listener(|app, _, _, cx| {
+                                app.active_story = StoryId::Home;
+                                cx.notify();
+                            }))
                             .text_size(Typography::TEXT_LG)
                             .font_semibold()
                             .text_color(colors.foreground)
@@ -827,9 +872,48 @@ impl Render for GalleryApp {
                             }),
                     ),
             )
+            .child(
+                arc_ui::Button::new("gallery-home-nav")
+                    .label(locale.text("首页", "Home"))
+                    .variant(arc_ui::ButtonVariant::Ghost)
+                    .selected(active_story == StoryId::Home)
+                    .on_click(cx.listener(|app, _, _, cx| {
+                        app.active_story = StoryId::Home;
+                        cx.notify();
+                    })),
+            )
             .child(sidebar_list);
 
+        // 公共公告栏直接使用 arc-ui 实现，关闭状态在首页/组件页之间保持。
+        // 当前内容为赞助信息，点击动作跳转赞助方站点。
+        let announcement = AnnouncementBar::new(
+            "gallery-public-announcement",
+            [Announcement::new(
+                "sponsor",
+                locale.text(
+                    "本项目由 LaySoai 全力赞助开发",
+                    "This project is proudly sponsored by LaySoai",
+                ),
+            )
+            .action(
+                AnnouncementAction::new(locale.text("访问 LaySoai ↗", "Visit LaySoai ↗"))
+                    .on_click(|_, cx| cx.open_url(crate::home::SPONSOR)),
+            )],
+        )
+        .storage_id("gallery-sponsor")
+        .tone(AnnouncementBarTone::Inverted)
+        .controls(true);
+
+        // 首页是顶层产品入口，不进入组件画廊的三栏壳层。
+        if active_story == StoryId::Home {
+            return self
+                .render_home_shell(announcement, page_progress, window, cx)
+                .into_any_element();
+        }
+
         let toolbar = div()
+            .id("gallery-debug-toolbar")
+            .test_support()
             .w_full()
             .flex()
             .flex_wrap()
@@ -921,6 +1005,7 @@ impl Render for GalleryApp {
             );
 
         let stage = match active_story {
+            StoryId::Home => div().w_full().child(self.render_home(window, cx)),
             StoryId::P0Motion => div()
                 .w_full()
                 .max_w(px(880.0))
@@ -1704,6 +1789,7 @@ impl Render for GalleryApp {
         let stage_scroll = self.stage_scroll_handle.clone();
         let inspector = div()
             .id("gallery-inspector-scroll")
+            .test_support()
             .w(px(248.0))
             .flex_none()
             .h_full()
@@ -1828,6 +1914,7 @@ impl Render for GalleryApp {
 
         div()
             .id("gallery-root")
+            .test_support()
             .track_focus(&self.shell_focus)
             .capture_key_down(
                 cx.listener(|this, event: &gpui_kit::KeyDownEvent, window, cx| {
@@ -1864,7 +1951,14 @@ impl Render for GalleryApp {
                     .h_full()
                     .flex()
                     .flex_col()
-                    .child(toolbar)
+                    .child(
+                        div()
+                            .id("gallery-announcement-region")
+                            .test_support()
+                            .flex_none()
+                            .child(announcement),
+                    )
+                    .child(toolbar.flex_none())
                     .child(
                         div()
                             .flex_1()
@@ -1901,10 +1995,103 @@ impl Render for GalleryApp {
                                         ),
                                     ),
                             )
-                            .child(inspector),
+                            .when(active_story != StoryId::Home, |s| s.child(inspector)),
                     ),
             )
+            .into_any_element()
     }
+}
+
+/// 显式启用的首页原生截图：仅修改本进程状态，不注入系统键鼠。
+#[cfg(all(debug_assertions, target_os = "windows"))]
+pub(crate) fn start_home_preview(view: Entity<GalleryApp>, window: &Window, cx: &gpui_kit::App) {
+    let Ok(directory) = std::env::var("ARC_GALLERY_HOME_SHOTS") else {
+        return;
+    };
+    let directory = std::path::PathBuf::from(directory);
+    // 调用方预先建好目录，避免普通启动产生文件。
+    if !directory.is_dir() {
+        return;
+    }
+    window
+        .spawn(cx, async move |cx| {
+            let mut records = Vec::new();
+            for (name, mode, locale, fraction, wait_ms) in [
+                ("home-light", ThemeMode::Light, Locale::ZhCn, 0.0, 700),
+                ("home-dark", ThemeMode::Dark, Locale::ZhCn, 0.0, 700),
+                ("home-english", ThemeMode::Light, Locale::EnUs, 0.0, 700),
+                // 中途采样：证明区块是逐段淡入，而不是瞬间出现。
+                ("home-reveal-mid", ThemeMode::Light, Locale::ZhCn, 0.18, 160),
+                (
+                    "home-capabilities",
+                    ThemeMode::Light,
+                    Locale::ZhCn,
+                    0.30,
+                    700,
+                ),
+                ("home-playground", ThemeMode::Light, Locale::ZhCn, 0.57, 700),
+                ("home-install", ThemeMode::Light, Locale::ZhCn, 1.0, 700),
+            ] {
+                if cx
+                    .update(|window, cx| {
+                        view.update(cx, |app, cx| {
+                            app.active_story = StoryId::Home;
+                            app.set_mode(mode, cx);
+                            app.locale = locale;
+                            set_locale(locale, cx);
+                            app.stage_scroll_handle.set_offset(point(
+                                px(0.0),
+                                -app.stage_scroll_handle.max_offset().y * fraction,
+                            ));
+                            cx.notify();
+                        });
+                        window.refresh();
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(wait_ms))
+                    .await;
+                // 采样真实运行时的入场进度：中途步骤应处于 0..1 之间。
+                let reveal = cx
+                    .update(|_, cx| {
+                        let app = view.read(cx);
+                        app.home_reveal[1].progress(cx.reduce_motion())
+                    })
+                    .unwrap_or(-1.0);
+                let path = directory.join(format!("{name}.png"));
+                let capture = cx
+                    .background_executor()
+                    .spawn(async move {
+                        std::process::Command::new("python")
+                            .arg(
+                                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                                    .join("../../.workbuddy/shots/shot.py"),
+                            )
+                            .arg(path)
+                            .arg(std::process::id().to_string())
+                            .output()
+                    })
+                    .await;
+                let ok = capture.as_ref().is_ok_and(|o| o.status.success());
+                records.push(serde_json::json!({
+                    "step": name,
+                    "screenshot_ok": ok,
+                    "reveal": reveal,
+                }));
+                if !ok {
+                    break;
+                }
+            }
+            let _ = std::fs::write(
+                directory.join("home-results.json"),
+                serde_json::to_string_pretty(&records).unwrap(),
+            );
+            let _ = cx.update(|_, cx| cx.quit());
+        })
+        .detach();
 }
 
 #[cfg(test)]
@@ -1913,6 +2100,233 @@ mod tests {
     use gpui_kit::{ElementId, SharedString, TestAppContext, test::TestWindowExt as _};
 
     use super::*;
+
+    #[gpui_kit::test]
+    fn home_is_default_and_links_return_without_losing_component_state(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        let slider = cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).active_story, StoryId::Home);
+            // 首页是独立产品壳层：没有组件侧栏、搜索、调试工具条与参数面板。
+            assert!(window.try_find("gallery-home-root").is_some());
+            assert!(
+                window.try_find("home-topbar").is_none(),
+                "首页不应再有多余顶栏"
+            );
+            // 首屏光瀑必须真实挂载，而不是只有一张静态背景。
+            assert!(window.try_find("home-hero-lightfall").is_some());
+            assert!(window.try_find("gallery-home-content").is_some());
+            for chrome in [
+                "gallery-sidebar",
+                "gallery-debug-toolbar",
+                "gallery-inspector-scroll",
+            ] {
+                assert!(window.try_find(chrome).is_none(), "{chrome} 不应出现在首页");
+            }
+            view.read(cx).elastic_slider_story.clone()
+        });
+        cx.update(|window, cx| {
+            window.click("home-explore", cx);
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(300));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).active_story, StoryId::Button);
+            // 进入画廊后，完整组件壳层恢复；首页壳层不再渲染。
+            for chrome in ["gallery-sidebar", "gallery-debug-toolbar"] {
+                assert!(window.try_find(chrome).is_some(), "{chrome} 应出现在画廊");
+            }
+            assert!(window.try_find("gallery-home-root").is_none());
+            window.click("gallery-home-nav", cx);
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(300));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).active_story, StoryId::Home);
+            assert!(window.try_find("gallery-home-root").is_some());
+            assert!(window.try_find("gallery-sidebar").is_none());
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(300));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find("gallery-home-content").is_some());
+            window.click("home-motion", cx);
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(300));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).active_story, StoryId::P0Motion);
+            window.click("gallery-brand-home", cx);
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(300));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).active_story, StoryId::Home);
+            assert_eq!(
+                view.read(cx).elastic_slider_story,
+                slider,
+                "往返首页不得丢失组件状态"
+            );
+        });
+    }
+
+    #[gpui_kit::test]
+    fn home_sections_reveal_only_after_entering_viewport(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1200.0), px(700.0)));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let reveal = view.read(cx).home_reveal.clone();
+            assert!(reveal[0].entered(), "首屏下方的统计区应立即入场");
+            assert!(!reveal[5].entered(), "页脚在滚动前不应入场");
+        });
+        cx.update(|window, cx| {
+            let scroll = view.read(cx).stage_scroll_handle.clone();
+            scroll.set_offset(point(px(0.0), -scroll.max_offset().y));
+            window.render_frame(cx);
+            window.render_frame(cx);
+            assert!(
+                view.read(cx).home_reveal[5].entered(),
+                "滚动到底应触发页脚入场"
+            );
+        });
+    }
+
+    #[gpui_kit::test]
+    #[ignore = "性能基准：cargo test -p arc-gallery benchmark_story_frames -- --ignored --nocapture"]
+    fn benchmark_story_frames(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1440.0), px(900.0)));
+        let mut timings = Vec::new();
+        for story in StoryId::ALL.iter().copied() {
+            let elapsed = cx.update(|window, cx| {
+                view.update(cx, |app, cx| {
+                    app.active_story = story;
+                    cx.notify();
+                });
+                window.render_frame(cx);
+                let start = std::time::Instant::now();
+                window.render_frame(cx);
+                start.elapsed()
+            });
+            timings.push((story, elapsed));
+        }
+        timings.sort_by_key(|(_, elapsed)| std::cmp::Reverse(*elapsed));
+        let total: f64 = timings.iter().map(|(_, d)| d.as_secs_f64()).sum();
+        eprintln!(
+            "story frames: {} total {:.1} ms, avg {:.2} ms",
+            timings.len(),
+            total * 1000.0,
+            total * 1000.0 / timings.len() as f64
+        );
+        for (story, elapsed) in timings.iter().take(15) {
+            eprintln!("{:>9.2} ms  {:?}", elapsed.as_secs_f64() * 1000.0, story);
+        }
+    }
+
+    #[gpui_kit::test]
+    fn home_playground_slider_switch_and_copy_are_interactive(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1200.0), px(800.0)));
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| app.set_reduced_motion(true, cx));
+            window.render_frame(cx);
+            let target = window.find("home-playground").bounds();
+            view.read(cx)
+                .stage_scroll_handle
+                .set_offset(point(px(0.0), -(target.origin.y - px(180.0))));
+            window.render_frame(cx);
+            assert_eq!(window.find("home-demo-switch").checked(), Some(true));
+            window.click("home-demo-switch", cx);
+            window.render_frame(cx);
+            assert_eq!(window.find("home-demo-switch").checked(), Some(false));
+            let thumb =
+                ElementId::NamedChild(ElementId::from("home-demo-slider").into(), "thumb".into());
+            window.click(thumb.clone(), cx);
+            window.press("end", cx);
+            window.render_frame(cx);
+            assert_eq!(window.find(thumb).value(), Some("100"));
+            window.click("home-copy-install", cx);
+            assert_eq!(
+                cx.read_from_clipboard().and_then(|item| item.text()),
+                Some(crate::home::install_command())
+            );
+        });
+    }
+
+    #[gpui_kit::test]
+    fn home_sections_scroll_and_render_in_both_locales_and_theme_roundtrip(
+        cx: &mut TestAppContext,
+    ) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        for (width, mode, locale) in [
+            (1200.0, ThemeMode::Light, Locale::ZhCn),
+            (1200.0, ThemeMode::Dark, Locale::EnUs),
+            (800.0, ThemeMode::Light, Locale::ZhCn),
+            (640.0, ThemeMode::Dark, Locale::EnUs),
+            (1200.0, ThemeMode::Light, Locale::ZhCn),
+        ] {
+            cx.simulate_resize(gpui_kit::size(px(width), px(800.0)));
+            cx.update(|window, cx| {
+                view.update(cx, |app, cx| {
+                    app.set_mode(mode, cx);
+                    app.locale = locale;
+                    set_locale(locale, cx);
+                    app.set_reduced_motion(true, cx);
+                });
+                window.render_frame(cx);
+                let home = window.find("gallery-home-content").bounds();
+                let hero = window.find("home-hero").bounds();
+                let stats = window.find("home-statistics").bounds();
+                let install = window.find("home-installation").bounds();
+                assert!(hero.size.width > px(0.0));
+                assert!(hero.size.width <= home.size.width);
+                assert!(stats.origin.y >= hero.bottom());
+                assert!(install.origin.y > stats.bottom());
+                // 公告栏根据换行后的内容测量高度，先完成测量回写帧。
+                window.render_frame(cx);
+                window.render_frame(cx);
+                let banner = window.find("gallery-announcement-region").bounds();
+                let scroll = view.read(cx).stage_scroll_handle.clone();
+                assert!(scroll.max_offset().y > px(0.0));
+                scroll.set_offset(point(px(0.0), -scroll.max_offset().y));
+                window.render_frame(cx);
+                assert_eq!(window.find("gallery-announcement-region").bounds(), banner);
+                scroll.set_offset(point(px(0.0), px(0.0)));
+            });
+        }
+    }
 
     #[gpui_kit::test]
     fn page_transition_enters_restarts_and_preserves_story_state(cx: &mut TestAppContext) {
@@ -1924,13 +2338,22 @@ mod tests {
             install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
         });
         let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            // 默认页是独立首页，先进画廊再验证组件页切能动效。
+            window.click("home-explore", cx);
+            window.render_frame(cx);
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(300));
         let (slider, entering_y) = cx.update(|window, cx| {
             window.render_frame(cx);
             assert_eq!(view.read(cx).page_transition_progress, 1.0);
             let slider = view.read(cx).elastic_slider_story.clone();
-            window.click(StoryId::Button.id(), cx);
+            // 进入画廊落在 Button 页；切换到 ActionButton 验证入场动效。
+            window.click(StoryId::ActionButton.id(), cx);
             window.render_frame(cx);
-            assert_eq!(view.read(cx).active_story, StoryId::Button);
+            assert_eq!(view.read(cx).active_story, StoryId::ActionButton);
             assert_eq!(view.read(cx).page_transition_progress, 0.0);
             let entering_y = window.find("gallery-page-transition").bounds().origin.y;
             (slider, entering_y)
@@ -1943,13 +2366,13 @@ mod tests {
             let generation = app.page_transition_generation;
             assert!(window.find("gallery-page-transition").bounds().origin.y < entering_y);
             // 同页点击不重播，动画途中跳到下一页则立即以新 channel 入场。
-            window.click(StoryId::Button.id(), cx);
-            window.render_frame(cx);
-            assert_eq!(view.read(cx).page_transition_generation, generation);
             window.click(StoryId::ActionButton.id(), cx);
             window.render_frame(cx);
-            assert_eq!(view.read(cx).page_transition_progress, 0.0);
+            assert_eq!(view.read(cx).page_transition_generation, generation);
             window.click(StoryId::Button.id(), cx);
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).page_transition_progress, 0.0);
+            window.click(StoryId::ActionButton.id(), cx);
             window.render_frame(cx);
             assert_eq!(view.read(cx).page_transition_progress, 0.0);
             assert_eq!(view.read(cx).page_transition_generation, generation + 2);
@@ -1973,6 +2396,9 @@ mod tests {
         });
         let (view, cx) = cx.add_window_view(GalleryApp::new);
         cx.update(|window, cx| {
+            window.render_frame(cx);
+            // 默认页是独立首页，先进画廊再验证慢放与减弱动画。
+            window.click("home-explore", cx);
             window.render_frame(cx);
             view.update(cx, |app, cx| app.set_slow_mo(true, cx));
             window.click(StoryId::Button.id(), cx);
@@ -2030,6 +2456,10 @@ mod tests {
         });
         let (view, cx) = cx.add_window_view(GalleryApp::new);
         cx.update(|window, cx| {
+            window.render_frame(cx);
+            // 默认页是独立首页，先进画廊再验证侧栏快捷搜索。
+            window.click("home-explore", cx);
+            window.render_frame(cx);
             window.render_frame(cx);
             window.press("ctrl-k", cx);
             let query = view.read(cx).sidebar_query.clone();
@@ -2128,6 +2558,10 @@ mod tests {
         let (view, cx) = cx.add_window_view(GalleryApp::new);
         cx.update(|window, cx| {
             window.render_frame(cx);
+            // 默认页是独立首页，先进画廊再验证侧栏分组导航。
+            window.click("home-explore", cx);
+            window.render_frame(cx);
+            window.render_frame(cx);
             let button = window.find(StoryId::Button.id()).bounds();
             let action = window.find(StoryId::ActionButton.id()).bounds();
             assert!(action.origin.y > button.origin.y);
@@ -2152,6 +2586,10 @@ mod tests {
 
         let (view, cx) = cx.add_window_view(GalleryApp::new);
         cx.update(|window, cx| {
+            window.render_frame(cx);
+            // 默认页是独立首页，先进画廊再验证调试工具条。
+            window.click("home-explore", cx);
+            window.render_frame(cx);
             window.render_frame(cx);
             window.click("toggle-locale", cx);
             window.click("toggle-theme", cx);

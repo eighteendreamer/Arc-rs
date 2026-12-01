@@ -131,6 +131,8 @@ pub mod waffle_chart;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum StoryId {
+    /// Gallery 页面，不计入组件注册表和组件数量。
+    Home,
     P0Motion,
     Switch,
     Tabs,
@@ -440,6 +442,7 @@ impl StoryId {
 
     pub const fn id(self) -> &'static str {
         match self {
+            Self::Home => "gallery-home",
             Self::P0Motion => "story-p0-motion",
             Self::Switch => "story-switch",
             Self::Tabs => "story-tabs",
@@ -575,6 +578,7 @@ impl StoryId {
 
     pub const fn stage(self) -> &'static str {
         match self {
+            Self::Home => "Gallery",
             Self::P0Motion => "P0",
             Self::Switch => "P1",
             Self::Tabs => "P1",
@@ -711,9 +715,11 @@ impl StoryId {
     /// 功能分类独立于移植阶段；新增条目必须显式归类，避免落入兜底分组。
     pub const fn sidebar_group(self) -> SidebarGroup {
         match self {
-            Self::P0Motion | Self::FlowCanvas | Self::GraphCanvas | Self::Viewport3d => {
-                SidebarGroup::Foundation
-            }
+            Self::Home
+            | Self::P0Motion
+            | Self::FlowCanvas
+            | Self::GraphCanvas
+            | Self::Viewport3d => SidebarGroup::Foundation,
             Self::Button
             | Self::ActionButton
             | Self::CopyButton
@@ -860,6 +866,7 @@ impl StoryId {
 
     pub const fn title(self, locale: Locale) -> &'static str {
         match self {
+            Self::Home => locale.text("首页", "Home"),
             Self::P0Motion => locale.text("动效原语", "Motion Primitives"),
             Self::Switch => locale.text("开关 Switch", "Switch"),
             Self::Tabs => locale.text("标签页 Tabs", "Tabs"),
@@ -1029,6 +1036,10 @@ impl StoryId {
 
     pub const fn summary(self, locale: Locale) -> &'static str {
         match self {
+            Self::Home => locale.text(
+                "原生 Rust 组件、统一动效与画布能力的起点。",
+                "A starting point for native Rust components, motion, and canvases.",
+            ),
             Self::P0Motion => locale.text(
                 "验证弹簧物理、路径截断绘制与 Presence/模糊降级原语。",
                 "Verifies spring physics, pathLength slicing, and Presence + blur fallback.",
