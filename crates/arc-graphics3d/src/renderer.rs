@@ -87,15 +87,113 @@ impl Vertex3d {
     }
 }
 
-/// 一个三角形网格。第一轮使用非索引三角形，减少 API 复杂度。
-#[derive(Clone, Debug, PartialEq)]
+/// 索引化三角形网格。
+///
+/// 顶点去重后按索引组装三角形：`indices` 每 3 个一组指向 `vertices`。
+/// 相比逐三角形展开顶点，显存与带宽按「共享顶点比例」下降；`Mesh3d::new`
+/// 接受非索引顶点（隐式索引 `0..n`），保持旧调用方式可用。
+///
+/// 局部包围盒与 BVH 惰性构建并缓存：换成新网格实例时缓存自然失效，
+/// 变形网格可用 [`Mesh3d::update_vertices`] 触发 refit。
+#[derive(Clone, Debug, Default)]
 pub struct Mesh3d {
     pub vertices: Vec<Vertex3d>,
+    pub indices: Vec<u32>,
+    accel: std::sync::Arc<MeshAccel>,
+}
+
+/// 网格派生数据：包围盒与三角形的 BVH，一次构建、多次查询。
+#[derive(Debug, Default)]
+struct MeshAccel {
+    bounds: Option<Bounds3d>,
+    bvh: std::sync::OnceLock<std::sync::Arc<super::bvh::Bvh3d>>,
+}
+
+impl MeshAccel {
+    fn new(vertices: &[Vertex3d]) -> Self {
+        Self {
+            bounds: local_bounds(vertices),
+            bvh: std::sync::OnceLock::new(),
+        }
+    }
+
+    fn bvh(&self, vertices: &[Vertex3d], indices: &[u32]) -> &std::sync::Arc<super::bvh::Bvh3d> {
+        self.bvh
+            .get_or_init(|| std::sync::Arc::new(super::bvh::Bvh3d::build(vertices, indices)))
+    }
+}
+
+/// 语义相等只比较几何：缓存是派生数据，不应影响相等性判断。
+impl PartialEq for Mesh3d {
+    fn eq(&self, other: &Self) -> bool {
+        self.vertices == other.vertices && self.indices == other.indices
+    }
+}
+
+impl Mesh3d {
+    /// 非索引顶点构建：按 `0..n` 生成隐式索引，等价于原来的「每 3 个顶点一个三角形」。
+    pub fn new(vertices: Vec<Vertex3d>) -> Self {
+        let indices = if vertices.len().is_multiple_of(3) {
+            (0..vertices.len() as u32).collect()
+        } else {
+            Vec::new()
+        };
+        Self::indexed(vertices, indices)
+    }
+
+    /// 索引化构建；索引越界由 [`crate::Scene3d::validate`] 拒绝。
+    pub fn indexed(vertices: Vec<Vertex3d>, indices: Vec<u32>) -> Self {
+        Self {
+            accel: std::sync::Arc::new(MeshAccel::new(&vertices)),
+            vertices,
+            indices,
+        }
+    }
+
+    /// 三角形数量。
+    pub fn triangle_count(&self) -> usize {
+        self.indices.len() / 3
+    }
+
+    /// 局部空间包围盒，`O(1)` 取用。
+    pub fn local_bounds(&self) -> Option<Bounds3d> {
+        self.accel.bounds
+    }
+
+    /// 三角形 BVH，首次调用时构建。
+    pub fn bvh(&self) -> &super::bvh::Bvh3d {
+        self.accel.bvh(&self.vertices, &self.indices)
+    }
+
+    /// 变形网格更新顶点：拓扑不变时复用 BVH 结构做 refit，否则重建。
+    ///
+    /// 返回 `true` 表示走的是 refit 路径（未重建树）。Blender 的形变网格
+    /// 也用同一思路，避免每帧重新分箱排序。
+    pub fn update_vertices(&mut self, vertices: Vec<Vertex3d>) -> bool {
+        let same_shape = vertices.len() == self.vertices.len();
+        let mut refitted = false;
+        if same_shape && let Some(existing) = self.accel.bvh.get() {
+            // 缓存可能被克隆共享：只有独占时才原地 refit，否则复制一份树。
+            let mut tree = (**existing).clone();
+            if tree.refit(&vertices, &self.indices) {
+                self.accel = std::sync::Arc::new(MeshAccel {
+                    bounds: local_bounds(&vertices),
+                    bvh: std::sync::OnceLock::from(std::sync::Arc::new(tree)),
+                });
+                refitted = true;
+            }
+        }
+        if !refitted {
+            self.accel = std::sync::Arc::new(MeshAccel::new(&vertices));
+        }
+        self.vertices = vertices;
+        refitted
+    }
 }
 
 impl Mesh3d {
     /// 轴对齐立方体：半边长 0.5，中心在原点；每面独立法线，外向 CCW 绕序。
-    /// 6 面 × 2 三角形 × 3 顶点 = 36 顶点（保持非索引，与 `triangle` 一致）。
+    /// 6 面 × 4 角点 = 24 顶点 + 36 索引（硬边法线无法只共享 8 个顶点）。
     pub fn cube() -> Self {
         // (法线 n, 切线 t, 副切线 b)，均满足 t × b = n，保证从外部看为逆时针绕序，
         // 与 wgpu 默认 FrontFace::Ccw + 背面剔除配套。
@@ -107,7 +205,8 @@ impl Mesh3d {
             ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
             ([0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]),
         ];
-        let mut vertices = Vec::with_capacity(36);
+        let mut vertices = Vec::with_capacity(24);
+        let mut indices = Vec::with_capacity(36);
         for &(n, t, b) in &FACES {
             let center = [n[0] * 0.5, n[1] * 0.5, n[2] * 0.5];
             let corner = |st: f32, sb: f32| -> [f32; 3] {
@@ -117,27 +216,23 @@ impl Mesh3d {
                     center[2] + (t[2] * st + b[2] * sb) * 0.5,
                 ]
             };
-            for (st, sb) in [
-                (-1.0, -1.0),
-                (1.0, -1.0),
-                (1.0, 1.0),
-                (-1.0, -1.0),
-                (1.0, 1.0),
-                (-1.0, 1.0),
-            ] {
+            // 每个面 4 个角点，两个三角形共用它们（0-1-2 / 0-2-3）。
+            let base = vertices.len() as u32;
+            for (st, sb) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
                 vertices.push(Vertex3d {
                     position: corner(st, sb),
                     normal: n,
                 });
             }
+            indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
         }
-        Self { vertices }
+        Self::indexed(vertices, indices)
     }
 
     /// 一个三角形。最小冒烟场景：法线朝 +Z。
     pub fn triangle() -> Self {
-        Self {
-            vertices: vec![
+        Self::indexed(
+            vec![
                 Vertex3d {
                     position: [-1.0, -1.0, 0.0],
                     normal: [0.0, 0.0, 1.0],
@@ -151,7 +246,8 @@ impl Mesh3d {
                     normal: [0.0, 0.0, 1.0],
                 },
             ],
-        }
+            vec![0, 1, 2],
+        )
     }
 }
 
@@ -248,6 +344,13 @@ struct InstanceGpu {
     color: [f32; 4],
 }
 
+/// 一次绘制批次：同一网格的连续实例合成一次 draw call。
+#[derive(Clone, Debug, PartialEq)]
+struct DrawBatch {
+    vertices: std::ops::Range<u32>,
+    instances: std::ops::Range<u32>,
+}
+
 /// 独立于 UI 的 3D GPU 渲染器。
 pub struct Renderer3d {
     device: wgpu::Device,
@@ -257,12 +360,22 @@ pub struct Renderer3d {
     camera_buffer: wgpu::Buffer,
     camera_bind_group: wgpu::BindGroup,
     vertex_buffer: wgpu::Buffer,
+    index_buffer: wgpu::Buffer,
     instance_buffer: wgpu::Buffer,
+    /// 实例缓冲扩容时重建，避免每帧新建 bind group。
+    instance_bind_group: wgpu::BindGroup,
     depth_format: wgpu::TextureFormat,
-    vertex_count: u32,
+    /// 索引数量（绘制以索引为单位）。
+    index_count: u32,
     instance_count: u32,
-    /// None 保持原单网格实例化；Some 按对象绘制对应网格范围。
-    scene_draws: Option<Vec<std::ops::Range<u32>>>,
+    /// 按网格分组的绘制批次（实例已按 `mesh_index` 稳定排序）。
+    batches: Vec<DrawBatch>,
+    /// 与实例槽位对齐的世界 AABB，视锥剔除用。
+    instance_bounds: Vec<Bounds3d>,
+    /// 多网格路径下每个网格的局部包围盒。
+    mesh_bounds: Vec<Option<Bounds3d>>,
+    /// 单网格实例化路径（构造时传入的网格）的局部包围盒。
+    single_bounds: Option<Bounds3d>,
     mesh_ranges: Vec<std::ops::Range<u32>>,
 }
 
@@ -364,14 +477,38 @@ impl Renderer3d {
         });
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("arc-graphics3d.vertices"),
-            contents: bytemuck::cast_slice(&mesh.vertices),
+            contents: bytemuck::cast_slice(if mesh.vertices.is_empty() {
+                &[Vertex3d {
+                    position: [0.0; 3],
+                    normal: [0.0, 1.0, 0.0],
+                }]
+            } else {
+                &mesh.vertices
+            }),
             usage: wgpu::BufferUsages::VERTEX,
+        });
+        let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("arc-graphics3d.indices"),
+            contents: bytemuck::cast_slice(if mesh.indices.is_empty() {
+                &[0u32]
+            } else {
+                &mesh.indices
+            }),
+            usage: wgpu::BufferUsages::INDEX,
         });
         let instance_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("arc-graphics3d.instances"),
             size: (max_instances.max(1) * std::mem::size_of::<InstanceGpu>()) as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
+        });
+        let instance_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("arc-graphics3d.instance-bind-group"),
+            layout: &instance_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: instance_buffer.as_entire_binding(),
+            }],
         });
         Self {
             device,
@@ -381,11 +518,16 @@ impl Renderer3d {
             camera_buffer,
             camera_bind_group,
             vertex_buffer,
+            index_buffer,
             instance_buffer,
+            instance_bind_group,
             depth_format,
-            vertex_count: mesh.vertices.len() as u32,
+            index_count: mesh.indices.len() as u32,
             instance_count: 0,
-            scene_draws: None,
+            batches: Vec::new(),
+            instance_bounds: Vec::new(),
+            mesh_bounds: Vec::new(),
+            single_bounds: mesh.local_bounds(),
             mesh_ranges: Vec::new(),
         }
     }
@@ -417,18 +559,38 @@ impl Renderer3d {
             .write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&uniform));
     }
 
-    /// 上传多网格几何及对象，保留一个共享顶点缓冲和实例缓冲。
+    /// 同一个相机的视锥，供剔除使用；与 `set_camera` 使用完全一致的矩阵。
+    pub fn frustum(&self, camera: Camera3d, aspect: f32) -> Frustum3d {
+        Frustum3d::from_view_projection(mul4(
+            perspective(
+                camera.fov_y_radians,
+                aspect.max(0.001),
+                camera.near,
+                camera.far,
+            ),
+            look_at(camera.eye, camera.target, camera.up),
+        ))
+    }
+
+    /// 上传多网格几何及对象：顶点去重后共享一份顶点缓冲与索引缓冲。
+    ///
+    /// 各网格的索引在合并时加上本网格的顶点基址，因此 `mesh_ranges`
+    /// 记录的是**索引区间**，绘制走 `draw_indexed`。
     pub fn set_scene(&mut self, scene: &crate::Scene3d) -> Result<(), String> {
         scene.validate()?;
-        let count: usize = scene.meshes.iter().map(|m| m.vertices.len()).sum();
-        if count > u32::MAX as usize {
-            return Err("场景顶点超出绘制范围".into());
+        let mut vertices: Vec<Vertex3d> = Vec::new();
+        let mut indices: Vec<u32> = Vec::new();
+        let mut ranges = Vec::with_capacity(scene.meshes.len());
+        for mesh in &scene.meshes {
+            let base = vertices.len() as u32;
+            if u32::MAX - base < mesh.vertices.len() as u32 {
+                return Err("场景顶点超出绘制范围".into());
+            }
+            let start = indices.len() as u32;
+            vertices.extend_from_slice(&mesh.vertices);
+            indices.extend(mesh.indices.iter().map(|index| index + base));
+            ranges.push(start..indices.len() as u32);
         }
-        let vertices: Vec<_> = scene
-            .meshes
-            .iter()
-            .flat_map(|m| m.vertices.iter().copied())
-            .collect();
         // 空场景也创建有效的非零缓冲，绘制次数为零。
         let fallback = [Vertex3d {
             position: [0.0; 3],
@@ -445,37 +607,113 @@ impl Renderer3d {
                 }),
                 usage: wgpu::BufferUsages::VERTEX,
             });
-        let mut offset = 0;
-        self.mesh_ranges = scene
-            .meshes
-            .iter()
-            .map(|mesh| {
-                let start = offset;
-                offset += mesh.vertices.len() as u32;
-                start..offset
-            })
-            .collect();
-        self.vertex_count = count as u32;
+        self.index_buffer = self
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("arc-graphics3d.scene-indices"),
+                contents: bytemuck::cast_slice(if indices.is_empty() {
+                    &[0u32]
+                } else {
+                    &indices
+                }),
+                usage: wgpu::BufferUsages::INDEX,
+            });
+        self.mesh_ranges = ranges;
+        self.mesh_bounds = scene.meshes.iter().map(Mesh3d::local_bounds).collect();
+        self.index_count = indices.len() as u32;
         self.update_scene_objects(&scene.objects)
     }
 
     /// 仅对象 TRS/颜色变化时复用几何资源，不重新上传网格。
+    ///
+    /// 实例按 `mesh_index` 稳定排序后写入缓冲，同一网格的对象连成一段，
+    /// 绘制时每个网格一次 draw call（数量从对象数降到网格数）。
     pub fn update_scene_objects(&mut self, objects: &[crate::Object3d]) -> Result<(), String> {
         if objects.iter().any(|o| !o.valid_instance()) {
             return Err("对象包含无效变换或颜色".into());
         }
-        let draws: Option<Vec<_>> = objects
+        if objects
             .iter()
-            .map(|o| self.mesh_ranges.get(o.mesh_index).cloned())
-            .collect();
-        let draws = draws.ok_or("对象引用了不存在的 GPU 网格")?;
-        self.update_instances(&objects.iter().map(|o| o.instance).collect::<Vec<_>>());
-        self.scene_draws = Some(draws);
+            .any(|o| o.mesh_index >= self.mesh_ranges.len())
+        {
+            return Err("对象引用了不存在的 GPU 网格".into());
+        }
+        let mut order: Vec<usize> = (0..objects.len()).collect();
+        order.sort_by_key(|index| objects[*index].mesh_index);
+        let mut instances = Vec::with_capacity(objects.len());
+        let mut bounds = Vec::with_capacity(objects.len());
+        for &index in &order {
+            let object = &objects[index];
+            instances.push(object.instance);
+            bounds.push(
+                self.mesh_world_bounds(object.mesh_index, &object.instance)
+                    .unwrap_or(Bounds3d {
+                        min: [0.0; 3],
+                        max: [0.0; 3],
+                    }),
+            );
+        }
+        self.batches = Self::build_batches(&order, objects, &self.mesh_ranges);
+        self.instance_bounds = bounds;
+        self.upload_instances(&instances);
         Ok(())
     }
 
+    /// 按已排序的对象顺序构造绘制批次；相邻同网格对象合为一段。
+    fn build_batches(
+        order: &[usize],
+        objects: &[crate::Object3d],
+        mesh_ranges: &[std::ops::Range<u32>],
+    ) -> Vec<DrawBatch> {
+        let mut batches: Vec<DrawBatch> = Vec::new();
+        let mut start = 0u32;
+        while (start as usize) < order.len() {
+            let mesh_index = objects[order[start as usize]].mesh_index;
+            let mut end = start as usize + 1;
+            while end < order.len() && objects[order[end]].mesh_index == mesh_index {
+                end += 1;
+            }
+            if let Some(vertices) = mesh_ranges.get(mesh_index) {
+                batches.push(DrawBatch {
+                    vertices: vertices.clone(),
+                    instances: start..end as u32,
+                });
+            }
+            start = end as u32;
+        }
+        batches
+    }
+
+    fn mesh_world_bounds(&self, mesh_index: usize, instance: &Instance3d) -> Option<Bounds3d> {
+        let local = self
+            .mesh_bounds
+            .get(mesh_index)
+            .copied()
+            .flatten()
+            .or(self.single_bounds)?;
+        local.transformed(instance.model)
+    }
+
     pub fn update_instances(&mut self, instances: &[Instance3d]) {
-        self.scene_draws = None;
+        self.batches = vec![DrawBatch {
+            vertices: 0..self.index_count,
+            instances: 0..instances.len() as u32,
+        }];
+        self.instance_bounds = instances
+            .iter()
+            .map(|instance| {
+                self.single_bounds
+                    .and_then(|local| local.transformed(instance.model))
+                    .unwrap_or(Bounds3d {
+                        min: [0.0; 3],
+                        max: [0.0; 3],
+                    })
+            })
+            .collect();
+        self.upload_instances(instances);
+    }
+
+    fn upload_instances(&mut self, instances: &[Instance3d]) {
         let required = (instances.len().max(1) * std::mem::size_of::<InstanceGpu>()) as u64;
         if required > self.instance_buffer.size() {
             self.instance_buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
@@ -483,6 +721,15 @@ impl Renderer3d {
                 size: required,
                 usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
+            });
+            // 只有缓冲指针变化时才重建 bind group。
+            self.instance_bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("arc-graphics3d.instance-bind-group"),
+                layout: &self.pipeline.get_bind_group_layout(1),
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.instance_buffer.as_entire_binding(),
+                }],
             });
         }
         let gpu: Vec<_> = instances
@@ -496,6 +743,47 @@ impl Renderer3d {
         self.queue
             .write_buffer(&self.instance_buffer, 0, bytemuck::cast_slice(&gpu));
         self.instance_count = gpu.len() as u32;
+    }
+
+    /// 当前批次数量（同一网格合并后），用于验证绘制合批。
+    pub fn batch_count(&self) -> usize {
+        self.batches.len()
+    }
+
+    /// 计算本次绘制计划：`(顶点范围, 实例范围)`。
+    ///
+    /// 传 `frustum` 时按实例世界 AABB 剔除，相邻可见实例合并成一次绘制；
+    /// 全部可见时正好是每网格一次。
+    pub fn plan_draws(
+        &self,
+        frustum: Option<&Frustum3d>,
+    ) -> Vec<(std::ops::Range<u32>, std::ops::Range<u32>)> {
+        let mut plan = Vec::with_capacity(self.batches.len());
+        for batch in &self.batches {
+            let Some(frustum) = frustum else {
+                plan.push((batch.vertices.clone(), batch.instances.clone()));
+                continue;
+            };
+            let mut run: Option<u32> = None;
+            for index in batch.instances.clone() {
+                let visible = self
+                    .instance_bounds
+                    .get(index as usize)
+                    .is_none_or(|bounds| bounds.is_visible(frustum));
+                match (visible, run) {
+                    (true, None) => run = Some(index),
+                    (false, Some(begin)) => {
+                        plan.push((batch.vertices.clone(), begin..index));
+                        run = None;
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(begin) = run {
+                plan.push((batch.vertices.clone(), begin..batch.instances.end));
+            }
+        }
+        plan
     }
 
     pub fn create_offscreen_target(
@@ -536,6 +824,17 @@ impl Renderer3d {
     }
 
     pub fn render(&self, color: &wgpu::TextureView, depth: &wgpu::TextureView, clear: wgpu::Color) {
+        self.render_visible(color, depth, clear, None);
+    }
+
+    /// 带视锥剔除的绘制：按实例世界 AABB 剔除不可见对象，相邻可见实例合并成一次绘制。
+    pub fn render_visible(
+        &self,
+        color: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
+        clear: wgpu::Color,
+        frustum: Option<&Frustum3d>,
+    ) {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -567,14 +866,13 @@ impl Renderer3d {
         if self.instance_count > 0 {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.camera_bind_group, &[]);
-            pass.set_bind_group(1, &self.instance_bind_group(), &[]);
+            pass.set_bind_group(1, &self.instance_bind_group, &[]);
             pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
-            if let Some(draws) = &self.scene_draws {
-                for (index, vertices) in draws.iter().enumerate() {
-                    pass.draw(vertices.clone(), index as u32..index as u32 + 1);
+            pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            for (vertices, instances) in self.plan_draws(frustum) {
+                if !instances.is_empty() {
+                    pass.draw_indexed(vertices, 0, instances);
                 }
-            } else {
-                pass.draw(0..self.vertex_count, 0..self.instance_count);
             }
         }
         drop(pass);
@@ -584,18 +882,6 @@ impl Renderer3d {
     /// 供集成层（viewport）与测试访问设备/队列。
     pub fn device_queue(&self) -> (&wgpu::Device, &wgpu::Queue) {
         (&self.device, &self.queue)
-    }
-
-    fn instance_bind_group(&self) -> wgpu::BindGroup {
-        let layout = self.pipeline.get_bind_group_layout(1);
-        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("arc-graphics3d.instance-bind-group"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: self.instance_buffer.as_entire_binding(),
-            }],
-        })
     }
 }
 
@@ -737,30 +1023,152 @@ pub struct Bounds3d {
 }
 
 impl Bounds3d {
-    /// 从同一网格的实例计算包围盒；忽略非有限或非仿射实例。
+    /// 世界空间包围盒：局部盒经模型矩阵变换 8 个角点，`O(1)` 于顶点数。
     pub fn from_instances(mesh: &Mesh3d, instances: &[Instance3d]) -> Option<Self> {
-        let mut bounds: Option<Self> = None;
-        for instance in instances.iter().filter(|i| valid_model(i.model)) {
-            for vertex in &mesh.vertices {
-                let point = world_point(instance.model, vertex.position);
-                if !point.iter().all(|v| v.is_finite()) {
-                    continue;
-                }
-                let b = bounds.get_or_insert(Self {
-                    min: point,
-                    max: point,
-                });
-                for (axis, value) in point.into_iter().enumerate() {
-                    b.min[axis] = b.min[axis].min(value);
-                    b.max[axis] = b.max[axis].max(value);
-                }
+        let local = mesh.local_bounds()?;
+        instances
+            .iter()
+            .filter(|instance| valid_model(instance.model))
+            .filter_map(|instance| local.transformed(instance.model))
+            .reduce(Self::union)
+    }
+
+    /// 8 角点变换后的包围盒；非仿射或非有限变换返回 `None`。
+    pub fn transformed(self, model: [[f32; 4]; 4]) -> Option<Self> {
+        if !valid_model(model) {
+            return None;
+        }
+        let mut min = [f32::INFINITY; 3];
+        let mut max = [f32::NEG_INFINITY; 3];
+        for corner in 0..8 {
+            let point = [
+                if corner & 1 == 0 {
+                    self.min[0]
+                } else {
+                    self.max[0]
+                },
+                if corner & 2 == 0 {
+                    self.min[1]
+                } else {
+                    self.max[1]
+                },
+                if corner & 4 == 0 {
+                    self.min[2]
+                } else {
+                    self.max[2]
+                },
+            ];
+            let world = world_point(model, point);
+            if !world.iter().all(|v| v.is_finite()) {
+                return None;
+            }
+            for axis in 0..3 {
+                min[axis] = min[axis].min(world[axis]);
+                max[axis] = max[axis].max(world[axis]);
             }
         }
-        bounds
+        Some(Self { min, max })
+    }
+
+    pub fn union(self, other: Self) -> Self {
+        Self {
+            min: std::array::from_fn(|i| self.min[i].min(other.min[i])),
+            max: std::array::from_fn(|i| self.max[i].max(other.max[i])),
+        }
+    }
+
+    /// 射线是否可能命中该盒（slab 测试，含 near/far 区间）。
+    pub fn intersects_ray(self, ray: Ray3d) -> bool {
+        let mut near = ray.min_distance;
+        let mut far = ray.max_distance;
+        for axis in 0..3 {
+            let direction = ray.direction[axis];
+            if direction.abs() < 1e-12 {
+                if ray.origin[axis] < self.min[axis] || ray.origin[axis] > self.max[axis] {
+                    return false;
+                }
+                continue;
+            }
+            let inverse = 1.0 / direction;
+            let mut t0 = (self.min[axis] - ray.origin[axis]) * inverse;
+            let mut t1 = (self.max[axis] - ray.origin[axis]) * inverse;
+            if t0 > t1 {
+                std::mem::swap(&mut t0, &mut t1);
+            }
+            near = near.max(t0);
+            far = far.min(t1);
+            if near > far {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// 视锥剔除：只测试法线方向的「正顶点」，完全在外侧才判不可见。
+    pub fn is_visible(self, frustum: &Frustum3d) -> bool {
+        frustum.planes.iter().all(|plane| {
+            let farthest = [
+                if plane.normal[0] >= 0.0 {
+                    self.max[0]
+                } else {
+                    self.min[0]
+                },
+                if plane.normal[1] >= 0.0 {
+                    self.max[1]
+                } else {
+                    self.min[1]
+                },
+                if plane.normal[2] >= 0.0 {
+                    self.max[2]
+                } else {
+                    self.min[2]
+                },
+            ];
+            plane.normal[0] * farthest[0]
+                + plane.normal[1] * farthest[1]
+                + plane.normal[2] * farthest[2]
+                + plane.distance
+                >= 0.0
+        })
     }
 
     pub fn center(self) -> [f32; 3] {
         std::array::from_fn(|i| self.min[i] * 0.5 + self.max[i] * 0.5)
+    }
+}
+
+/// 视锥平面：`normal·p + distance >= 0` 为内侧。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Plane3d {
+    pub normal: [f32; 3],
+    pub distance: f32,
+}
+
+/// 由视图投影矩阵提取的 6 个裁剪平面（近、远、左、右、下、上）。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Frustum3d {
+    pub planes: [Plane3d; 6],
+}
+
+impl Frustum3d {
+    /// 从列主序视图投影矩阵提取；与 wgpu 的 `z ∈ [0, 1]` 裁剪空间一致。
+    pub fn from_view_projection(matrix: [[f32; 4]; 4]) -> Self {
+        let row = |r: usize| [matrix[0][r], matrix[1][r], matrix[2][r], matrix[3][r]];
+        let (r0, r1, r2, r3) = (row(0), row(1), row(2), row(3));
+        let combine = |a: [f32; 4], b: [f32; 4], sign: f32| Plane3d {
+            normal: [a[0] + b[0] * sign, a[1] + b[1] * sign, a[2] + b[2] * sign],
+            distance: a[3] + b[3] * sign,
+        };
+        Self {
+            planes: [
+                combine(r2, r3, 0.0),  // 近：z >= 0
+                combine(r3, r2, -1.0), // 远：z <= w
+                combine(r3, r0, 1.0),  // 左
+                combine(r3, r0, -1.0), // 右
+                combine(r3, r1, 1.0),  // 下
+                combine(r3, r1, -1.0), // 上
+            ],
+        }
     }
 }
 
@@ -849,7 +1257,11 @@ impl Camera3d {
 
 /// 精确拾取同一网格的实例：世界空间 Möller–Trumbore 求交，最近命中优先。
 /// 与当前渲染管线一致：CCW 正面、背面剔除、near/far 裁剪；支持旋转、
-/// 非均匀/负缩放。不依赖 GPU 或 UI；当前为线性扫描，未引入 BVH。
+/// 非均匀/负缩放。
+///
+/// 采用两级加速：先用实例的世界 AABB 做宽相剔除，再把射线经模型逆矩阵变换到
+/// 局部空间遍历网格缓存 BVH（仿射变换保持射线参数 `t`，命中距离可直接比较），
+/// 不再对每个三角形做 3 次世界变换。
 pub fn pick_mesh(mesh: &Mesh3d, instances: &[Instance3d], ray: Ray3d) -> Option<PickHit3d> {
     if !ray
         .origin
@@ -864,51 +1276,131 @@ pub fn pick_mesh(mesh: &Mesh3d, instances: &[Instance3d], ray: Ray3d) -> Option<
     {
         return None;
     }
+    let bvh = mesh.bvh();
+    if bvh.triangle_count() == 0 {
+        return None;
+    }
+    let local = mesh.local_bounds()?;
     let mut closest: Option<PickHit3d> = None;
     for (instance_index, instance) in instances.iter().enumerate() {
         if !valid_model(instance.model) {
             continue;
         }
-        for (triangle_index, vertices) in mesh.vertices.chunks_exact(3).enumerate() {
-            let a = world_point(instance.model, vertices[0].position);
-            let b = world_point(instance.model, vertices[1].position);
-            let c = world_point(instance.model, vertices[2].position);
-            let e1 = sub(b, a);
-            let e2 = sub(c, a);
-            let p = cross(ray.direction, e2);
-            let determinant = dot(e1, p);
-            // 相对面积的容差避免非均匀小尺度物体被固定 epsilon 吞掉。
-            let area = dot(e1, e1).sqrt() * dot(e2, e2).sqrt();
-            if !determinant.is_finite() || determinant <= area * 1e-7 {
-                continue;
-            }
-            let t = sub(ray.origin, a);
-            let u = dot(t, p) / determinant;
-            if !(0.0..=1.0).contains(&u) {
-                continue;
-            }
-            let q = cross(t, e1);
-            let v = dot(ray.direction, q) / determinant;
-            if v < 0.0 || u + v > 1.0 {
-                continue;
-            }
-            let distance = dot(e2, q) / determinant;
-            if !distance.is_finite()
-                || distance < ray.min_distance
-                || distance > ray.max_distance
-                || closest.is_some_and(|h| distance >= h.distance)
-            {
-                continue;
-            }
-            closest = Some(PickHit3d {
-                instance_index,
-                triangle_index,
-                distance,
-                position: std::array::from_fn(|i| ray.origin[i] + ray.direction[i] * distance),
-            });
+        // 宽相：盒子完全不与射线相交就跳过整棵子树。
+        if local
+            .transformed(instance.model)
+            .is_none_or(|bounds| !bounds.intersects_ray(ray))
+        {
+            continue;
         }
+        let Some(inverse) = inverse_affine(instance.model) else {
+            continue;
+        };
+        // 镜像变换翻转绕序，面朝向测试需要同步取反。
+        let sign = if determinant3(instance.model) < 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
+        let origin = transform_point(inverse, ray.origin);
+        let direction = transform_direction(inverse, ray.direction);
+        if !origin.iter().chain(direction.iter()).all(|v| v.is_finite()) {
+            continue;
+        }
+        let Some(hit) = bvh.ray_cast(
+            &mesh.vertices,
+            &mesh.indices,
+            origin,
+            direction,
+            ray.min_distance,
+            ray.max_distance,
+            sign,
+        ) else {
+            continue;
+        };
+        if closest.is_some_and(|previous| hit.t >= previous.distance) {
+            continue;
+        }
+        closest = Some(PickHit3d {
+            instance_index,
+            triangle_index: hit.triangle as usize,
+            distance: hit.t,
+            position: std::array::from_fn(|i| ray.origin[i] + ray.direction[i] * hit.t),
+        });
     }
     closest
+}
+
+/// 网格局部包围盒。
+fn local_bounds(vertices: &[Vertex3d]) -> Option<Bounds3d> {
+    let mut min = [f32::INFINITY; 3];
+    let mut max = [f32::NEG_INFINITY; 3];
+    for vertex in vertices {
+        for axis in 0..3 {
+            min[axis] = min[axis].min(vertex.position[axis]);
+            max[axis] = max[axis].max(vertex.position[axis]);
+        }
+    }
+    (min[0] <= max[0]).then_some(Bounds3d { min, max })
+}
+
+/// 仿射模型矩阵的 3×3 行列式。
+fn determinant3(model: [[f32; 4]; 4]) -> f32 {
+    model[0][0] * (model[1][1] * model[2][2] - model[1][2] * model[2][1])
+        - model[1][0] * (model[0][1] * model[2][2] - model[0][2] * model[2][1])
+        + model[2][0] * (model[0][1] * model[1][2] - model[0][2] * model[1][1])
+}
+
+/// 仿射逆矩阵（列主序）；奇异矩阵返回 `None`。
+fn inverse_affine(model: [[f32; 4]; 4]) -> Option<[[f32; 4]; 4]> {
+    let a = [
+        [model[0][0], model[1][0], model[2][0]],
+        [model[0][1], model[1][1], model[2][1]],
+        [model[0][2], model[1][2], model[2][2]],
+    ];
+    let c00 = a[1][1] * a[2][2] - a[1][2] * a[2][1];
+    let c01 = -(a[1][0] * a[2][2] - a[1][2] * a[2][0]);
+    let c02 = a[1][0] * a[2][1] - a[1][1] * a[2][0];
+    let c10 = -(a[0][1] * a[2][2] - a[0][2] * a[2][1]);
+    let c11 = a[0][0] * a[2][2] - a[0][2] * a[2][0];
+    let c12 = -(a[0][0] * a[2][1] - a[0][1] * a[2][0]);
+    let c20 = a[0][1] * a[1][2] - a[0][2] * a[1][1];
+    let c21 = -(a[0][0] * a[1][2] - a[0][2] * a[1][0]);
+    let c22 = a[0][0] * a[1][1] - a[0][1] * a[1][0];
+    let det = a[0][0] * c00 + a[0][1] * c01 + a[0][2] * c02;
+    if !det.is_finite() || det.abs() < 1e-12 {
+        return None;
+    }
+    let inv = [
+        [c00 / det, c10 / det, c20 / det],
+        [c01 / det, c11 / det, c21 / det],
+        [c02 / det, c12 / det, c22 / det],
+    ];
+    let translation = [model[3][0], model[3][1], model[3][2]];
+    // t' = -A⁻¹·t，按行取逆矩阵。
+    let shifted: [f32; 3] = std::array::from_fn(|row| {
+        -(inv[row][0] * translation[0]
+            + inv[row][1] * translation[1]
+            + inv[row][2] * translation[2])
+    });
+    Some([
+        [inv[0][0], inv[1][0], inv[2][0], 0.0],
+        [inv[0][1], inv[1][1], inv[2][1], 0.0],
+        [inv[0][2], inv[1][2], inv[2][2], 0.0],
+        [shifted[0], shifted[1], shifted[2], 1.0],
+    ])
+}
+
+fn transform_point(model: [[f32; 4]; 4], point: [f32; 3]) -> [f32; 3] {
+    std::array::from_fn(|r| {
+        model[0][r] * point[0] + model[1][r] * point[1] + model[2][r] * point[2] + model[3][r]
+    })
+}
+
+fn transform_direction(model: [[f32; 4]; 4], direction: [f32; 3]) -> [f32; 3] {
+    std::array::from_fn(|r| {
+        model[0][r] * direction[0] + model[1][r] * direction[1] + model[2][r] * direction[2]
+    })
 }
 
 fn valid_model(model: [[f32; 4]; 4]) -> bool {
@@ -977,4 +1469,73 @@ fn mul4(a: [[f32; 4]; 4], b: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn affine_inverse_round_trips_translation_rotation_and_scale() {
+        for model in [
+            trs_matrix([1.5, -2.0, 0.75], 0.4, 0.2, [1.8, 0.5, 1.0]),
+            trs_matrix([0.0, 3.0, -1.0], -0.9, 1.1, [-1.0, 2.0, 0.5]),
+            trs_matrix([0.0; 3], 0.0, 0.0, [1.0; 3]),
+        ] {
+            let inverse = inverse_affine(model).expect("仿射矩阵可逆");
+            let identity = mul4(model, inverse);
+            for (column, values) in identity.iter().enumerate() {
+                for (row, value) in values.iter().enumerate() {
+                    let expected = if column == row { 1.0 } else { 0.0 };
+                    assert!(
+                        (value - expected).abs() < 1e-5,
+                        "M·M⁻¹ 第 {column} 列第 {row} 行 = {value}",
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn singular_model_has_no_inverse() {
+        assert!(inverse_affine(trs_matrix([0.0; 3], 0.0, 0.0, [0.0; 3])).is_none());
+        assert!(inverse_affine(trs_matrix([0.0; 3], 0.0, 0.0, [1.0, 0.0, 2.0])).is_none());
+    }
+
+    #[test]
+    fn frustum_rejects_offscreen_bounds() {
+        let camera = Camera3d::orbit([0.0; 3], 0.0, 0.0, 5.0);
+        let view_proj = mul4(
+            perspective(camera.fov_y_radians, 4.0 / 3.0, camera.near, camera.far),
+            look_at(camera.eye, camera.target, camera.up),
+        );
+        let frustum = Frustum3d::from_view_projection(view_proj);
+        let centered = Bounds3d {
+            min: [-0.5; 3],
+            max: [0.5; 3],
+        };
+        assert!(centered.is_visible(&frustum));
+        let behind = Bounds3d {
+            min: [-0.5, -0.5, 20.0],
+            max: [0.5, 0.5, 21.0],
+        };
+        assert!(!behind.is_visible(&frustum), "相机背后的物体应被剔除");
+        let far_left = Bounds3d {
+            min: [80.0, -0.5, -0.5],
+            max: [81.0, 0.5, 0.5],
+        };
+        assert!(!far_left.is_visible(&frustum), "视野外的物体应被剔除");
+    }
+
+    #[test]
+    fn world_bounds_follow_instance_transform() {
+        let mesh = Mesh3d::cube();
+        let local = mesh.local_bounds().expect("立方体有包围盒");
+        // 局部盒是 8 角点而非 3 次顶点遍历：顶点数增加不影响成本。
+        let moved = local
+            .transformed(trs_matrix([2.0, 0.0, 0.0], 0.0, 0.0, [1.0; 3]))
+            .unwrap();
+        assert!((moved.min[0] - 1.5).abs() < 1e-6);
+        assert!((moved.max[0] - 2.5).abs() < 1e-6);
+    }
 }

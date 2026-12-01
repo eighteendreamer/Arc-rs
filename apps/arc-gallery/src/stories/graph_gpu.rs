@@ -18,9 +18,9 @@ use std::{
 use arc_graph_gpu::{Camera, EdgeInstance, GraphGpuSnapshot, NodeInstance, Vec4};
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _};
 use gpui_kit::{
-    App, Bounds, Context, Corners, ElementId, IntoElement, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, RenderImage, ScrollDelta,
-    ScrollEvent, SharedString, Styled, Window, canvas, div, prelude::*, px,
+    App, Bounds, Context, ElementId, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Pixels, Point, Render, RenderImage, ScrollDelta, ScrollEvent,
+    SharedString, Styled, Window, canvas, div, prelude::*, px,
 };
 
 /// 无 GPU 时的占位文案（双语）。
@@ -44,6 +44,8 @@ const PALETTE: [[f32; 4]; 3] = [
 /// 相机与离屏渲染器的共享状态：实体监听器与 paint 闭包各持一把锁。
 struct GpuFrameState {
     snapshot: Option<GraphGpuSnapshot>,
+    attempted: bool,
+    frames: arc_ui::render_cache::ImageFrameCache<(u32, u32, [u32; 3])>,
     zoom: f32,
     pan: [f32; 2],
     /// 首帧按画布尺寸与图幅适配（适配前 zoom/pan 无意义）。
@@ -77,6 +79,8 @@ impl GpuGraphPanel {
             id: SharedString::from(id.to_string()),
             state: Arc::new(Mutex::new(GpuFrameState {
                 snapshot: None,
+                attempted: false,
+                frames: Default::default(),
                 zoom: 1.0,
                 pan: [0.0, 0.0],
                 fitted: false,
@@ -96,9 +100,10 @@ impl GpuGraphPanel {
         let Ok(mut state) = self.state.lock() else {
             return;
         };
-        if state.snapshot.is_some() {
+        if state.attempted {
             return;
         }
+        state.attempted = true;
         let mut snapshot = GraphGpuSnapshot::new(
             640,
             480,
@@ -106,15 +111,9 @@ impl GpuGraphPanel {
             self.node_instances.len().max(1),
         );
         if let Some(snap) = snapshot.as_mut() {
-            let camera = Camera::new(self.world_min, 1.0);
-            let _ = snap.render_rgba(
-                camera,
-                Some(&self.edge_instances),
-                Some(&self.node_instances),
-            );
+            snap.update_instances(&self.edge_instances, &self.node_instances);
         }
         state.snapshot = snapshot;
-        state.fitted = false;
     }
 
     /// 面板是否成功拿到 GPU 渲染器；首次调用时才真正创建。
@@ -124,6 +123,15 @@ impl GpuGraphPanel {
             .lock()
             .map(|s| s.snapshot.is_some())
             .unwrap_or(false)
+    }
+
+    /// 离开页面释放设备与图集，保留相机和 CPU 实例供再次进入使用。
+    pub fn release_gpu(&mut self, window: &mut Window) {
+        if let Ok(mut state) = self.state.lock() {
+            let _ = state.frames.clear(window);
+            state.snapshot = None;
+            state.attempted = false;
+        }
     }
 
     fn local(&self, position: Point<Pixels>) -> [f32; 2] {
@@ -232,15 +240,25 @@ impl Render for GpuGraphPanel {
                 st.fitted = true;
             }
             let camera = Camera::new(st.pan, st.zoom);
-            let Some(snap) = st.snapshot.as_mut() else {
+            let key = (
+                w,
+                h,
+                [st.pan[0].to_bits(), st.pan[1].to_bits(), st.zoom.to_bits()],
+            );
+            let GpuFrameState {
+                snapshot, frames, ..
+            } = &mut *st;
+            let Some(snap) = snapshot.as_mut() else {
                 return;
             };
-            snap.resize(w, h);
-            let t0 = Instant::now();
-            let (frame, _data_camera) = snap.render_bgra_frame(camera, None, None);
-            frame_us.store(t0.elapsed().as_micros() as u64, Ordering::Relaxed);
-            let image = Arc::new(RenderImage::new(vec![frame]));
-            let _ = window.paint_image(bounds, bounds, Corners::default(), image, 0, false);
+            let _ = frames.paint(key, bounds, window, || {
+                snap.resize(w, h);
+                let t0 = Instant::now();
+                // 事件驱动渲染必须取当前相机，不能把旧帧缓存成新相机结果。
+                let (frame, _) = snap.render_bgra_frame_current(camera, None, None);
+                frame_us.store(t0.elapsed().as_micros() as u64, Ordering::Relaxed);
+                Arc::new(RenderImage::new(vec![frame]))
+            });
         };
 
         div()

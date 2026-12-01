@@ -1,0 +1,20 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.eighteendreamer/arc-mcp",
+  "title": "Arc-rs UI Components",
+  "description": "Find native Rust UI components, inspect real APIs, examples and SDK source offline.",
+  "repository": {
+    "url": "https://github.com/eighteendreamer/Arc-rs",
+    "source": "github",
+    "subfolder": "tools/arc-mcp"
+  },
+  "version": "0.3.0",
+  "packages": [
+    {
+      "registryType": "cargo",
+      "identifier": "arc-mcp",
+      "version": "0.3.0",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}

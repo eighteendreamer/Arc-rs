@@ -16,9 +16,25 @@ fn viewport_produces_visible_pixels() {
         [0.22, 0.50, 0.94, 1.0],
     )];
     let camera = Camera3d::orbit([0.0, 0.3, 0.0], 0.6, 0.42, 6.5);
-    // 预热帧 + 第二帧：模拟面板的异步回读节奏。
+    // 首次真实渲染；第二次必须命中同一状态缓存。
     let warm = vp.render_bgra_frame(camera, DirectionalLight::default(), Some(&instances));
     let frame = vp.render_bgra_frame(camera, DirectionalLight::default(), None);
+    assert_eq!(vp.rendered_frames(), 1, "相同视图必须复用回读");
+    let first = vp.render_bgra(camera, DirectionalLight::default(), None).0;
+    let cache_started = std::time::Instant::now();
+    for _ in 0..200 {
+        let next = vp.render_bgra(camera, DirectionalLight::default(), None).0;
+        assert!(
+            std::sync::Arc::ptr_eq(&first, &next),
+            "静态查询不能复制整帧"
+        );
+    }
+    println!(
+        "静态视图 200 次查询耗时 {:?}，GPU渲染总数 {}",
+        cache_started.elapsed(),
+        vp.rendered_frames()
+    );
+    assert_eq!(vp.rendered_frames(), 1);
     let mut warm_colored = 0;
     let mut colored = 0;
     for p in warm.buffer().pixels() {
@@ -52,4 +68,12 @@ fn viewport_produces_visible_pixels() {
     assert_ne!(selected.buffer(), moved.buffer(), "相机变化不能滞后一帧");
     let empty = vp.render_bgra_frame(moved_camera, DirectionalLight::default(), Some(&[]));
     assert!(empty.buffer().pixels().all(|p| p.0[3] == 0));
+    assert_eq!(vp.rendered_frames(), 4);
+    vp.set_clear([0.2, 0.3, 0.4]);
+    vp.render_bgra_frame(moved_camera, DirectionalLight::default(), None);
+    assert_eq!(vp.rendered_frames(), 5, "背景变化须失效");
+    assert!(vp.resize(321, 241));
+    let resized = vp.render_bgra_frame(moved_camera, DirectionalLight::default(), None);
+    assert_eq!(resized.buffer().dimensions(), (321, 241));
+    assert_eq!(vp.rendered_frames(), 6, "尺寸变化须失效并重建回读缓冲");
 }

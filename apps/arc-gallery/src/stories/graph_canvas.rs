@@ -211,6 +211,15 @@ pub struct GraphCanvasStory {
 }
 
 impl GraphCanvasStory {
+    pub fn set_active(&mut self, active: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.canvas
+            .update(cx, |canvas, cx| canvas.set_layout_paused(!active, cx));
+        if !active {
+            self.gpu_panel
+                .update(cx, |panel, _| panel.release_gpu(window));
+        }
+    }
+
     pub fn new(cx: &mut Context<Self>) -> Self {
         let canvas = cx.new(|cx| Graph2D::new("graph", demo_graph(), cx).fit_on_mount());
         let gpu_panel = cx.new(|_| GpuGraphPanel::new("graph-gpu-panel", 5_000, 10_000));

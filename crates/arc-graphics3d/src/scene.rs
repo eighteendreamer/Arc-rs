@@ -31,8 +31,21 @@ impl Scene3d {
     /// 渲染前校验资源引用和三角形数据，错误不会传入 GPU。
     pub fn validate(&self) -> Result<(), String> {
         for (index, mesh) in self.meshes.iter().enumerate() {
-            if mesh.vertices.is_empty() || !mesh.vertices.len().is_multiple_of(3) {
+            if mesh.vertices.is_empty() || mesh.indices.is_empty() {
                 return Err(format!("网格 {index} 必须包含完整三角形"));
+            }
+            if !mesh.indices.len().is_multiple_of(3) {
+                return Err(format!("网格 {index} 的索引数量必须是 3 的倍数"));
+            }
+            if let Some(bad) = mesh
+                .indices
+                .iter()
+                .find(|&&vertex| vertex as usize >= mesh.vertices.len())
+            {
+                return Err(format!(
+                    "网格 {index} 的索引 {bad} 越界（共 {} 个顶点）",
+                    mesh.vertices.len()
+                ));
             }
             if mesh.vertices.iter().any(|v| {
                 !v.position.into_iter().chain(v.normal).all(f32::is_finite)
@@ -56,19 +69,7 @@ impl Scene3d {
     }
 
     pub fn pick(&self, ray: Ray3d) -> Option<PickHit3d> {
-        let mut closest: Option<PickHit3d> = None;
-        for (index, object) in self.objects.iter().enumerate() {
-            let Some(mesh) = self.meshes.get(object.mesh_index) else {
-                continue;
-            };
-            if let Some(mut hit) = pick_mesh(mesh, &[object.instance], ray)
-                && closest.is_none_or(|previous| hit.distance < previous.distance)
-            {
-                hit.instance_index = index;
-                closest = Some(hit);
-            }
-        }
-        closest
+        pick_objects(&self.meshes, &self.objects, ray)
     }
 
     /// None 为全场景；Some 为单对象，避免误用立方体包围盒。
@@ -84,13 +85,30 @@ impl Scene3d {
             if let Some(bounds) = Bounds3d::from_instances(mesh, &[object.instance]) {
                 result = Some(match result {
                     None => bounds,
-                    Some(old) => Bounds3d {
-                        min: std::array::from_fn(|i| old.min[i].min(bounds.min[i])),
-                        max: std::array::from_fn(|i| old.max[i].max(bounds.max[i])),
-                    },
+                    Some(old) => old.union(bounds),
                 });
             }
         }
         result
     }
+}
+
+/// 在借用形式上做拾取，避免调用方为了查询而克隆整份网格。
+///
+/// `PickHit3d::instance_index` 始终对应 `objects` 下标；遍历顺序不影响结果，
+/// 网格级 BVH 在 `Mesh3d` 内部缓存，重复拾取不会重建。
+pub fn pick_objects(meshes: &[Mesh3d], objects: &[Object3d], ray: Ray3d) -> Option<PickHit3d> {
+    let mut closest: Option<PickHit3d> = None;
+    for (index, object) in objects.iter().enumerate() {
+        let Some(mesh) = meshes.get(object.mesh_index) else {
+            continue;
+        };
+        if let Some(mut hit) = pick_mesh(mesh, &[object.instance], ray)
+            && closest.is_none_or(|previous| hit.distance < previous.distance)
+        {
+            hit.instance_index = index;
+            closest = Some(hit);
+        }
+    }
+    closest
 }

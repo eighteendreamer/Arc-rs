@@ -19,7 +19,7 @@ use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typo
 use arc_ui::{Button, ButtonSize, ButtonVariant};
 use gpui_kit::TestSupportExt;
 use gpui_kit::{
-    App, Bounds, Context, Corners, ElementId, Entity, IntoElement, MouseButton, MouseDownEvent,
+    App, Bounds, Context, ElementId, Entity, IntoElement, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, RenderImage, ScrollDelta,
     ScrollEvent, SharedString, Styled, Window, canvas, div, prelude::*, px,
 };
@@ -34,6 +34,9 @@ const PITCH_LIMIT: f32 = 1.35;
 /// 轨道相机 + 场景实例的共享状态：paint 闭包持锁渲染。
 struct ViewportState {
     viewport: Option<Viewport3d>,
+    attempted: bool,
+    frames: arc_ui::render_cache::ImageFrameCache<(u32, u32, Camera3d, u64)>,
+    scene_revision: u64,
     yaw: f32,
     pitch: f32,
     distance: f32,
@@ -47,6 +50,18 @@ struct ViewportState {
     resource_error: Option<String>,
     selected: Option<usize>,
     dirty: bool,
+    /// 正在拖拽的对象；`None` 表示按下时没命中模型（走轨道旋转）。
+    object_drag: Option<ObjectDrag>,
+}
+
+/// 对象拖拽的抓取信息：在过抓取点、垂直于视线的平面上移动，保证跟手。
+#[derive(Clone, Copy, Debug)]
+struct ObjectDrag {
+    index: usize,
+    /// 拾取点到对象原点的世界偏移。
+    grab_offset: [f32; 3],
+    /// 拖拽平面法线（相机前向）。
+    plane_normal: [f32; 3],
 }
 
 /// 本地演示场景的可编辑 TRS；不从矩阵反解欧拉角，避免多次编辑积累误差。
@@ -185,12 +200,95 @@ impl ViewportState {
     }
 
     fn pick(&mut self, position: [f32; 2], size: [f32; 2]) {
+        let objects = self.scene_objects(false);
         self.selected = self
             .camera()
             .screen_ray(position, size)
-            .and_then(|ray| self.scene(false).pick(ray))
+            // 借用形式拾取：网格自带 BVH 缓存，不再为一次点击克隆整份几何。
+            .and_then(|ray| arc_graphics3d::pick_objects(&self.meshes, &objects, ray))
             .map(|hit| hit.instance_index);
         self.dirty = true;
+    }
+
+    /// 按下时命中模型则开始对象拖拽：选中并记录抓取点，返回是否进入拖拽。
+    fn begin_object_drag(&mut self, position: [f32; 2], size: [f32; 2]) -> bool {
+        let objects = self.scene_objects(false);
+        let camera = self.camera();
+        let forward = [
+            camera.target[0] - camera.eye[0],
+            camera.target[1] - camera.eye[1],
+            camera.target[2] - camera.eye[2],
+        ];
+        let Some(hit) = camera
+            .screen_ray(position, size)
+            .and_then(|ray| arc_graphics3d::pick_objects(&self.meshes, &objects, ray))
+        else {
+            return false;
+        };
+        let Some(object) = self.objects.get(hit.instance_index) else {
+            return false;
+        };
+        let grab_offset = [
+            hit.position[0] - object.position[0],
+            hit.position[1] - object.position[1],
+            hit.position[2] - object.position[2],
+        ];
+        self.selected = Some(hit.instance_index);
+        self.object_drag = Some(ObjectDrag {
+            index: hit.instance_index,
+            grab_offset,
+            plane_normal: forward,
+        });
+        self.dirty = true;
+        true
+    }
+
+    /// 把光标射线投到抓取平面上，按抓取偏移反推对象新位置。
+    fn drag_object(&mut self, position: [f32; 2], size: [f32; 2]) -> bool {
+        let Some(drag) = self.object_drag else {
+            return false;
+        };
+        let Some(ray) = self.camera().screen_ray(position, size) else {
+            return false;
+        };
+        let Some(object) = self.objects.get(drag.index) else {
+            return false;
+        };
+        // 平面过抓取点，法线为视线方向：屏幕上怎么拖，模型就怎么走。
+        let plane_point = [
+            object.position[0] + drag.grab_offset[0],
+            object.position[1] + drag.grab_offset[1],
+            object.position[2] + drag.grab_offset[2],
+        ];
+        let denominator = ray.direction[0] * drag.plane_normal[0]
+            + ray.direction[1] * drag.plane_normal[1]
+            + ray.direction[2] * drag.plane_normal[2];
+        if denominator.abs() < 1e-5 {
+            return false;
+        }
+        let distance = ((plane_point[0] - ray.origin[0]) * drag.plane_normal[0]
+            + (plane_point[1] - ray.origin[1]) * drag.plane_normal[1]
+            + (plane_point[2] - ray.origin[2]) * drag.plane_normal[2])
+            / denominator;
+        if !distance.is_finite() || distance <= 0.0 {
+            return false;
+        }
+        let world = [
+            ray.origin[0] + ray.direction[0] * distance,
+            ray.origin[1] + ray.direction[1] * distance,
+            ray.origin[2] + ray.direction[2] * distance,
+        ];
+        let object = &mut self.objects[drag.index];
+        // 与按钮微调共用同一夹取范围，避免拖出可编辑区域。
+        object.position[0] = (world[0] - drag.grab_offset[0]).clamp(-10.0, 10.0);
+        object.position[1] = (world[1] - drag.grab_offset[1]).clamp(-10.0, 10.0);
+        object.position[2] = (world[2] - drag.grab_offset[2]).clamp(-10.0, 10.0);
+        self.dirty = true;
+        true
+    }
+
+    fn end_object_drag(&mut self) {
+        self.object_drag = None;
     }
 
     fn edit(&mut self, edit: Edit3d, aspect: f32) {
@@ -252,6 +350,9 @@ impl ViewportState {
         // 只准备数据，不在构造期创建 wgpu 设备：应用启动时不必为未打开的页面付出几百毫秒。
         Self {
             viewport: None,
+            attempted: false,
+            frames: Default::default(),
+            scene_revision: 0,
             yaw: INITIAL_YAW,
             pitch: INITIAL_PITCH,
             distance: INITIAL_DISTANCE,
@@ -265,14 +366,16 @@ impl ViewportState {
             resource_error: None,
             selected: None,
             dirty: true,
+            object_drag: None,
         }
     }
 
     /// 首次真正需要显示三维内容时才创建 GPU 视口并上传场景。
     fn ensure_viewport(&mut self) {
-        if self.viewport.is_some() {
+        if self.attempted {
             return;
         }
+        self.attempted = true;
         let Some(mut viewport) = Viewport3d::new(640, 480, &self.meshes[0], self.objects.len())
         else {
             return;
@@ -324,6 +427,7 @@ fn scene_objects() -> Vec<SceneObject> {
     ]
 }
 
+#[cfg(any(debug_assertions, test))]
 fn build_scene() -> Vec<Instance3d> {
     scene_objects()
         .into_iter()
@@ -339,6 +443,15 @@ pub struct Viewport3dStory {
 }
 
 impl Viewport3dStory {
+    pub fn release_gpu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.panel.update(cx, |panel, _| {
+            let mut state = panel.state.lock().unwrap();
+            let _ = state.frames.clear(window);
+            state.viewport = None;
+            state.attempted = false;
+        });
+    }
+
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self {
             panel: cx.new(|_| Viewport3dPanel::new("viewport3d-panel")),
@@ -365,8 +478,8 @@ impl Render for Viewport3dStory {
             .gap(Spacing::S3)
             .child(div().text_size(Typography::TEXT_XS).text_color(colors.text_secondary).child(
                 locale.text(
-                    "3D 模型资源：下方可加载内建 OBJ（金字塔与八面体），各网格均支持精确拾取、位移/旋转/缩放、重置与取景。单击选择，空白取消，拖拽旋转，滚轮推拉；当前仅导入几何，不含材质纹理。",
-                    "3D model resources: load the bundled OBJ pyramid/octahedron below. Each mesh supports precise picking, TRS, reset and framing. Click to select, empty-click to clear, drag to orbit, wheel to dolly. Geometry only, no material textures.",
+                    "3D 模型资源：下方可加载内建 OBJ（金字塔与八面体），各网格均支持精确拾取、位移/旋转/缩放、重置与取景。单击选择，空白取消；按住模型拖动可平移该模型，在空白处拖动旋转视角，滚轮推拉；当前仅导入几何，不含材质纹理。",
+                    "3D model resources: load the bundled OBJ pyramid/octahedron below. Each mesh supports precise picking, TRS, reset and framing. Click to select, empty-click to clear, drag a mesh to move it, drag empty space to orbit, wheel to dolly. Geometry only, no material textures.",
                 ),
             ))
             .child(
@@ -390,6 +503,8 @@ pub struct Viewport3dPanel {
     drag_last: Option<Point<Pixels>>,
     drag_origin: Option<Point<Pixels>>,
     dragged: bool,
+    /// 本次按下是否命中模型：命中则拖拽模型，否则拖拽相机。
+    object_drag: bool,
     /// paint 期间记录的画布 bounds，供监听器做窗口坐标 → 画布局部坐标换算。
     bounds_cell: Arc<Mutex<Option<Bounds<Pixels>>>>,
     /// 上一次 paint 的 CPU 耗时（微秒），仅 UI 线程写。
@@ -406,6 +521,7 @@ impl Viewport3dPanel {
             drag_last: None,
             drag_origin: None,
             dragged: false,
+            object_drag: false,
             bounds_cell: Arc::new(Mutex::new(None)),
             last_frame_us: Arc::new(std::sync::atomic::AtomicU64::new(0)),
             control_bounds: Arc::new(Mutex::new(std::collections::BTreeMap::new())),
@@ -440,7 +556,34 @@ impl Viewport3dPanel {
         self.drag_last = Some(ev.position);
         self.drag_origin = Some(ev.position);
         self.dragged = false;
+        // 按下即判定：命中模型 → 拖模型；空白处 → 拖相机。
+        self.object_drag = self
+            .canvas_position(ev.position)
+            .is_some_and(|(position, size)| {
+                self.state
+                    .lock()
+                    .map(|mut state| state.begin_object_drag(position, size))
+                    .unwrap_or(false)
+            });
+        if self.object_drag {
+            // 选中色需要立刻出现，不等鼠标抬起。
+            cx.notify();
+        }
         cx.stop_propagation();
+    }
+
+    /// 窗口坐标 → 画布局部坐标与尺寸；画布外返回 `None`。
+    fn canvas_position(&self, position: Point<Pixels>) -> Option<([f32; 2], [f32; 2])> {
+        let bounds = (*self.bounds_cell.lock().ok()?)?;
+        bounds.contains(&position).then(|| {
+            (
+                [
+                    f32::from(position.x - bounds.origin.x),
+                    f32::from(position.y - bounds.origin.y),
+                ],
+                [f32::from(bounds.size.width), f32::from(bounds.size.height)],
+            )
+        })
     }
 
     fn on_mouse_move(&mut self, ev: &MouseMoveEvent, _w: &mut Window, cx: &mut Context<Self>) {
@@ -450,6 +593,28 @@ impl Viewport3dPanel {
         if ev.pressed_button != Some(MouseButton::Left) {
             self.drag_last = None;
             self.drag_origin = None;
+            self.object_drag = false;
+            if let Ok(mut state) = self.state.lock() {
+                state.end_object_drag();
+            }
+            return;
+        }
+        if self.object_drag {
+            // 拖模型：不设位移阈值，抓起来就能跟手移动。
+            let moved = self
+                .canvas_position(ev.position)
+                .is_some_and(|(position, size)| {
+                    self.state
+                        .lock()
+                        .map(|mut state| state.drag_object(position, size))
+                        .unwrap_or(false)
+                });
+            self.drag_last = Some(ev.position);
+            self.dragged = true;
+            if moved {
+                cx.notify();
+            }
+            cx.stop_propagation();
             return;
         }
         if !self.dragged {
@@ -473,6 +638,12 @@ impl Viewport3dPanel {
     }
 
     fn on_mouse_up(&mut self, ev: &MouseUpEvent, _w: &mut Window, cx: &mut Context<Self>) {
+        if self.object_drag {
+            self.object_drag = false;
+            if let Ok(mut state) = self.state.lock() {
+                state.end_object_drag();
+            }
+        }
         let origin = self.drag_origin.take();
         if self.drag_last.take().is_none() {
             return;
@@ -546,24 +717,30 @@ impl Render for Viewport3dPanel {
             };
             let camera = st.camera();
             let objects = st.dirty.then(|| st.scene_objects(true));
+            if st.dirty {
+                st.scene_revision = st.scene_revision.wrapping_add(1);
+            }
             st.dirty = false;
-            let Some(vp) = st.viewport.as_mut() else {
-                return;
-            };
             let w = (f32::from(bounds.size.width).max(1.0)) as u32;
             let h = (f32::from(bounds.size.height).max(1.0)) as u32;
-            vp.resize(w, h);
-            let t0 = Instant::now();
-            if let Some(objects) = objects {
-                vp.update_scene_objects(&objects).expect("场景对象引用有效");
-            }
-            let frame = vp.render_bgra_frame(camera, DirectionalLight::default(), None);
-            frame_us.store(
-                t0.elapsed().as_micros() as u64,
-                std::sync::atomic::Ordering::Relaxed,
-            );
-            let image = Arc::new(RenderImage::new(vec![frame]));
-            let painted = window.paint_image(bounds, bounds, Corners::default(), image, 0, false);
+            let key = (w, h, camera, st.scene_revision);
+            let ViewportState {
+                viewport, frames, ..
+            } = &mut *st;
+            let Some(vp) = viewport.as_mut() else { return };
+            let painted = frames.paint(key, bounds, window, || {
+                vp.resize(w, h);
+                let t0 = Instant::now();
+                if let Some(objects) = objects {
+                    vp.update_scene_objects(&objects).expect("场景对象引用有效");
+                }
+                let frame = vp.render_bgra_frame(camera, DirectionalLight::default(), None);
+                frame_us.store(
+                    t0.elapsed().as_micros() as u64,
+                    std::sync::atomic::Ordering::Relaxed,
+                );
+                Arc::new(RenderImage::new(vec![frame]))
+            });
             if std::env::var("ARC_GALLERY_3D_DEBUG").is_ok() {
                 eprintln!(
                     "viewport3d paint: bounds {:?}x{:?} painted={painted:?}",
@@ -1149,14 +1326,48 @@ mod tests {
         vcx.update(|window, cx| {
             window.click("viewport3d-reset", cx);
             window.render_frame(cx);
-            window.drag(center, point(center.x + px(40.0), center.y + px(20.0)), cx);
+            // 从空白处拖拽：仍然旋转相机，模型不动。
+            window.drag(
+                point(bounds.origin.x + px(10.0), bounds.origin.y + px(10.0)),
+                point(bounds.origin.x + px(50.0), bounds.origin.y + px(30.0)),
+                cx,
+            );
             window.render_frame(cx);
         });
         panel.read_with(vcx, |p, _| {
             let state = p.state.lock().unwrap();
-            assert_eq!(state.objects[0].position, [0.0, 0.3, 0.0]);
-            assert_eq!(state.selected, Some(0), "拖拽不重新拾取");
-            assert_ne!(state.yaw, INITIAL_YAW);
+            assert_eq!(
+                state.objects[0].position,
+                [0.0, 0.3, 0.0],
+                "空白拖拽不改模型"
+            );
+            assert_ne!(state.yaw, INITIAL_YAW, "空白拖拽应旋转相机");
+        });
+        let state_handle = panel.read_with(vcx, |p, _| p.state.clone());
+        vcx.update(|window, cx| {
+            // 复位相机后再从模型上拖拽：应移动模型，而不是转动相机。
+            if let Ok(mut state) = state_handle.lock() {
+                state.yaw = INITIAL_YAW;
+                state.pitch = INITIAL_PITCH;
+                state.distance = INITIAL_DISTANCE;
+            }
+            window.render_frame(cx);
+            window.drag(center, point(center.x + px(60.0), center.y), cx);
+            window.render_frame(cx);
+        });
+        panel.read_with(vcx, |p, _| {
+            let state = p.state.lock().unwrap();
+            assert_ne!(
+                state.objects[0].position,
+                [0.0, 0.3, 0.0],
+                "模型上的拖拽应移动模型"
+            );
+            assert!(
+                (state.yaw - INITIAL_YAW).abs() < 1e-5,
+                "拖模型不应转动相机：{}",
+                state.yaw
+            );
+            assert_eq!(state.selected, Some(0), "拖拽保持选中");
         });
         vcx.update(|window, cx| {
             click(
@@ -1167,6 +1378,123 @@ mod tests {
         });
         panel.read_with(vcx, |p, _| {
             assert_eq!(p.state.lock().unwrap().selected, None)
+        });
+    }
+
+    /// 一次手势完成「选中 + 拖拽」：按下未选中的模型即可直接拖走。
+    #[gpui_kit::test]
+    fn pressing_unselected_model_selects_and_drags_in_one_gesture(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
+        use gpui_kit::{point, test::TestWindowExt as _};
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (story, vcx) = cx.add_window_view(|_, cx| Viewport3dStory::new(cx));
+        let panel = story.read_with(vcx, |s, _| s.panel.clone());
+        vcx.update(|window, cx| window.render_frame(cx));
+        if !panel.read_with(vcx, |p, _| p.gpu_available()) {
+            return;
+        }
+        let bounds = panel.read_with(vcx, |p, _| p.bounds_cell.lock().unwrap().unwrap());
+        let center = point(
+            bounds.origin.x + bounds.size.width / 2.0,
+            bounds.origin.y + bounds.size.height / 2.0,
+        );
+        // 初始没有任何选中，直接按住模型拖动。
+        panel.read_with(vcx, |p, _| {
+            assert_eq!(p.state.lock().unwrap().selected, None, "初始不应有选中");
+        });
+        let start = panel.read_with(vcx, |p, _| p.state.lock().unwrap().objects[0].position);
+        vcx.update(|window, cx| {
+            window.drag(center, point(center.x + px(50.0), center.y), cx);
+            window.render_frame(cx);
+        });
+        panel.read_with(vcx, |p, _| {
+            let state = p.state.lock().unwrap();
+            assert_eq!(state.selected, Some(0), "按下即选中");
+            assert_ne!(state.objects[0].position, start, "同一手势内应已移动模型");
+            assert!(
+                (state.yaw - INITIAL_YAW).abs() < 1e-5,
+                "直接拖模型不应转动相机：{}",
+                state.yaw
+            );
+        });
+    }
+
+    /// 拖拽模型：抓取点必须始终跟在光标下，且不能带动相机。
+    #[gpui_kit::test]
+    fn dragging_model_keeps_grab_point_under_cursor(cx: &mut gpui_kit::TestAppContext) {
+        use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
+        use gpui_kit::{PlatformInput, point, test::TestWindowExt as _};
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (story, vcx) = cx.add_window_view(|_, cx| Viewport3dStory::new(cx));
+        let panel = story.read_with(vcx, |s, _| s.panel.clone());
+        vcx.update(|window, cx| window.render_frame(cx));
+        if !panel.read_with(vcx, |p, _| p.gpu_available()) {
+            return;
+        }
+        let bounds = panel.read_with(vcx, |p, _| p.bounds_cell.lock().unwrap().unwrap());
+        let center = point(
+            bounds.origin.x + bounds.size.width / 2.0,
+            bounds.origin.y + bounds.size.height / 2.0,
+        );
+        vcx.update(|window, cx| {
+            window.dispatch_event(
+                PlatformInput::MouseDown(MouseDownEvent {
+                    button: MouseButton::Left,
+                    position: center,
+                    click_count: 1,
+                    ..Default::default()
+                }),
+                cx,
+            );
+            window.dispatch_event(
+                PlatformInput::MouseUp(MouseUpEvent {
+                    button: MouseButton::Left,
+                    position: center,
+                    ..Default::default()
+                }),
+                cx,
+            );
+            window.render_frame(cx);
+        });
+        let start = panel.read_with(vcx, |p, _| {
+            let state = p.state.lock().unwrap();
+            assert_eq!(state.selected, Some(0), "先点选模型");
+            state.objects[0].position
+        });
+        let target = point(center.x + px(60.0), center.y - px(30.0));
+        vcx.update(|window, cx| {
+            window.drag(center, target, cx);
+            window.render_frame(cx);
+        });
+        panel.read_with(vcx, |p, _| {
+            let mut state = p.state.lock().unwrap();
+            assert_ne!(state.objects[0].position, start, "拖拽应改变模型位置");
+            assert_eq!(state.selected, Some(0));
+            assert!(
+                (state.yaw - INITIAL_YAW).abs() < 1e-5,
+                "拖模型不应转动相机：{}",
+                state.yaw
+            );
+            // 抓取点跟手：在拖拽终点重新拾取，仍应命中同一个模型。
+            let size = [f32::from(bounds.size.width), f32::from(bounds.size.height)];
+            state.pick(
+                [
+                    f32::from(target.x - bounds.origin.x),
+                    f32::from(target.y - bounds.origin.y),
+                ],
+                size,
+            );
+            assert_eq!(state.selected, Some(0), "模型应停在光标下");
         });
     }
 
@@ -1229,6 +1557,50 @@ mod tests {
                 });
             }
         }
+    }
+
+    #[gpui_kit::test]
+    fn idle_frames_reuse_image_and_page_release_preserves_scene(cx: &mut gpui_kit::TestAppContext) {
+        use arc_tokens::{Accent, ThemeMode, install_arc_theme};
+        use gpui_kit::test::TestWindowExt as _;
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (story, vcx) = cx.add_window_view(|_, cx| Viewport3dStory::new(cx));
+        let panel = story.read_with(vcx, |s, _| s.panel.clone());
+        vcx.update(|window, cx| window.render_frame(cx));
+        if !panel.read_with(vcx, |p, _| p.gpu_available()) {
+            return;
+        }
+        let generated = panel.read_with(vcx, |p, _| {
+            p.state.lock().unwrap().frames.generated_frames()
+        });
+        for _ in 0..20 {
+            vcx.update(|window, cx| window.render_frame(cx));
+        }
+        panel.read_with(vcx, |p, _| {
+            assert_eq!(p.state.lock().unwrap().frames.generated_frames(), generated)
+        });
+        panel.update(vcx, |p, _| {
+            let mut state = p.state.lock().unwrap();
+            state.selected = Some(0);
+            state.edit(Edit3d::Move(0, 0.2), 1.0);
+        });
+        vcx.update(|window, cx| story.update(cx, |s, cx| s.release_gpu(window, cx)));
+        panel.read_with(vcx, |p, _| {
+            let state = p.state.lock().unwrap();
+            assert!(state.viewport.is_none());
+            assert!(!state.attempted);
+            assert_eq!(state.selected, Some(0));
+            assert!((state.objects[0].position[0] - 0.2).abs() < 1e-5);
+        });
+        vcx.update(|window, cx| window.render_frame(cx));
+        panel.read_with(vcx, |p, _| {
+            let state = p.state.lock().unwrap();
+            assert!(state.viewport.is_some());
+            assert!(state.frames.generated_frames() > generated);
+        });
     }
 
     #[test]

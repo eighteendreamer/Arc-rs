@@ -4,17 +4,17 @@
 //! Windows/Linux 上的公开 GPU 结果通道是 `paint_image(RenderImage)`）：
 //!
 //! ```text
-//! 场景状态 → wgpu 离屏渲染（Bgra8Unorm 直出）→ 异步双缓冲回读
-//!   → Frame → RenderImage → paint_image
+//! 场景状态 → 按变更渲染（Bgra8Unorm）→ 复用 MAP_READ 缓冲同步回读
+//!   → 缓存 Arc 像素 → Frame → RenderImage → paint_image
 //! ```
 //!
 //! 本层不做交互（拖拽/滚轮由 UI 控件负责），只提供
-//! `set_scene` → `render_bgra_frame` 的信箱接口。
+//! `set_scene` → `render_bgra_frame` 的按需快照接口。
 
 use crate::{Camera3d, DirectionalLight, Instance3d, Mesh3d, Renderer3d};
 use std::sync::Arc;
 
-/// 一次异步回读的完整状态：复制命令已提交，等待 GPU 完成后映射。
+/// 可复用回读缓冲：仅尺寸变化重新分配，映射完成后解除映射。
 struct PendingReadback {
     buffer: wgpu::Buffer,
     bytes_per_row: u32,
@@ -23,9 +23,9 @@ struct PendingReadback {
 }
 
 impl PendingReadback {
-    /// 等待映射完成并取出字节（含行距对齐填充）。复制命令在上一帧就已提交，
-    /// 到这里通常早已完成——先非阻塞 poll，未完成才退化为同步等待。
-    fn take(self, device: &wgpu::Device) -> (Arc<[u8]>, u32, u32, u32) {
+    /// 等待本次映射完成并取出含行距填充的字节；unmap 后复用缓冲。
+    /// 此路径同步等待 GPU，静态状态由上层缓存避免进入。
+    fn take(&self, device: &wgpu::Device) -> (Arc<[u8]>, u32, u32, u32) {
         use std::sync::atomic::{AtomicBool, Ordering};
         let done = Arc::new(AtomicBool::new(false));
         let flag = done.clone();
@@ -57,7 +57,9 @@ pub struct Viewport3d {
     texture: wgpu::Texture,
     color_view: wgpu::TextureView,
     depth_view: wgpu::TextureView,
-    pending: Option<PendingReadback>,
+    readback: Option<PendingReadback>,
+    cached: Option<Arc<[u8]>>,
+    rendered_frames: u64,
     last_view: Option<(Camera3d, DirectionalLight)>,
     width: u32,
     height: u32,
@@ -96,7 +98,9 @@ impl Viewport3d {
             texture,
             color_view,
             depth_view,
-            pending: None,
+            readback: None,
+            cached: None,
+            rendered_frames: 0,
             last_view: None,
             width: width.max(1),
             height: height.max(1),
@@ -107,20 +111,20 @@ impl Viewport3d {
     /// 更换场景资源后清除旧回读，失败保持原场景。
     pub fn set_scene(&mut self, scene: &crate::Scene3d) -> Result<(), String> {
         self.renderer.set_scene(scene)?;
-        self.pending = None;
+        self.cached = None;
         Ok(())
     }
 
     /// 多网格场景的对象编辑；与单网格 instances 参数互斥使用。
     pub fn update_scene_objects(&mut self, objects: &[crate::Object3d]) -> Result<(), String> {
         self.renderer.update_scene_objects(objects)?;
-        self.pending = None;
+        self.cached = None;
         Ok(())
     }
 
     /// 背景清空色（线性 0..1）。默认透明，让 GPUI 背景透出。
     pub fn set_clear(&mut self, rgb: [f64; 3]) {
-        self.pending = None;
+        self.cached = None;
         self.clear = wgpu::Color {
             r: rgb[0],
             g: rgb[1],
@@ -146,14 +150,15 @@ impl Viewport3d {
         self.texture = texture;
         self.color_view = color_view;
         self.depth_view = depth_view;
-        self.pending = None;
+        self.readback = None;
+        self.cached = None;
         self.width = width;
         self.height = height;
         true
     }
 
     /// 渲染一帧。`instances` 为 `Some` 时重写实例缓冲（场景变化）；
-    /// 相机每帧都更新（轨道交互即改相机）。
+    /// 相机/光源与内容均不变时直接返回缓存，不再提交 GPU 工作。
     ///
     /// 相机、光源、实例、背景或尺寸变化时同步返回当前帧，保证点击拾取与显示一致；
     /// 状态不变时复用上一帧回读。此快照通道可能等待 GPU，并非零拷贝。
@@ -165,31 +170,45 @@ impl Viewport3d {
     ) -> (Arc<[u8]>, u32, u32, u32) {
         // 事件驱动视口不能假定还会再画一帧；旧信箱帧会让点击/变换最后一帧滞后。
         if instances.is_some() || self.last_view != Some((camera, light)) {
-            self.pending = None;
+            self.cached = None;
+        }
+        if let Some(data) = &self.cached {
+            return (
+                data.clone(),
+                self.width.div_ceil(64) * 256,
+                self.width,
+                self.height,
+            );
         }
         self.last_view = Some((camera, light));
-        self.renderer
-            .set_camera(camera, light, self.width as f32 / self.height as f32);
+        let aspect = self.width as f32 / self.height as f32;
+        self.renderer.set_camera(camera, light, aspect);
         if let Some(list) = instances {
             self.renderer.update_instances(list);
         }
-        self.renderer
-            .render(&self.color_view, &self.depth_view, self.clear);
+        // 视锥剔除只是少画不可见对象，AABB 测试保守，画面与全量绘制一致。
+        let frustum = self.renderer.frustum(camera, aspect);
+        self.renderer.render_visible(
+            &self.color_view,
+            &self.depth_view,
+            self.clear,
+            Some(&frustum),
+        );
         let (device, queue) = self.renderer.device_queue();
 
-        let completed = match self.pending.take() {
-            Some(p) => p.take(device),
-            None => Self::submit_copy(device, queue, &self.texture, self.width, self.height)
-                .take(device),
-        };
-        self.pending = Some(Self::submit_copy(
-            device,
-            queue,
-            &self.texture,
-            self.width,
-            self.height,
-        ));
+        let readback = self
+            .readback
+            .get_or_insert_with(|| Self::create_readback(device, self.width, self.height));
+        Self::submit_copy(device, queue, &self.texture, readback);
+        let completed = readback.take(device);
+        self.cached = Some(completed.0.clone());
+        self.rendered_frames += 1;
         completed
+    }
+
+    /// 实际 GPU 渲染/回读次数，缓存命中不递增。
+    pub fn rendered_frames(&self) -> u64 {
+        self.rendered_frames
     }
 
     /// 渲染一帧并打包成 GPUI `paint_image` 可直接使用的 `image::Frame`。
@@ -200,26 +219,20 @@ impl Viewport3d {
         instances: Option<&[Instance3d]>,
     ) -> image::Frame {
         let (data, bytes_per_row, width, height) = self.render_bgra(camera, light, instances);
-        let mut packed = vec![0u8; (width * height * 4) as usize];
-        for y in 0..height {
-            let src = (y * bytes_per_row) as usize;
-            let dst = (y * width * 4) as usize;
-            packed[dst..dst + (width * 4) as usize]
-                .copy_from_slice(&data[src..src + (width * 4) as usize]);
+        let mut packed = Vec::with_capacity(width as usize * height as usize * 4);
+        for row in data
+            .chunks_exact(bytes_per_row as usize)
+            .take(height as usize)
+        {
+            packed.extend_from_slice(&row[..width as usize * 4]);
         }
         let buffer =
             image::RgbaImage::from_raw(width, height, packed).expect("回读字节量与尺寸不匹配");
         image::Frame::new(buffer)
     }
 
-    /// 把当前离屏纹理复制进新建的 MAP_READ 缓冲并提交（不等待）。
-    fn submit_copy(
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        texture: &wgpu::Texture,
-        width: u32,
-        height: u32,
-    ) -> PendingReadback {
+    /// 只在首次回读或尺寸改变时分配；映射结束后 unmap，下次复用。
+    fn create_readback(device: &wgpu::Device, width: u32, height: u32) -> PendingReadback {
         let bytes_per_row = width.div_ceil(64) * 256;
         let readback = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("arc-graphics3d.readback"),
@@ -227,31 +240,39 @@ impl Viewport3d {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("arc-graphics3d.readback-enc"),
-        });
-        encoder.copy_texture_to_buffer(
-            texture.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &readback,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(bytes_per_row),
-                    rows_per_image: None,
-                },
-            },
-            wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-        );
-        queue.submit(Some(encoder.finish()));
         PendingReadback {
             buffer: readback,
             bytes_per_row,
             width,
             height,
         }
+    }
+
+    fn submit_copy(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        texture: &wgpu::Texture,
+        readback: &PendingReadback,
+    ) {
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("arc-graphics3d.readback-enc"),
+        });
+        encoder.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &readback.buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(readback.bytes_per_row),
+                    rows_per_image: None,
+                },
+            },
+            wgpu::Extent3d {
+                width: readback.width,
+                height: readback.height,
+                depth_or_array_layers: 1,
+            },
+        );
+        queue.submit(Some(encoder.finish()));
     }
 }

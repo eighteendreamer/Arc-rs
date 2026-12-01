@@ -32,6 +32,37 @@ pub(crate) struct Lightfall {
     time: f32,
     intro: f32,
     last: Option<Instant>,
+    streaks: Vec<Streak>,
+}
+
+/// 与窗口尺寸、相位无关的数据只算一次，避免每帧重复哈希和 RGB→HSLA。
+struct Streak {
+    x: f32,
+    speed: f32,
+    length: f32,
+    thickness: f32,
+    brightness: f32,
+    phase: f32,
+    wobble: f32,
+    color: Hsla,
+}
+
+impl Streak {
+    fn new(index: usize) -> Self {
+        let seed = hash(index as u32 * 2 + 1);
+        let next = hash(seed);
+        let third = hash(next ^ 0x9e37_79b9);
+        Self {
+            x: unit(seed),
+            speed: 0.07 + unit(next) * 0.20,
+            length: 0.07 + unit(third) * 0.24,
+            thickness: 0.9 + unit(seed ^ next) * 1.7,
+            brightness: 0.22 + unit(next ^ third) * 0.78,
+            phase: unit(third ^ 0x85eb_ca6b),
+            wobble: (unit(hash(seed ^ 0x27d4_eb2d)) - 0.5) * 14.0,
+            color: rgb(streak_color(unit(hash(third ^ 0x1656_67b1)))).into(),
+        }
+    }
 }
 
 impl Lightfall {
@@ -42,6 +73,9 @@ impl Lightfall {
             time: 3.7,
             intro: 0.0,
             last: None,
+            streaks: (0..(STREAKS as f32 * 1.25) as usize)
+                .map(Streak::new)
+                .collect(),
         }
     }
 
@@ -82,7 +116,13 @@ impl Lightfall {
             return;
         }
         self.ensure();
-        self.advance(Instant::now(), reduced);
+        let animate = !reduced && window.is_visible() && window.is_window_active();
+        if animate || reduced {
+            self.advance(Instant::now(), reduced);
+        } else {
+            // 失焦时保留画面，但不推进装饰动画；重新激活由窗口事件触发绘制。
+            self.last = None;
+        }
 
         if let Some(backdrop) = self.backdrop.clone() {
             // 首屏是通栏背景，不做圆角；光条绘制时仍内缩，避免贴边硬切。
@@ -101,7 +141,7 @@ impl Lightfall {
             && local.1 <= f32::from(bounds.size.height);
         self.paint_streaks(bounds, inside.then_some(local), window);
 
-        if !reduced {
+        if animate {
             window.request_animation_frame();
         }
     }
@@ -118,19 +158,14 @@ impl Lightfall {
         let count = ((STREAKS as f32) * (w / 1120.0).clamp(0.55, 1.25)) as usize;
         let transparent = Hsla::transparent_black();
 
-        for index in 0..count {
-            let seed = hash(index as u32 * 2 + 1);
-            let next = hash(seed);
-            let third = hash(next ^ 0x9e37_79b9);
-
-            let x0 = unit(seed) * w;
-            let speed = 0.07 + unit(next) * 0.20;
-            let len = h * (0.07 + unit(third) * 0.24);
-            let thickness = 0.9 + unit(seed ^ next) * 1.7;
-            let brightness = 0.22 + unit(next ^ third) * 0.78;
-            let phase = unit(third ^ 0x85eb_ca6b);
-            let wobble = (unit(hash(seed ^ 0x27d4_eb2d)) - 0.5) * 14.0;
-            let color = streak_color(unit(hash(third ^ 0x1656_67b1)));
+        for streak in self.streaks.iter().take(count) {
+            let x0 = streak.x * w;
+            let speed = streak.speed;
+            let len = h * streak.length;
+            let thickness = streak.thickness;
+            let brightness = streak.brightness;
+            let phase = streak.phase;
+            let wobble = streak.wobble;
 
             let travel = (phase + self.time * speed) % 1.35;
             let head = travel * (h + len) - len;
@@ -158,7 +193,7 @@ impl Lightfall {
                 continue;
             }
 
-            let base: Hsla = rgb(color).into();
+            let base = streak.color;
             // 用多层不同宽度的渐变叠出横向柔光（近似高斯），避免硬边光柱。
             for (spread, strength) in [(1.0, 0.85), (2.1, 0.30), (3.7, 0.12)] {
                 let background = linear_gradient(

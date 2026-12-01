@@ -16,6 +16,7 @@ pub mod disclosure;
 pub mod feedback;
 pub mod inputs;
 pub mod overlay;
+pub mod render_cache;
 pub mod text;
 
 pub use actions::action_button::{ActionButton, ActionButtonState};

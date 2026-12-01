@@ -104,6 +104,8 @@ pub struct Graph2D {
     worker: Option<LayoutWorker2D>,
     /// 只在布局活动期间请求下一帧；冷却后停止空转。
     layout_active: bool,
+    /// 宿主隐藏页面时暂停后台布局并停止自动重绘。
+    layout_paused: bool,
     /// 最新坐标快照（槽位对齐）。
     positions: Arc<Vec<Vec2>>,
     positions_rev: u64,
@@ -114,7 +116,7 @@ pub struct Graph2D {
     spatial: Option<SpatialGrid<u32>>,
     spatial_rev: u64,
     /// 可见集缓存（视口 / 布局版本失效）。
-    visible_cache: Option<VisibleCache>,
+    visible_cache: Option<Arc<VisibleCache>>,
     /// 背景拖拽平移状态（起点 + 起始 offset）。
     pan_drag: Option<(Vec2, Vec2)>,
     rendered: RenderCounts,
@@ -213,6 +215,7 @@ impl Graph2D {
             graph,
             degrees,
             layout_active: worker.is_some(),
+            layout_paused: false,
             worker,
             payload,
             positions: Arc::new(Vec::new()),
@@ -276,6 +279,25 @@ impl Graph2D {
     /// 当前视口。
     pub fn viewport(&self) -> Viewport {
         self.viewport
+    }
+
+    /// 宿主页面隐藏/恢复时调用；保留坐标和交互状态，不销毁模型。
+    pub fn set_layout_paused(&mut self, paused: bool, cx: &mut Context<Self>) {
+        if self.layout_paused == paused {
+            return;
+        }
+        self.layout_paused = paused;
+        if !paused && self.worker.is_some() {
+            self.layout_active = true;
+        }
+        if let Some(worker) = &self.worker {
+            worker.send(if paused {
+                LayoutCommand::Cancel
+            } else {
+                LayoutCommand::Wake
+            });
+        }
+        cx.notify();
     }
 
     /// 最近一次渲染统计。
@@ -635,7 +657,7 @@ impl Graph2D {
             }
         }
         edges.sort_unstable();
-        self.visible_cache = Some(VisibleCache { key, slots, edges });
+        self.visible_cache = Some(Arc::new(VisibleCache { key, slots, edges }));
     }
 
     fn local(&self, position: gpui_kit::Point<Pixels>) -> Vec2 {
@@ -901,9 +923,10 @@ impl Render for Graph2D {
         }
 
         self.motion.prune(now);
-        if self.motion.animating(now)
-            || self.layout_active
-            || (self.fit_pending && self.graph.node_count() > 0)
+        if !self.layout_paused
+            && (self.motion.animating(now)
+                || self.layout_active
+                || (self.fit_pending && self.graph.node_count() > 0))
         {
             window.request_animation_frame();
             cx.notify();
@@ -919,12 +942,10 @@ impl Render for Graph2D {
             None
         };
 
-        let (slots, edge_pairs) = {
-            match &self.visible_cache {
-                Some(c) => (c.slots.clone(), c.edges.clone()),
-                None => (Vec::new(), Vec::new()),
-            }
-        };
+        // 仅克隆共享句柄；悬停/淡出时不复制数千槽位与边的可见集。
+        let visible = self.visible_cache.clone().expect("可见集已刷新");
+        let slots = &visible.slots;
+        let edge_pairs = &visible.edges;
         let global_dots = self.graph.node_count() >= LOD_MIN_NODES && vp.zoom <= LOD_GLOBAL_ZOOM;
         // 实际拖动后锁定隐藏，直到松手；停住或拖回起点都不提前恢复，避免文字闪烁。
         // 不用透明度隐藏：直接跳过标签筛选、测宽和元素构建。
@@ -937,7 +958,7 @@ impl Render for Graph2D {
         let mut dots: Vec<(Vec2, f32, f32)> = Vec::new();
         let mut full_pool: Vec<(u32, u32)> = Vec::new(); // (槽位, 度数)：Full 候选按度数截断
         let mut label_pool: Vec<(u32, u32)> = Vec::new(); // (槽位, 度数)
-        for &slot in &slots {
+        for &slot in slots {
             if !self.drawn(slot, now) {
                 continue;
             }
@@ -1049,7 +1070,7 @@ impl Render for Graph2D {
         let bounds_for_edges = self.bounds_cell.clone();
         // 两个批次：焦点邻接边保持清晰，其余边淡出，不退化成逐边 path。
         let mut edge_groups = [Vec::new(), Vec::new()];
-        for &(s, t) in &edge_pairs {
+        for &(s, t) in edge_pairs {
             if self.is_slot_hidden(s) || self.is_slot_hidden(t) {
                 continue;
             }
@@ -1913,6 +1934,28 @@ mod tests {
             });
             assert_eq!(canvas.read_with(vcx, |c, _| c.rendered_counts().full), 8);
         }
+    }
+
+    #[gpui_kit::test]
+    fn visible_set_is_shared_until_view_changes_and_pause_is_idempotent(cx: &mut TestAppContext) {
+        let (canvas, vcx) = setup(cx);
+        let first = canvas.read_with(vcx, |c, _| c.visible_cache.clone().unwrap());
+        vcx.update(|window, cx| window.render_frame(cx));
+        canvas.read_with(vcx, |c, _| {
+            assert!(Arc::ptr_eq(&first, c.visible_cache.as_ref().unwrap()));
+        });
+        canvas.update(vcx, |c, cx| {
+            c.set_layout_paused(true, cx);
+            c.set_layout_paused(true, cx);
+            assert!(c.layout_paused);
+            c.set_layout_paused(false, cx);
+            assert!(!c.layout_paused);
+            c.viewport.offset.x += 1.0;
+        });
+        vcx.update(|window, cx| window.render_frame(cx));
+        canvas.read_with(vcx, |c, _| {
+            assert!(!Arc::ptr_eq(&first, c.visible_cache.as_ref().unwrap()));
+        });
     }
 
     #[gpui_kit::test]

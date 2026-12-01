@@ -34,7 +34,7 @@ impl PendingReadback {
     ///
     /// 复制命令在上一帧就已提交，到这里通常早已完成——先非阻塞 poll，
     /// 未完成才退化为同步等待（正常交互路径到不了这一步）。
-    fn take(self, device: &wgpu::Device) -> (Arc<[u8]>, u32, u32, u32) {
+    fn take(&self, device: &wgpu::Device) -> (Arc<[u8]>, u32, u32, u32) {
         let done = Arc::new(AtomicBool::new(false));
         let flag = done.clone();
         self.buffer
@@ -66,6 +66,7 @@ pub struct GraphGpuSnapshot {
     view: wgpu::TextureView,
     /// 已提交复制命令、等待完成的读回缓冲（最多 1 个在途）。
     pending: Option<PendingReadback>,
+    current_readback: Option<PendingReadback>,
     width: u32,
     height: u32,
 }
@@ -112,9 +113,17 @@ impl GraphGpuSnapshot {
             texture,
             view,
             pending: None,
+            current_readback: None,
             width: width.max(1),
             height: height.max(1),
         })
+    }
+
+    /// 仅上传实例，不为预热执行整帧渲染与回读。
+    pub fn update_instances(&mut self, edges: &[EdgeInstance], nodes: &[NodeInstance]) {
+        self.renderer.update_edges(edges);
+        self.renderer.update_nodes(nodes);
+        self.pending = None;
     }
 
     /// 当前离屏目标尺寸（像素）。
@@ -135,6 +144,7 @@ impl GraphGpuSnapshot {
         self.texture = texture;
         self.view = view;
         self.pending = None;
+        self.current_readback = None;
         self.width = width;
         self.height = height;
         true
@@ -209,40 +219,87 @@ impl GraphGpuSnapshot {
         height: u32,
         camera: Camera,
     ) -> PendingReadback {
+        let readback = Self::create_readback(device, width, height, camera);
+        Self::copy_into(device, queue, texture, &readback);
+        readback
+    }
+
+    fn create_readback(
+        device: &wgpu::Device,
+        width: u32,
+        height: u32,
+        camera: Camera,
+    ) -> PendingReadback {
         let bytes_per_row = width.div_ceil(64) * 256;
-        let readback = device.create_buffer(&wgpu::BufferDescriptor {
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("arc-graph-gpu.readback"),
             size: (bytes_per_row * height) as u64,
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
+        PendingReadback {
+            buffer,
+            bytes_per_row,
+            width,
+            height,
+            camera,
+        }
+    }
+
+    fn copy_into(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        texture: &wgpu::Texture,
+        readback: &PendingReadback,
+    ) {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("arc-graph-gpu.readback-enc"),
         });
         encoder.copy_texture_to_buffer(
             texture.as_image_copy(),
             wgpu::TexelCopyBufferInfo {
-                buffer: &readback,
+                buffer: &readback.buffer,
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
-                    bytes_per_row: Some(bytes_per_row),
+                    bytes_per_row: Some(readback.bytes_per_row),
                     rows_per_image: None,
                 },
             },
             wgpu::Extent3d {
-                width,
-                height,
+                width: readback.width,
+                height: readback.height,
                 depth_or_array_layers: 1,
             },
         );
         queue.submit(Some(encoder.finish()));
-        PendingReadback {
-            buffer: readback,
-            bytes_per_row,
-            width,
-            height,
-            camera,
+    }
+
+    /// 事件驱动入口：同步取当前相机结果，不依赖下一帧冲刷旧信箱。
+    /// 每次仅提交一次回读；与逐帧异步入口互斥使用。
+    pub fn render_bgra_frame_current(
+        &mut self,
+        camera: Camera,
+        edges: Option<&[EdgeInstance]>,
+        nodes: Option<&[NodeInstance]>,
+    ) -> (image::Frame, Camera) {
+        self.pending = None;
+        self.renderer
+            .set_camera(camera, [self.width as f32, self.height as f32]);
+        if let Some(edges) = edges {
+            self.renderer.update_edges(edges);
         }
+        if let Some(nodes) = nodes {
+            self.renderer.update_nodes(nodes);
+        }
+        self.renderer.render(&self.view, wgpu::Color::TRANSPARENT);
+        let (device, queue) = self.renderer.device_queue();
+        let readback = self
+            .current_readback
+            .get_or_insert_with(|| Self::create_readback(device, self.width, self.height, camera));
+        readback.camera = camera;
+        Self::copy_into(device, queue, &self.texture, readback);
+        let (data, stride, width, height) = readback.take(device);
+        (pack_frame(&data, stride, width, height), camera)
     }
 
     /// 渲染一帧并构造 GPUI 可直接 `paint_image` 上屏的 `Frame`。
@@ -258,15 +315,14 @@ impl GraphGpuSnapshot {
     ) -> (image::Frame, Camera) {
         let (data, bytes_per_row, width, height, data_camera) =
             self.render_rgba(camera, edges, nodes);
-        let mut packed = vec![0u8; (width * height * 4) as usize];
-        for y in 0..height {
-            let src = (y * bytes_per_row) as usize;
-            let dst = (y * width * 4) as usize;
-            packed[dst..dst + (width * 4) as usize]
-                .copy_from_slice(&data[src..src + (width * 4) as usize]);
-        }
-        let buffer =
-            image::RgbaImage::from_raw(width, height, packed).expect("回读字节量与尺寸不匹配");
-        (image::Frame::new(buffer), data_camera)
+        (pack_frame(&data, bytes_per_row, width, height), data_camera)
     }
+}
+
+fn pack_frame(data: &[u8], stride: u32, width: u32, height: u32) -> image::Frame {
+    let mut packed = Vec::with_capacity((width * height * 4) as usize);
+    for row in data.chunks_exact(stride as usize).take(height as usize) {
+        packed.extend_from_slice(&row[..(width * 4) as usize]);
+    }
+    image::Frame::new(image::RgbaImage::from_raw(width, height, packed).expect("回读尺寸匹配"))
 }

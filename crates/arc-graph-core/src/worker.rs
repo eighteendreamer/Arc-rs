@@ -41,7 +41,7 @@
 use crate::ids::NodeId;
 use crate::layout::{GraphPayload, LayoutConfig, LayoutSim, LayoutSnapshot};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
@@ -141,22 +141,41 @@ impl<S: LayoutSim> LayoutWorker<S> {
         let mut sim = S::new(config);
         sim.rebuild(initial);
         let mut flow = Flow::Running;
-        // 冷却后转入阻塞等待命令（不空转烧 CPU）。
+        // 计算与发布解耦：迭代可以连续跑（冷启动尽快收敛），但快照最多按显示节拍交给
+        // UI。若把计算也压到每帧一步，600 步上限会被摊成数秒，且逐步触发整窗重绘，
+        // 实测整机 CPU 反而成倍上升。
+        let publish_interval = std::time::Duration::from_secs_f64(1.0 / 60.0);
+        let mut next_publish = std::time::Instant::now();
         loop {
             match flow {
                 Flow::Running => {
-                    while let Ok(cmd) = cmd_rx.try_recv() {
-                        match cmd {
-                            LayoutCommand::Rebuild(p) => sim.rebuild(&p),
-                            LayoutCommand::Incremental(p) => sim.incremental(&p),
-                            LayoutCommand::SetPinned(id, pinned) => sim.set_pinned(id, pinned),
-                            LayoutCommand::MoveNode(id, pos) => sim.move_node(id, pos),
-                            LayoutCommand::Cancel => flow = Flow::Paused,
-                            LayoutCommand::Wake => flow = Flow::Running,
+                    // 排水命令：通道关闭立即退出，不等待高成本仿真自然冷却。
+                    let mut cancelled = false;
+                    loop {
+                        match cmd_rx.try_recv() {
+                            Ok(cmd) => {
+                                match cmd {
+                                    LayoutCommand::Rebuild(p) => sim.rebuild(&p),
+                                    LayoutCommand::Incremental(p) => sim.incremental(&p),
+                                    LayoutCommand::SetPinned(id, pinned) => {
+                                        sim.set_pinned(id, pinned)
+                                    }
+                                    LayoutCommand::MoveNode(id, pos) => sim.move_node(id, pos),
+                                    LayoutCommand::Cancel => {
+                                        cancelled = true;
+                                        break;
+                                    }
+                                    LayoutCommand::Wake => {}
+                                }
+                                // 图被改动：下一步立刻发布，别等节拍窗口。
+                                next_publish = std::time::Instant::now();
+                            }
+                            Err(TryRecvError::Empty) => break,
+                            Err(TryRecvError::Disconnected) => return,
                         }
                     }
-                    // 排水期间被取消：交给 Paused 分支阻塞等命令，不再 step。
-                    if matches!(flow, Flow::Paused) {
+                    if cancelled {
+                        flow = Flow::Paused;
                         continue;
                     }
                     if sim.is_cooled() {
@@ -165,7 +184,11 @@ impl<S: LayoutSim> LayoutWorker<S> {
                         continue;
                     }
                     sim.step();
-                    post(mailbox, LayoutMessage::Frame(sim.snapshot()));
+                    let now = std::time::Instant::now();
+                    if now >= next_publish {
+                        post(mailbox, LayoutMessage::Frame(sim.snapshot()));
+                        next_publish = now + publish_interval;
+                    }
                 }
                 Flow::Paused => {
                     // 阻塞等命令；通道关闭（UI 丢弃句柄）则退出线程。
@@ -247,8 +270,8 @@ impl<S: LayoutSim> LayoutWorker<S> {
 
 impl<S: LayoutSim> Drop for LayoutWorker<S> {
     fn drop(&mut self) {
-        // 关闭命令通道 → 线程在 Paused 分支 recv Err 退出；Running 分支靠
-        // 冷却后转 Paused 退出。先取消加速退出。
+        // 关闭命令通道 → Running/Paused 都在当前 step 完成后退出。
+        // Drop 不 join，避免 UI 线程等待一次高成本布局迭代。
         if let Some(tx) = &self.cmd_tx {
             let _ = tx.send(LayoutCommand::Cancel);
         }
@@ -312,6 +335,68 @@ mod tests {
         // restart 后线程恢复，可以正常收消息（PanicSim 空实现，直接冷却）。
         worker.restart();
         assert!(!worker.is_poisoned());
+    }
+
+    #[test]
+    fn layout_compute_is_not_throttled_to_publish_rate() {
+        // 300 步纯计算：若把计算也压到每帧一步，需要约 5 秒；解耦后应远小于 1 秒。
+        struct CountSim {
+            steps: u32,
+        }
+        impl LayoutSim for CountSim {
+            type Pos = arc_flow_core::geometry::Vec2;
+            fn new(_config: LayoutConfig) -> Self {
+                Self { steps: 0 }
+            }
+            fn rebuild(&mut self, _p: &GraphPayload) {}
+            fn incremental(&mut self, _p: &GraphPayload) {}
+            fn set_pinned(&mut self, _id: NodeId, _p: bool) {}
+            fn move_node(&mut self, _id: NodeId, _pos: Self::Pos) {}
+            fn step(&mut self) {
+                self.steps += 1;
+            }
+            fn is_cooled(&self) -> bool {
+                self.steps >= 300
+            }
+            fn snapshot(&self) -> LayoutSnapshot<Self::Pos> {
+                LayoutSnapshot {
+                    positions: Arc::new(Vec::new()),
+                    iteration: self.steps,
+                    alpha: 0.0,
+                    cooled: self.is_cooled(),
+                }
+            }
+        }
+
+        let mut worker =
+            LayoutWorker::<CountSim>::spawn(LayoutConfig::default(), GraphPayload::default());
+        let started = std::time::Instant::now();
+        let mut cooled = false;
+        while started.elapsed() < std::time::Duration::from_secs(5) {
+            if let Some(snapshot) = worker.try_snapshot()
+                && snapshot.cooled
+            {
+                cooled = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert!(cooled, "应收到冷却快照");
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(1),
+            "计算被发布节拍限速：300 步耗时 {:?}",
+            started.elapsed()
+        );
+    }
+
+    #[test]
+    fn disconnected_running_worker_exits_before_any_step() {
+        let (tx, rx) = mpsc::channel();
+        drop(tx);
+        let mailbox = Arc::new(Mutex::new(None));
+        // PanicSim 永不冷却且 step 必 panic：关闭通道必须直接返回，不能再迭代。
+        LayoutWorker::<PanicSim>::run(rx, &mailbox, LayoutConfig::default(), &Arc::default());
+        assert!(mailbox.lock().unwrap().is_none());
     }
 
     #[test]

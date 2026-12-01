@@ -254,7 +254,12 @@ fn large_layout_stays_finite() {
 #[test]
 fn worker_runs_to_cooldown_and_reports() {
     let g = chain_graph(20);
-    let mut worker = LayoutWorker2D::spawn(LayoutConfig::default(), GraphPayload::from_graph(&g));
+    // UI worker 按节拍生产，不把「无节拍时很快冷却」当正确性前提。
+    let config = LayoutConfig {
+        max_iterations: 20,
+        ..LayoutConfig::default()
+    };
+    let mut worker = LayoutWorker2D::spawn(config.clone(), GraphPayload::from_graph(&g));
     let mut final_snap = None;
     for _ in 0..3000 {
         if let Some(s) = worker.try_snapshot() {
@@ -268,8 +273,8 @@ fn worker_runs_to_cooldown_and_reports() {
     let s = final_snap.expect("后台线程应产出快照");
     assert!(s.cooled);
     assert_eq!(s.positions.len(), 20);
-    // 快照槽位与同步布局一致（同种子）。
-    let mut sync = ForceLayout2D::new(LayoutConfig::default());
+    // 快照槽位与同步布局一致（同种子、同迭代上限）。
+    let mut sync = ForceLayout2D::new(config);
     sync.rebuild(&GraphPayload::from_graph(&g));
     while !sync.is_cooled() {
         sync.step();
@@ -286,7 +291,15 @@ fn worker_set_pinned_takes_effect() {
     let g = chain_graph(12);
     let payload = GraphPayload::from_graph(&g);
     let pinned_id = payload.node_ids[3];
-    let mut worker = LayoutWorker2D::spawn(LayoutConfig::default(), payload);
+    let config = LayoutConfig {
+        max_iterations: 20,
+        ..LayoutConfig::default()
+    };
+    let mut worker = LayoutWorker2D::spawn(config.clone(), payload);
+    worker.send(LayoutCommand::Cancel);
+    worker.send(LayoutCommand::Rebuild(std::sync::Arc::new(
+        GraphPayload::from_graph(&g),
+    )));
     worker.send(LayoutCommand::SetPinned(pinned_id, true));
     // 等冷却。
     let mut last = None;
@@ -300,7 +313,8 @@ fn worker_set_pinned_takes_effect() {
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
     let s = last.expect("应收到快照");
-    let mut sync = ForceLayout2D::new(LayoutConfig::default());
+    assert!(s.cooled, "固定节点测试必须等到冷却再比较");
+    let mut sync = ForceLayout2D::new(config);
     sync.rebuild(&GraphPayload::from_graph(&chain_graph(12)));
     sync.set_pinned(pinned_id, true);
     while !sync.is_cooled() {

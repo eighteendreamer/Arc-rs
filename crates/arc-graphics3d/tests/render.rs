@@ -11,7 +11,8 @@
 //! 运行：`cargo test -p arc-graphics3d -- --nocapture`
 
 use arc_graphics3d::{
-    Camera3d, DirectionalLight, Instance3d, Mesh3d, Renderer3d, normal_matrix, trs_matrix,
+    Camera3d, DirectionalLight, Instance3d, Mesh3d, Object3d, Ray3d, Renderer3d, Scene3d,
+    capture_rgba, normal_matrix, pick_objects, trs_matrix,
 };
 use pollster::block_on;
 use std::path::Path;
@@ -480,4 +481,282 @@ fn cube_render_pixels() {
         img.save(&path).expect("保存 PNG 失败");
         println!("已输出 {}", path.display());
     }
+}
+
+/// 参考实现：逐对象、逐三角形做世界空间 Möller–Trumbore。
+/// 用来验证两级加速（世界 AABB 宽相 + 局部 BVH）与全量扫描结果一致。
+fn brute_pick(meshes: &[Mesh3d], objects: &[Object3d], ray: Ray3d) -> Option<(usize, f32)> {
+    let mut best: Option<(usize, f32)> = None;
+    for (index, object) in objects.iter().enumerate() {
+        let mesh = &meshes[object.mesh_index];
+        let model = object.instance.model;
+        let world = |p: [f32; 3]| -> [f32; 3] {
+            std::array::from_fn(|r| {
+                model[0][r] * p[0] + model[1][r] * p[1] + model[2][r] * p[2] + model[3][r]
+            })
+        };
+        for triangle in mesh.vertices.chunks_exact(3) {
+            let a = world(triangle[0].position);
+            let b = world(triangle[1].position);
+            let c = world(triangle[2].position);
+            let e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            let e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+            let p = [
+                ray.direction[1] * e2[2] - ray.direction[2] * e2[1],
+                ray.direction[2] * e2[0] - ray.direction[0] * e2[2],
+                ray.direction[0] * e2[1] - ray.direction[1] * e2[0],
+            ];
+            let determinant = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2];
+            let area = (e1[0] * e1[0] + e1[1] * e1[1] + e1[2] * e1[2]).sqrt()
+                * (e2[0] * e2[0] + e2[1] * e2[1] + e2[2] * e2[2]).sqrt();
+            if !determinant.is_finite() || determinant <= area * 1e-7 {
+                continue;
+            }
+            let t = [
+                ray.origin[0] - a[0],
+                ray.origin[1] - a[1],
+                ray.origin[2] - a[2],
+            ];
+            let u = (t[0] * p[0] + t[1] * p[1] + t[2] * p[2]) / determinant;
+            if !(0.0..=1.0).contains(&u) {
+                continue;
+            }
+            let q = [
+                t[1] * e1[2] - t[2] * e1[1],
+                t[2] * e1[0] - t[0] * e1[2],
+                t[0] * e1[1] - t[1] * e1[0],
+            ];
+            let v = (ray.direction[0] * q[0] + ray.direction[1] * q[1] + ray.direction[2] * q[2])
+                / determinant;
+            if v < 0.0 || u + v > 1.0 {
+                continue;
+            }
+            let distance = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / determinant;
+            if !distance.is_finite()
+                || distance < ray.min_distance
+                || distance > ray.max_distance
+                || best.is_some_and(|(_, previous)| distance >= previous)
+            {
+                continue;
+            }
+            best = Some((index, distance));
+        }
+    }
+    best
+}
+
+/// 起伏地形网格：`n×n×2` 个三角形，用于验证加速结构。
+fn terrain_mesh(n: usize) -> Mesh3d {
+    let mut vertices = Vec::new();
+    for row in 0..n {
+        for col in 0..n {
+            let x0 = col as f32 * 0.2 - 3.0;
+            let x1 = x0 + 0.2;
+            let y0 = row as f32 * 0.2 - 3.0;
+            let y1 = y0 + 0.2;
+            let z = |x: f32, y: f32| (x * 0.7).sin() * (y * 0.9).cos() * 0.4;
+            let p = [
+                [x0, y0, z(x0, y0)],
+                [x1, y0, z(x1, y0)],
+                [x1, y1, z(x1, y1)],
+                [x0, y0, z(x0, y0)],
+                [x1, y1, z(x1, y1)],
+                [x0, y1, z(x0, y1)],
+            ];
+            for position in p {
+                vertices.push(arc_graphics3d::Vertex3d {
+                    position,
+                    // 法线只需非零，拾取不使用。
+                    normal: [0.0, 0.0, 1.0],
+                });
+            }
+        }
+    }
+    Mesh3d::new(vertices)
+}
+
+#[test]
+fn picking_matches_brute_force_across_transforms() {
+    let meshes = vec![terrain_mesh(30)];
+    let objects = vec![
+        Object3d {
+            name: "identity".into(),
+            mesh_index: 0,
+            instance: Instance3d::trs([0.0, 0.0, 0.0], 0.0, 0.0, [1.0; 3], BLUE),
+        },
+        Object3d {
+            name: "rotated".into(),
+            mesh_index: 0,
+            instance: Instance3d::trs([0.6, -0.4, 0.2], 0.35, 0.2, [1.3, 0.9, 1.0], CORAL),
+        },
+        Object3d {
+            name: "mirrored".into(),
+            mesh_index: 0,
+            instance: Instance3d::trs([-0.8, 0.5, -0.3], -0.5, 0.1, [-1.0, 1.0, 1.0], BLUE),
+        },
+    ];
+    let camera = Camera3d::orbit([0.0, 0.0, 0.0], 0.12, 0.62, 6.5);
+    let mut compared = 0;
+    let mut hits = 0;
+    for row in 0..24 {
+        for column in 0..32 {
+            let position = [
+                (column as f32 + 0.5) * WIDTH as f32 / 32.0,
+                (row as f32 + 0.5) * HEIGHT as f32 / 24.0,
+            ];
+            let Some(ray) = camera.screen_ray(position, [WIDTH as f32, HEIGHT as f32]) else {
+                continue;
+            };
+            let fast = pick_objects(&meshes, &objects, ray);
+            let slow = brute_pick(&meshes, &objects, ray);
+            match (fast, slow) {
+                (None, None) => {}
+                (Some(hit), Some((index, distance))) => {
+                    assert_eq!(
+                        hit.instance_index, index,
+                        "射线 {position:?} 命中对象不一致：加速 {} 全量 {index}",
+                        hit.instance_index
+                    );
+                    assert!(
+                        (hit.distance - distance).abs() < 1e-3,
+                        "射线 {position:?} 距离差异：加速 {} 全量 {distance}",
+                        hit.distance
+                    );
+                    hits += 1;
+                }
+                (fast, slow) => panic!("射线 {position:?} 命中结论不一致：{fast:?} vs {slow:?}"),
+            }
+            compared += 1;
+        }
+    }
+    assert!(compared > 500, "有效射线过少：{compared}");
+    assert!(hits > 100, "命中样本过少：{hits}");
+}
+
+/// 视锥剔除只减少绘制，不改画面；绘制调用按网格合并。
+#[test]
+fn frustum_culling_preserves_pixels_and_batches_by_mesh() {
+    let Some((device, queue, description)) = adapter_and_device() else {
+        eprintln!("跳过：没有可用 GPU 适配器");
+        return;
+    };
+    let cube = Mesh3d::cube();
+    let triangle = Mesh3d::triangle();
+    let mut renderer = block_on(Renderer3d::new(
+        device,
+        queue,
+        wgpu::TextureFormat::Rgba8UnormSrgb,
+        &cube,
+        8,
+    ));
+    let object = |name: &str, mesh_index: usize, position: [f32; 3], color: [f32; 4]| Object3d {
+        name: name.into(),
+        mesh_index,
+        instance: Instance3d::trs(position, 0.35, 0.2, [1.0, 1.0, 1.0], color),
+    };
+    let mut scene = Scene3d {
+        meshes: vec![cube, triangle],
+        objects: vec![
+            object("cube-left", 0, [-1.0, 0.1, 0.0], BLUE),
+            object("cube-right", 0, [1.0, 0.1, 0.0], CORAL),
+            object("triangle", 1, [0.0, 1.0, 0.2], BLUE),
+            object("offscreen", 0, [60.0, 0.0, 0.0], CORAL),
+        ],
+    };
+    renderer.set_scene(&scene).expect("场景有效");
+    // 四个对象、两个网格 → 两次绘制，而不是四次。
+    assert_eq!(renderer.batch_count(), 2, "{description}");
+
+    let camera = Camera3d::orbit([0.0, 0.0, 0.0], 0.0, 0.25, 6.0);
+    let aspect = WIDTH as f32 / HEIGHT as f32;
+    renderer.set_camera(camera, DirectionalLight::default(), aspect);
+    let frustum = renderer.frustum(camera, aspect);
+    let instances_drawn = |frustum: Option<&arc_graphics3d::Frustum3d>| -> u32 {
+        renderer
+            .plan_draws(frustum)
+            .iter()
+            .map(|(_, instances)| instances.end - instances.start)
+            .sum()
+    };
+    assert_eq!(renderer.plan_draws(None).len(), 2, "两个网格两批绘制");
+    assert_eq!(instances_drawn(None), 4);
+    assert_eq!(instances_drawn(Some(&frustum)), 3, "视野外对象应被剔除");
+    assert!(
+        renderer
+            .plan_draws(Some(&frustum))
+            .iter()
+            .all(|(_, instances)| !instances.contains(&2)),
+        "被剔除的实例不应出现在绘制计划里"
+    );
+
+    let (texture_full, view_full, depth_full) = renderer.create_offscreen_target(WIDTH, HEIGHT);
+    renderer.render(&view_full, &depth_full, CLEAR);
+    let (device, queue) = renderer.device_queue();
+    let full = capture_rgba(device, queue, &texture_full, WIDTH, HEIGHT).0;
+
+    let (texture_culled, view_culled, depth_culled) =
+        renderer.create_offscreen_target(WIDTH, HEIGHT);
+    renderer.render_visible(&view_culled, &depth_culled, CLEAR, Some(&frustum));
+    let culled = capture_rgba(device, queue, &texture_culled, WIDTH, HEIGHT).0;
+    assert_eq!(full, culled, "剔除后可见像素必须与全量绘制一致");
+
+    // 去掉视野外对象后仍是两批，剔除结果与全量绘制一致。
+    scene.objects.pop();
+    renderer.set_scene(&scene).expect("场景有效");
+    assert_eq!(renderer.plan_draws(Some(&frustum)).len(), 2);
+    renderer.render_visible(&view_culled, &depth_culled, CLEAR, Some(&frustum));
+    let (device, queue) = renderer.device_queue();
+    let without_offscreen = capture_rgba(device, queue, &texture_culled, WIDTH, HEIGHT).0;
+    assert_eq!(full, without_offscreen);
+}
+
+/// 加速结构收益：同一大网格、同一批射线，比较 BVH 与全量扫描的总耗时。
+/// 只断言「BVH 更快」，倍数打印出来供人工核对。
+#[test]
+fn bvh_outperforms_linear_scan_on_large_mesh() {
+    let meshes = vec![terrain_mesh(80)];
+    let objects = vec![Object3d {
+        name: "terrain".into(),
+        mesh_index: 0,
+        instance: Instance3d::trs([0.0, 0.0, 0.0], 0.25, 0.15, [1.0; 3], BLUE),
+    }];
+    let triangles = meshes[0].vertices.len() / 3;
+    let camera = Camera3d::orbit([0.0, 0.0, 0.0], 0.1, 0.5, 6.0);
+    let rays: Vec<Ray3d> = (0..200)
+        .filter_map(|i| {
+            let x = (i % 20) as f32 / 20.0 * WIDTH as f32 + 4.0;
+            let y = (i / 20) as f32 / 10.0 * HEIGHT as f32 + 4.0;
+            camera.screen_ray([x, y], [WIDTH as f32, HEIGHT as f32])
+        })
+        .collect();
+    // 预热：首次调用会构建并缓存 BVH，不计入比较。
+    let _ = pick_objects(&meshes, &objects, rays[0]);
+
+    let start = std::time::Instant::now();
+    let accelerated: Vec<_> = rays
+        .iter()
+        .map(|ray| pick_objects(&meshes, &objects, *ray))
+        .collect();
+    let fast = start.elapsed();
+
+    let start = std::time::Instant::now();
+    let scanned: Vec<_> = rays
+        .iter()
+        .map(|ray| brute_pick(&meshes, &objects, *ray))
+        .collect();
+    let slow = start.elapsed();
+
+    assert_eq!(accelerated.len(), scanned.len());
+    for (fast_hit, slow_hit) in accelerated.iter().zip(&scanned) {
+        assert_eq!(
+            fast_hit.map(|hit| hit.instance_index),
+            slow_hit.map(|(index, _)| index)
+        );
+    }
+    println!(
+        "拾取 {triangles} 三角形 × {} 条射线：BVH {fast:?}，全量扫描 {slow:?}，加速 {:.1}×",
+        rays.len(),
+        slow.as_secs_f64() / fast.as_secs_f64().max(f64::EPSILON)
+    );
+    assert!(fast < slow, "BVH 应快于全量扫描：{fast:?} vs {slow:?}");
 }

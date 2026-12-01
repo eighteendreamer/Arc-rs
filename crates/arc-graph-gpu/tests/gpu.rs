@@ -286,6 +286,21 @@ fn snapshot_bgra_channel_order() {
         "Bgra8Unorm 字节序错误（期望 B/G/R/A=[低,低,高,高]）: {center:?}"
     );
     println!("PASS: 快照 Bgra8Unorm 通道序正确 {center:?}");
+    let changed = Camera::new([100.0, 100.0], 30.0);
+    let (frame, actual) = snap.render_bgra_frame_current(changed, None, None);
+    assert_eq!(actual, changed);
+    assert!(
+        frame.buffer().pixels().all(|p| p.0[3] == 0),
+        "事件驱动相机变化不得返回旧帧"
+    );
+    assert!(snap.resize(65, 63));
+    let (frame, _) = snap.render_bgra_frame_current(Camera::new([0.0, 0.0], 30.0), None, None);
+    assert_eq!(
+        frame.buffer().dimensions(),
+        (65, 63),
+        "非对齐行距打包须正确"
+    );
+    assert!(frame.buffer().pixels().any(|p| p.0[3] > 200));
 }
 
 /// 独立 GPU 原型的分场景帧耗时基准（CPU 提交口径）。

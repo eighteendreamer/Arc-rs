@@ -120,6 +120,35 @@ cargo add arc-graphics3d@0.2.0
 
 This release includes bilingual sidebar search (Ctrl/Cmd+K), page entrance transitions, the slider track fix, knowledge graphs and the OBJ multi-mesh 3D prototype. The 3D engine uses Lambert shading and GPU readback; PBR, textures, glTF and rigid-body physics are not implemented. Physical 120Hz and cross-platform acceptance are not claimed. Prebuilt binaries currently target Windows x86_64 only; the source retains cross-platform goals.
 
+### AI Component Discovery MCP (Cargo)
+
+- MCP Registry name: `mcp-name: io.github.eighteendreamer/arc-mcp`
+
+`arc-mcp` exposes six offline, read-only capabilities: `get_sdk_overview`, `search_components`, `get_component`, `list_sources`, `get_source`, and `get_setup_guide`. The package embeds a reproducible snapshot of Gallery documentation and SDK source; no checkout, GPU, GPUI runtime, user-file access, shell execution, or external model is needed.
+
+```bash
+cargo install arc-mcp --version 0.3.0 --locked
+```
+
+The Rust toolchain and a native linker are required. Ensure Cargo's binary directory is on PATH. No Gallery installer or repository clone is needed. Configure the installed binary as a stdio MCP server:
+
+```json
+{
+  "mcpServers": {
+    "arc-rs": {
+      "command": "arc-mcp",
+      "args": []
+    }
+  }
+}
+```
+
+Recommended AI workflow: search by bilingual name/use-case keywords → retrieve API/examples/guidance → verify exact signatures in paginated, line-numbered source → integrate with host state. Search uses deterministic weighted keywords and Chinese bigrams, not vector/semantic inference. The client AI performs code edits; this server only supplies evidence.
+
+The embedded catalog is a **source-tree snapshot**, potentially newer than the published SDK. Match the SDK version and compile-check integrations; examples are render-context snippets, not standalone applications. The installed binary works offline outside the checkout. Maintainers refresh the packaged snapshot with `ARC_MCP_UPDATE_SNAPSHOT=1 cargo build -p arc-mcp` (PowerShell: set `$env:ARC_MCP_UPDATE_SNAPSHOT = "1"` first); normal checkout builds reject stale snapshots. Crates.io package builds use only the bundled snapshot. This is a separate tool, not bundled in existing Gallery releases. Rust 1.89+ is required for this tool; Windows is tested, Linux/macOS acceptance is pending.
+
+Verify with `cargo test -p arc-mcp` (including real child-process stdio handshake/calls) and `cargo clippy -p arc-mcp --all-targets -- -D warnings`.
+
 ### Installation (Single Crate)
 
 Add **`arc-gpui`** to your `Cargo.toml` to get UI components, charts, design tokens, physics motion, and the node workflow canvas in one dependency:

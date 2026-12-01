@@ -10,8 +10,10 @@ members = [
     "crates/arc-graph",
     "crates/arc-graph-gpu",
     "crates/arc-graphics3d",
+    "crates/arc-physics3d",
     "crates/arc-gpui",
     "apps/arc-gallery",
+    "tools/arc-mcp",
 ]
 
 [workspace.package]
@@ -34,6 +36,7 @@ arc-graph-core = { version = "0.3.0", path = "crates/arc-graph-core" }
 arc-graph = { version = "0.3.0", path = "crates/arc-graph" }
 arc-graph-gpu = { version = "0.3.0", path = "crates/arc-graph-gpu" }
 arc-graphics3d = { version = "0.3.0", path = "crates/arc-graphics3d" }
+arc-physics3d = { version = "0.3.0", path = "crates/arc-physics3d" }
 arc-gpui = { version = "0.3.0", path = "crates/arc-gpui" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

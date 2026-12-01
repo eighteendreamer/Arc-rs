@@ -37,8 +37,16 @@ fn obj_groups_negative_indices_and_generated_normals() {
     let parts = parse_obj(MODEL).unwrap();
     assert_eq!(parts.len(), 2);
     assert_eq!(parts[0].name, "Pyramid");
-    assert_eq!(parts[0].mesh.vertices.len(), 18);
-    assert_eq!(parts[1].mesh.vertices.len(), 24);
+    // 索引数量与展开后的顶点数一致；顶点因 (位置, 法线) 去重而更少。
+    assert_eq!(parts[0].mesh.indices.len(), 18);
+    assert_eq!(parts[0].mesh.triangle_count(), 6);
+    assert!(
+        parts[0].mesh.vertices.len() < 18,
+        "金字塔应合并同面法线的共享顶点：{}",
+        parts[0].mesh.vertices.len()
+    );
+    assert_eq!(parts[1].mesh.indices.len(), 24);
+    assert!(parts[1].mesh.vertices.len() <= 24);
     for part in parts {
         for v in part.mesh.vertices {
             assert!((v.normal.iter().map(|n| n * n).sum::<f32>() - 1.0).abs() < 1e-5);
@@ -97,7 +105,7 @@ fn scene_bounds_references_and_shared_geometry() {
     scene.validate().unwrap();
     scene.objects[0].mesh_index = 99;
     assert!(scene.validate().is_err());
-    scene.meshes[0] = Mesh3d { vertices: vec![] };
+    scene.meshes[0] = Mesh3d::new(vec![]);
     assert!(scene.validate().is_err());
 }
 

@@ -130,6 +130,35 @@ cargo add arc-graphics3d@0.2.0
 
 本版包括侧栏中英文快捷搜索（Ctrl/⌘+K）、页面切换动效、滑块轨道修复、知识图谱及 OBJ 多网格 3D 原型。3D 采用 Lambert 着色与 GPU 回读，尚无 PBR/纹理/glTF/刚体物理；未承诺 120Hz 或跨平台实机验收。当前发行二进制仅提供 Windows x86_64，源码保留跨平台目标。
 
+### AI 组件检索 MCP（Cargo 官方分发）
+
+- MCP Registry 标识：`mcp-name: io.github.eighteendreamer/arc-mcp`
+
+`arc-mcp` 让 AI 先检索组件，再按需读取真实 API、示例、适用场景与带行号的 SDK 源码。包内携带由 Gallery 文档常量与 SDK 源码生成的可再生快照，无需维护第二份组件目录；运行完全离线、只读，不启动窗口、不链接 GPUI、不读取用户文件、不执行命令。
+
+```bash
+cargo install arc-mcp --version 0.3.0 --locked
+```
+
+需要 Rust 工具链及本机链接器，并确保 Cargo 可执行目录已加入 PATH。无需下载安装 Gallery，也无需克隆仓库。客户端配置为 stdio MCP 服务：
+
+```json
+{
+  "mcpServers": {
+    "arc-rs": {
+      "command": "arc-mcp",
+      "args": []
+    }
+  }
+}
+```
+
+服务提供 `get_sdk_overview`、`search_components`、`get_component`、`list_sources`、`get_source`、`get_setup_guide` 六项只读能力。建议向 AI 提问：「先检索 Arc-rs 中适合带搜索下拉选择的组件，读取 API 和示例，再用我的项目状态接入。」检索支持中英文关键词、中文二元词组与分页，不依赖向量数据库或额外模型。
+
+**边界**：目录是构建时源码快照，可能领先已发布的 SDK；安装指引仍使用已发布 SDK 版本，接入时需匹配版本并编译检查。示例是需要宿主状态的渲染片段，不保证直接独立运行。二进制内嵌资料，离开仓库也可离线运行。维护者在组件变更后执行 `ARC_MCP_UPDATE_SNAPSHOT=1 cargo build -p arc-mcp` 更新发布快照（PowerShell 先设置 `$env:ARC_MCP_UPDATE_SNAPSHOT = "1"`）；普通仓库构建会拒绝过期快照，crates.io 包构建仅依赖包内快照。该工具单独分发，不在已有 Gallery 安装包内。此服务不会替 AI 自动改项目，客户端 AI 负责选型与代码修改。MCP 单独构建需 Rust 1.89+；当前只验证 Windows，未作 Linux/macOS 实机验收。
+
+验证命令：`cargo test -p arc-mcp`（包含真实子进程 stdio 握手与调用）及 `cargo clippy -p arc-mcp --all-targets -- -D warnings`。
+
 ### 安装依赖（单包一键引入）
 
 在 `Cargo.toml` 中只需添加 **`arc-gpui`** 一个依赖，即可同时使用全部 UI 组件、图表、设计令牌、物理动效引擎与节点工作流画布：

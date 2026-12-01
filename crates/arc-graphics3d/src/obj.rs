@@ -1,8 +1,9 @@
 //! OBJ 几何子集：v/vn/vt、正负索引、三角形/凸共面四边形及 o/g 分组。
+//! 顶点按 (位置, 法线) 去重后输出索引网格，共享顶点不再重复展开。
 //! 不读取外部文件；mtllib/usemtl/s 不应用。UV 仅校验引用，不上传或采样纹理。
 
 use crate::{Mesh3d, Vertex3d};
-use std::{error::Error, fmt};
+use std::{collections::HashMap, error::Error, fmt};
 
 #[derive(Clone, Debug)]
 pub struct ObjPart3d {
@@ -39,6 +40,9 @@ pub fn parse_obj(source: &str) -> Result<Vec<ObjPart3d>, ObjError3d> {
     let mut parts = Vec::new();
     let mut name = "default".to_string();
     let mut vertices = Vec::new();
+    let mut indices: Vec<u32> = Vec::new();
+    // (位置, 法线) 位模式去重：显式法线可跨面共享，面法线天然按面区分。
+    let mut dedupe: HashMap<([u32; 3], [u32; 3]), u32> = HashMap::new();
     let mut total = 0usize;
     for (line_index, line) in source.lines().enumerate() {
         let number = line_index + 1;
@@ -79,13 +83,15 @@ pub fn parse_obj(source: &str) -> Result<Vec<ObjPart3d>, ObjError3d> {
                 uv_count += 1;
             }
             "o" | "g" => {
-                if !vertices.is_empty() {
+                if !indices.is_empty() {
                     parts.push(ObjPart3d {
                         name: name.clone(),
-                        mesh: Mesh3d {
-                            vertices: std::mem::take(&mut vertices),
-                        },
+                        mesh: Mesh3d::indexed(
+                            std::mem::take(&mut vertices),
+                            std::mem::take(&mut indices),
+                        ),
                     });
+                    dedupe.clear();
                 }
                 name = if values.is_empty() {
                     "unnamed".into()
@@ -147,10 +153,22 @@ pub fn parse_obj(source: &str) -> Result<Vec<ObjPart3d>, ObjError3d> {
                 }
                 for triangle in 1..face.len() - 1 {
                     for i in [0, triangle, triangle + 1] {
-                        vertices.push(Vertex3d {
-                            position: face[i].0,
-                            normal: face[i].1.unwrap_or(normal),
-                        });
+                        let position = face[i].0;
+                        let vertex_normal = face[i].1.unwrap_or(normal);
+                        let key = (position.map(f32::to_bits), vertex_normal.map(f32::to_bits));
+                        let index = match dedupe.get(&key) {
+                            Some(&existing) => existing,
+                            None => {
+                                let index = vertices.len() as u32;
+                                vertices.push(Vertex3d {
+                                    position,
+                                    normal: vertex_normal,
+                                });
+                                dedupe.insert(key, index);
+                                index
+                            }
+                        };
+                        indices.push(index);
                     }
                     total += 3;
                 }
@@ -162,10 +180,10 @@ pub fn parse_obj(source: &str) -> Result<Vec<ObjPart3d>, ObjError3d> {
             _ => return Err(fail("不支持的 OBJ 指令")),
         }
     }
-    if !vertices.is_empty() {
+    if !indices.is_empty() {
         parts.push(ObjPart3d {
             name,
-            mesh: Mesh3d { vertices },
+            mesh: Mesh3d::indexed(vertices, indices),
         });
     }
     if parts.is_empty() {

@@ -189,9 +189,9 @@ pub struct GalleryApp {
     pub text_shimmer_story: Entity<TextShimmerStory>,
     pub text_morph_story: Entity<TextMorphStory>,
     pub in_view_title_story: Entity<InViewTitleStory>,
-    pub flow_canvas_story: Entity<FlowCanvasStory>,
-    pub graph_canvas_story: Entity<GraphCanvasStory>,
-    pub viewport3d_story: Entity<Viewport3dStory>,
+    pub flow_canvas_story: Option<Entity<FlowCanvasStory>>,
+    pub graph_canvas_story: Option<Entity<GraphCanvasStory>>,
+    pub viewport3d_story: Option<Entity<Viewport3dStory>>,
     pub tooltip_story: Entity<TooltipStory>,
     pub popover_story: Entity<PopoverStory>,
     pub hover_card_story: Entity<HoverCardStory>,
@@ -379,9 +379,9 @@ impl GalleryApp {
             text_shimmer_story: cx.new(|_| TextShimmerStory::new()),
             text_morph_story: cx.new(|_| TextMorphStory::new()),
             in_view_title_story: cx.new(|_| InViewTitleStory::new()),
-            flow_canvas_story: cx.new(FlowCanvasStory::new),
-            graph_canvas_story: cx.new(GraphCanvasStory::new),
-            viewport3d_story: cx.new(Viewport3dStory::new),
+            flow_canvas_story: None,
+            graph_canvas_story: None,
+            viewport3d_story: None,
             tooltip_story: cx.new(|_| TooltipStory::new()),
             popover_story: cx.new(|_| PopoverStory::new()),
             hover_card_story: cx.new(|_| HoverCardStory::new()),
@@ -516,6 +516,34 @@ impl GalleryApp {
         self.active_story = story;
         window.focus(&self.shell_focus, cx);
         cx.notify();
+    }
+
+    /// 页面生命周期统一入口：只创建访问过的重型页面，离开时释放 GPU 并暂停布局。
+    fn sync_page_resources(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.rendered_story == Some(self.active_story) {
+            return;
+        }
+        if let Some(story) = &self.graph_canvas_story {
+            let active = self.active_story == StoryId::GraphCanvas;
+            story.update(cx, |story, cx| story.set_active(active, window, cx));
+        }
+        if self.active_story != StoryId::Viewport3d
+            && let Some(story) = &self.viewport3d_story
+        {
+            story.update(cx, |story, cx| story.release_gpu(window, cx));
+        }
+        match self.active_story {
+            StoryId::FlowCanvas if self.flow_canvas_story.is_none() => {
+                self.flow_canvas_story = Some(cx.new(FlowCanvasStory::new));
+            }
+            StoryId::GraphCanvas if self.graph_canvas_story.is_none() => {
+                self.graph_canvas_story = Some(cx.new(GraphCanvasStory::new));
+            }
+            StoryId::Viewport3d if self.viewport3d_story.is_none() => {
+                self.viewport3d_story = Some(cx.new(Viewport3dStory::new));
+            }
+            _ => {}
+        }
     }
 
     fn sample_page_transition(&mut self, window: &mut Window, cx: &mut Context<Self>) -> f32 {
@@ -695,6 +723,7 @@ impl GalleryApp {
 
 impl Render for GalleryApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_page_resources(window, cx);
         let page_progress = self.sample_page_transition(window, cx);
         self.update_fps();
         let colors = cx.arc_theme().colors;
@@ -1227,19 +1256,19 @@ impl Render for GalleryApp {
                 .max_w(px(1100.0))
                 .mx_auto()
                 .pb(Spacing::S12)
-                .child(self.flow_canvas_story.clone()),
+                .children(self.flow_canvas_story.clone()),
             StoryId::GraphCanvas => div()
                 .w_full()
                 .max_w(px(1100.0))
                 .mx_auto()
                 .pb(Spacing::S12)
-                .child(self.graph_canvas_story.clone()),
+                .children(self.graph_canvas_story.clone()),
             StoryId::Viewport3d => div()
                 .w_full()
                 .max_w(px(1100.0))
                 .mx_auto()
                 .pb(Spacing::S12)
-                .child(self.viewport3d_story.clone()),
+                .children(self.viewport3d_story.clone()),
             StoryId::Tooltip => div()
                 .w_full()
                 .max_w(px(880.0))
@@ -2205,6 +2234,43 @@ mod tests {
                 view.read(cx).home_reveal[5].entered(),
                 "滚动到底应触发页脚入场"
             );
+        });
+    }
+
+    #[gpui_kit::test]
+    fn heavy_pages_are_lazy_and_preserve_entities_across_navigation(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, vcx) = cx.add_window_view(GalleryApp::new);
+        view.read_with(vcx, |app, _| {
+            assert!(app.flow_canvas_story.is_none());
+            assert!(app.graph_canvas_story.is_none());
+            assert!(app.viewport3d_story.is_none());
+        });
+        vcx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::FlowCanvas;
+                app.sync_page_resources(window, cx);
+            });
+        });
+        let first = view.read_with(vcx, |app, _| {
+            app.flow_canvas_story.clone().unwrap().entity_id()
+        });
+        for story in [StoryId::Home, StoryId::FlowCanvas] {
+            vcx.update(|window, cx| {
+                view.update(cx, |app, cx| {
+                    app.active_story = story;
+                    app.sync_page_resources(window, cx);
+                })
+            });
+        }
+        view.read_with(vcx, |app, _| {
+            assert_eq!(app.flow_canvas_story.as_ref().unwrap().entity_id(), first);
+            assert!(app.graph_canvas_story.is_none());
+            assert!(app.viewport3d_story.is_none());
         });
     }
 
