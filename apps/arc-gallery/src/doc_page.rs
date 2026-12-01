@@ -19,9 +19,9 @@
 
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing, Typography};
 use gpui_kit::{
-    AnyElement, App, ClipboardItem, ElementId, IntoElement, ParentElement, RenderOnce,
-    ScrollEvent, ScrollHandle, SharedString, Styled, TestSupportExt as _, Window,
-    base::StyledExt as _, div, point, prelude::*, px,
+    AnyElement, App, ClipboardItem, ElementId, IntoElement, ParentElement, RenderOnce, ScrollEvent,
+    ScrollHandle, SharedString, Styled, TestSupportExt as _, Window, base::StyledExt as _, div,
+    point, prelude::*, px,
 };
 
 /// Bilingual static copy pair (`zh-CN` / `en-US`).
@@ -100,7 +100,7 @@ struct DocPageState {
 
 /// 根据组件元数据生成对应的安装命令（统一入口 `arc-gpui` + 按需子包）。
 fn install_snippets(doc: &ComponentDoc, locale: Locale) -> (&'static str, String, String) {
-    match doc.id {
+    let (label, mut cli, mut toml) = match doc.id {
         "flow-canvas" => {
             let cli = match locale {
                 Locale::ZhCn => {
@@ -170,6 +170,71 @@ fn install_snippets(doc: &ComponentDoc, locale: Locale) -> (&'static str, String
             };
             ("arc-gpui / arc-ui", cli, toml)
         }
+    };
+    // 安装片段跟随实际构建版本，避免发行包继续提示旧SDK或工作区绝对路径。
+    cli = cli
+        .lines()
+        .map(|line| {
+            if let Some(packages) = line.strip_prefix("cargo add ") {
+                format!(
+                    "cargo add {}",
+                    packages
+                        .split_whitespace()
+                        .map(|package| format!("{package}@{}", env!("CARGO_PKG_VERSION")))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                )
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    toml = toml.replace("\"0.1\"", &format!("\"{}\"", env!("CARGO_PKG_VERSION")));
+    (label, cli, toml)
+}
+
+#[cfg(test)]
+mod installation_tests {
+    use super::*;
+
+    const DOC: ComponentDoc = ComponentDoc {
+        id: "command-palette",
+        stage: "P7",
+        registry_id: "command-palette",
+        name: Bilingual::new("命令面板", "Command palette"),
+        description: Bilingual::new("", ""),
+        preview_code: "",
+        when_to_use: &[],
+        when_not_to_use: &[],
+        usage_intro: Bilingual::new("", ""),
+        usage_code: "",
+        api_props: &[],
+        keyboard: &[],
+        accessibility: &[],
+        motion: &[],
+        responsive: &[],
+        performance: &[],
+        ai_notes: &[],
+    };
+
+    #[test]
+    fn release_installation_matches_package_version_in_both_locales() {
+        for locale in [Locale::ZhCn, Locale::EnUs] {
+            for id in [
+                "command-palette",
+                "notification-center",
+                "flow-canvas",
+                "p0-motion",
+            ] {
+                let doc = ComponentDoc { id, ..DOC };
+                let (_, cli, toml) = install_snippets(&doc, locale);
+                assert!(cli.contains(&format!("cargo add arc-gpui@{}", env!("CARGO_PKG_VERSION"))));
+                assert!(toml.contains(&format!("arc-gpui = \"{}\"", env!("CARGO_PKG_VERSION"))));
+                assert!(!cli.contains("--path"));
+                assert!(!toml.contains("0.1\""));
+            }
+        }
     }
 }
 
@@ -228,10 +293,10 @@ impl ComponentDocPage {
         copy_id: ElementId,
         scroll_handle: ScrollHandle,
         copied: bool,
-        locale: Locale,
-        colors: arc_tokens::ArcColors,
+        presentation: (Locale, arc_tokens::ArcColors),
         on_copy: impl Fn(&mut Window, &mut App) + 'static,
     ) -> AnyElement {
+        let (locale, colors) = presentation;
         let code = code.into();
         let copy_payload = code.clone();
         let hover_bg = colors.surface;
@@ -304,11 +369,7 @@ impl ComponentDocPage {
                     .on_scroll(move |event: &ScrollEvent, window, cx| {
                         if event.modifiers.shift {
                             let delta = event.delta.pixel_delta(window.line_height());
-                            let dx = if delta.x != px(0.0) {
-                                delta.x
-                            } else {
-                                delta.y
-                            };
+                            let dx = if delta.x != px(0.0) { delta.x } else { delta.y };
                             if dx != px(0.0) {
                                 let offset = scroll_handle_on_scroll.offset();
                                 let max_offset = scroll_handle_on_scroll.max_offset();
@@ -511,8 +572,7 @@ impl RenderOnce for ComponentDocPage {
                             copy_preview_id,
                             snap.preview_code_scroll.clone(),
                             snap.copied_preview,
-                            locale,
-                            colors,
+                            (locale, colors),
                             move |window, cx| {
                                 state_copy_preview.update(cx, |s, _| {
                                     s.copied_preview = true;
@@ -711,8 +771,7 @@ impl RenderOnce for ComponentDocPage {
                         copy_install_id,
                         snap.install_code_scroll.clone(),
                         snap.copied_install,
-                        locale,
-                        colors,
+                        (locale, colors),
                         move |window, cx| {
                             state_copy_install.update(cx, |s, _| {
                                 s.copied_install = true;
@@ -740,8 +799,7 @@ impl RenderOnce for ComponentDocPage {
                         copy_usage_id,
                         snap.usage_code_scroll.clone(),
                         snap.copied_usage,
-                        locale,
-                        colors,
+                        (locale, colors),
                         move |window, cx| {
                             state_copy_usage.update(cx, |s, _| {
                                 s.copied_usage = true;

@@ -1553,7 +1553,11 @@ impl RenderOnce for MorphSelect {
                     .flex_col()
                     .child(
                         // `1px` subtle divider inset by `14px` (`left: 14px; right: 14px`).
-                        div().flex_none().mx(px(8.0)).h(px(1.0)).bg(colors.border_subtle),
+                        div()
+                            .flex_none()
+                            .mx(px(8.0))
+                            .h(px(1.0))
+                            .bg(colors.border_subtle),
                     )
                     .child(
                         div()

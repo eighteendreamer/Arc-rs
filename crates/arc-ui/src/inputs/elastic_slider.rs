@@ -23,10 +23,10 @@ use arc_tokens::{
     ActiveArcTheme as _, ControlHeights, Radii, Shadows, Spacing, SpringSpec, Typography, oklab_mix,
 };
 use gpui_kit::{
-    App, BorderStyle, Bounds, Corners, Edges, ElementId, FocusHandle, Hsla, IntoElement,
-    KeyDownEvent, MouseButton, MouseMoveEvent, MouseUpEvent, Orientation, ParentElement, Pixels,
-    RenderOnce, Role, SharedString, Styled, TestSupportExt as _, Window, assets::IconName, bounds,
-    canvas, div, point, prelude::*, px, quad, size,
+    App, BorderStyle, Bounds, Edges, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent,
+    MouseButton, MouseMoveEvent, MouseUpEvent, Orientation, ParentElement, Pixels, RenderOnce,
+    Role, SharedString, Styled, TestSupportExt as _, Window, assets::IconName, bounds, canvas, div,
+    point, prelude::*, px, quad, size,
 };
 
 const THUMB_SIZE: f32 = 18.0;
@@ -587,10 +587,9 @@ impl RenderOnce for ElasticSlider {
                 }
 
                 let stretched = scaled_bounds(rect, scale_x, scale_y, track_origin);
-                let pill_radii = Corners::all(Radii::PILL);
                 window.paint_quad(quad(
                     stretched,
-                    pill_radii,
+                    Radii::pill_for_size(stretched.size),
                     track_color,
                     Edges::default(),
                     Hsla::transparent_black(),
@@ -604,7 +603,7 @@ impl RenderOnce for ElasticSlider {
                         bounds(stretched.origin, size(px(fill_w), stretched.size.height));
                     window.paint_quad(quad(
                         fill_rect,
-                        pill_radii,
+                        Radii::pill_for_size(fill_rect.size),
                         fill_color,
                         Edges::default(),
                         Hsla::transparent_black(),
@@ -642,7 +641,7 @@ impl RenderOnce for ElasticSlider {
                     };
                     window.paint_quad(quad(
                         tick_rect,
-                        Corners::all(Radii::PILL),
+                        Radii::pill_for_size(tick_rect.size),
                         col,
                         Edges::default(),
                         Hsla::transparent_black(),
@@ -1066,6 +1065,39 @@ mod tests {
 
         assert_eq!(view.read_with(cx, |v, _| v.value), 5.0);
         assert_eq!(commits.get(), 3);
+    }
+
+    #[gpui_kit::test]
+    fn elastic_slider_painted_track_has_visible_geometry(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (_, cx) = cx.add_window_view(|_, _| SliderHost {
+            value: 65.0,
+            commits: Rc::new(Cell::new(0)),
+        });
+        for mode in [ThemeMode::Light, ThemeMode::Dark] {
+            cx.update(|window, cx| {
+                install_arc_theme(mode, Accent::Neutral, cx);
+                window.render_frame(cx);
+                let colors = cx.arc_theme().colors;
+                let quads = window.painted_quads();
+                for color in [colors.control_track, colors.control_fill] {
+                    let painted = quads
+                        .iter()
+                        .find(|q| q.background == color.into())
+                        .expect("轨道及填充必须提交到绘制场景");
+                    let width = painted.bounds.size.width.as_f32();
+                    let height = painted.bounds.size.height.as_f32();
+                    assert!(width > 0.0 && height > 0.0, "轨道不能塌缩");
+                    assert!(
+                        painted.corner_radii.top_left.as_f32() <= width.min(height) * 0.5,
+                        "原生绘制不会像 CSS 自动限制圆角，超大半径会使轨道消失: {painted:?}"
+                    );
+                }
+            });
+        }
     }
 
     #[test]

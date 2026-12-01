@@ -77,15 +77,24 @@ static STREAMGRAPH_DOC: ComponentDoc = ComponentDoc {
     keyboard: &[
         KeyBindingDoc {
             key: "ArrowLeft / ArrowRight",
-            action: Bilingual::new("沿时间轴逐点移动准星。", "Step crosshair backward or forward in time."),
+            action: Bilingual::new(
+                "沿时间轴逐点移动准星。",
+                "Step crosshair backward or forward in time.",
+            ),
         },
         KeyBindingDoc {
             key: "ArrowUp / ArrowDown",
-            action: Bilingual::new("在不同可见河流系列之间切换高亮。", "Cycle highlighted visible stream series."),
+            action: Bilingual::new(
+                "在不同可见河流系列之间切换高亮。",
+                "Cycle highlighted visible stream series.",
+            ),
         },
         KeyBindingDoc {
             key: "Escape",
-            action: Bilingual::new("清除当前准星与系列焦点。", "Clear active crosshair and series focus."),
+            action: Bilingual::new(
+                "清除当前准星与系列焦点。",
+                "Clear active crosshair and series focus.",
+            ),
         },
     ],
     accessibility: &[Bilingual::new(

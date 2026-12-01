@@ -48,35 +48,53 @@ static DONUT_CHART_DOC: ComponentDoc = ComponentDoc {
             name: "data",
             ty: "Vec<DonutChartDatum>",
             default: "required",
-            description: Bilingual::new("分组数组（含稳定 key、标签、正数值与可选颜色）。", "Slice items with stable key, label, positive value, and optional color."),
+            description: Bilingual::new(
+                "分组数组（含稳定 key、标签、正数值与可选颜色）。",
+                "Slice items with stable key, label, positive value, and optional color.",
+            ),
         },
         ApiPropDoc {
             name: "size / thickness",
             ty: "f32 / f32",
             default: "208.0 / 24.0",
-            description: Bilingual::new("圆环外径与环带厚度（像素）。", "Ring outer diameter and thickness in pixels."),
+            description: Bilingual::new(
+                "圆环外径与环带厚度（像素）。",
+                "Ring outer diameter and thickness in pixels.",
+            ),
         },
         ApiPropDoc {
             name: "group_below / max_segments",
             ty: "f64 / usize",
             default: "0.04 / 6",
-            description: Bilingual::new("自动合并进 Other 的最小占比阈值与最大扇区数。", "Small-slice share threshold and maximum drawn segment count."),
+            description: Bilingual::new(
+                "自动合并进 Other 的最小占比阈值与最大扇区数。",
+                "Small-slice share threshold and maximum drawn segment count.",
+            ),
         },
         ApiPropDoc {
             name: "legend_action",
             ty: "DonutLegendAction",
             default: "Toggle",
-            description: Bilingual::new("点击图例行的行为：`Toggle`（隐藏/显示）或 `Select`（锁定选中）。", "Legend row click behavior: `Toggle` visibility or `Select` slice."),
+            description: Bilingual::new(
+                "点击图例行的行为：`Toggle`（隐藏/显示）或 `Select`（锁定选中）。",
+                "Legend row click behavior: `Toggle` visibility or `Select` slice.",
+            ),
         },
     ],
     keyboard: &[
         KeyBindingDoc {
             key: "ArrowLeft / ArrowRight / ArrowUp / ArrowDown",
-            action: Bilingual::new("顺时针或逆时针遍历各可见扇区。", "Cycle selected slice clockwise or counter-clockwise."),
+            action: Bilingual::new(
+                "顺时针或逆时针遍历各可见扇区。",
+                "Cycle selected slice clockwise or counter-clockwise.",
+            ),
         },
         KeyBindingDoc {
             key: "Escape",
-            action: Bilingual::new("取消扇区选中并恢复中心总计读数。", "Clear selected slice and restore center total."),
+            action: Bilingual::new(
+                "取消扇区选中并恢复中心总计读数。",
+                "Clear selected slice and restore center total.",
+            ),
         },
     ],
     accessibility: &[Bilingual::new(
@@ -155,7 +173,11 @@ impl Render for DonutChartStory {
                     .child(
                         Button::new("story-donut-ds")
                             .label(if self.dataset == 0 {
-                                if locale == Locale::ZhCn { "切换到 Q4 数据" } else { "Switch to Q4 data" }
+                                if locale == Locale::ZhCn {
+                                    "切换到 Q4 数据"
+                                } else {
+                                    "Switch to Q4 data"
+                                }
                             } else if locale == Locale::ZhCn {
                                 "切换到 Q3 数据"
                             } else {
@@ -173,7 +195,11 @@ impl Render for DonutChartStory {
                     .child(
                         Button::new("story-donut-action")
                             .label(if self.legend_action == DonutLegendAction::Toggle {
-                                if locale == Locale::ZhCn { "图例模式：切换显隐" } else { "Legend: Toggle" }
+                                if locale == Locale::ZhCn {
+                                    "图例模式：切换显隐"
+                                } else {
+                                    "Legend: Toggle"
+                                }
                             } else if locale == Locale::ZhCn {
                                 "图例模式：锁定选中"
                             } else {
@@ -183,11 +209,12 @@ impl Render for DonutChartStory {
                             .size(ButtonSize::Sm)
                             .on_click(move |_, _, cx| {
                                 e_act.update(cx, |this, cx| {
-                                    this.legend_action = if this.legend_action == DonutLegendAction::Toggle {
-                                        DonutLegendAction::Select
-                                    } else {
-                                        DonutLegendAction::Toggle
-                                    };
+                                    this.legend_action =
+                                        if this.legend_action == DonutLegendAction::Toggle {
+                                            DonutLegendAction::Select
+                                        } else {
+                                            DonutLegendAction::Toggle
+                                        };
                                     cx.notify();
                                 });
                             }),

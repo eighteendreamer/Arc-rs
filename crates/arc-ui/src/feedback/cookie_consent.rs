@@ -27,12 +27,8 @@ use arc_motion::{arc_spring, is_reduced_motion, motion_now};
 use arc_tokens::{ActiveArcTheme as _, Radii, Shadows, Spacing, SpringSpec, Typography};
 use gpui_kit::{
     AnyElement, App, Bounds, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent, MouseButton,
-    ParentElement, PathBuilder, RenderOnce, Role, SharedString, Styled, Window,
-    assets::IconName,
-    base::StyledExt as _,
-    canvas, div, point,
-    prelude::*,
-    px, svg,
+    ParentElement, PathBuilder, RenderOnce, Role, SharedString, Styled, Window, assets::IconName,
+    base::StyledExt as _, canvas, div, point, prelude::*, px, svg,
 };
 
 use crate::{
@@ -132,7 +128,9 @@ impl CookieCategory {
 pub fn default_cookie_categories() -> Vec<CookieCategory> {
     vec![
         CookieCategory::new("necessary", "Strictly necessary")
-            .description("Sign-in, security, and core session state. The app cannot work without these.")
+            .description(
+                "Sign-in, security, and core session state. The app cannot work without these.",
+            )
             .required(true),
         CookieCategory::new("preferences", "Preferences")
             .description("Remember your language, region, and display settings."),
@@ -232,16 +230,20 @@ pub fn cookie_consent_surface_metrics(
 
     match mode {
         CookieConsentMode::Bar => (
-            container_width.min(COOKIE_CONSENT_BAR_MAX_W).max(260.0),
+            container_width.clamp(260.0, COOKIE_CONSENT_BAR_MAX_W),
             22.0,
             align,
         ),
         CookieConsentMode::Panel => (
-            container_width.min(COOKIE_CONSENT_PANEL_MAX_W).max(260.0),
+            container_width.clamp(260.0, COOKIE_CONSENT_PANEL_MAX_W),
             26.0,
             panel_side,
         ),
-        CookieConsentMode::Chip => (COOKIE_CONSENT_CHIP_SIZE, COOKIE_CONSENT_CHIP_SIZE * 0.5, chip_side),
+        CookieConsentMode::Chip => (
+            COOKIE_CONSENT_CHIP_SIZE,
+            COOKIE_CONSENT_CHIP_SIZE * 0.5,
+            chip_side,
+        ),
     }
 }
 
@@ -459,7 +461,7 @@ impl CookieConsent {
     pub fn on_change(
         mut self,
         handler: impl Fn(&Option<CookieConsentValue>, CookieConsentAction, &mut Window, &mut App)
-            + 'static,
+        + 'static,
     ) -> Self {
         self.on_change = Some(Rc::new(handler));
         self
@@ -520,11 +522,11 @@ impl RenderOnce for CookieConsent {
 
         {
             let mut st = state_cell.borrow_mut();
-            if let Some(ref ext) = self.value_override {
-                if st.consent != *ext {
-                    st.consent = ext.clone();
-                    st.draft = cookie_consent_baseline(&self.categories, st.consent.as_ref());
-                }
+            if let Some(ref ext) = self.value_override
+                && st.consent != *ext
+            {
+                st.consent = ext.clone();
+                st.draft = cookie_consent_baseline(&self.categories, st.consent.as_ref());
             }
             if let Some(ext_open) = self.preferences_open_override {
                 st.panel_open = ext_open;
@@ -664,14 +666,12 @@ impl RenderOnce for CookieConsent {
                     let mut st = state_c.borrow_mut();
                     let next: CookieConsentValue = match action {
                         CookieConsentAction::Save => st.draft.clone(),
-                        CookieConsentAction::AcceptAll => cats
-                            .iter()
-                            .map(|c| (c.id.clone(), true))
-                            .collect(),
-                        CookieConsentAction::RejectAll => cats
-                            .iter()
-                            .map(|c| (c.id.clone(), c.required))
-                            .collect(),
+                        CookieConsentAction::AcceptAll => {
+                            cats.iter().map(|c| (c.id.clone(), true)).collect()
+                        }
+                        CookieConsentAction::RejectAll => {
+                            cats.iter().map(|c| (c.id.clone(), c.required)).collect()
+                        }
                         CookieConsentAction::Reset => HashMap::new(),
                     };
                     let val_opt = if action == CookieConsentAction::Reset {
@@ -702,10 +702,8 @@ impl RenderOnce for CookieConsent {
                 if let Some(ref cb) = on_change_cb {
                     cb(&next_val, action, window, cx);
                 }
-                if closed_panel {
-                    if let Some(ref cb) = on_pref_cb {
-                        cb(&false, window, cx);
-                    }
+                if closed_panel && let Some(ref cb) = on_pref_cb {
+                    cb(&false, window, cx);
                 }
                 window.refresh();
             }
@@ -768,10 +766,8 @@ impl RenderOnce for CookieConsent {
                             .on_click(move |_, window, cx| {
                                 {
                                     let mut st = state_open.borrow_mut();
-                                    st.draft = cookie_consent_baseline(
-                                        &cats_open,
-                                        st.consent.as_ref(),
-                                    );
+                                    st.draft =
+                                        cookie_consent_baseline(&cats_open, st.consent.as_ref());
                                     st.panel_open = true;
                                 }
                                 if let Some(ref cb) = on_pref_open {
@@ -971,7 +967,11 @@ impl RenderOnce for CookieConsent {
                             .gap(px(2.0))
                             .text_size(Typography::TEXT_SM)
                             .text_color(colors.text_secondary)
-                            .child(div().w_full().child(self.labels.preferences_description.clone()))
+                            .child(
+                                div()
+                                    .w_full()
+                                    .child(self.labels.preferences_description.clone()),
+                            )
                             .when_some(policy_el, |el, p| {
                                 el.child(div().flex().items_center().child(p))
                             }),
@@ -998,14 +998,18 @@ impl RenderOnce for CookieConsent {
                                             .label(self.labels.reject_all.clone())
                                             .size(ButtonSize::Sm)
                                             .variant(ButtonVariant::Secondary)
-                                            .on_click(move |_, window, cx| commit_reject(window, cx)),
+                                            .on_click(move |_, window, cx| {
+                                                commit_reject(window, cx)
+                                            }),
                                     )
                                     .child(
                                         Button::new((self.id.clone(), "btn-panel-accept"))
                                             .label(self.labels.accept_all.clone())
                                             .size(ButtonSize::Sm)
                                             .variant(ButtonVariant::Secondary)
-                                            .on_click(move |_, window, cx| commit_accept(window, cx)),
+                                            .on_click(move |_, window, cx| {
+                                                commit_accept(window, cx)
+                                            }),
                                     ),
                             )
                             .child(

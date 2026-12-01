@@ -560,10 +560,7 @@ fn paint_outline_polygon(
         (outline[0].0 + outline[1].0) * 0.5,
         (outline[0].1 + outline[1].1) * 0.5,
     );
-    builder.move_to(point(
-        px(ox + mid0.0 * scale_x),
-        px(oy + mid0.1 * scale_y),
-    ));
+    builder.move_to(point(px(ox + mid0.0 * scale_x), px(oy + mid0.1 * scale_y)));
     for i in 1..=n {
         let p0 = outline[i % n];
         let p1 = outline[(i + 1) % n];

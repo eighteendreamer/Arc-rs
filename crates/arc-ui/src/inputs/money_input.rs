@@ -871,7 +871,7 @@ impl RenderOnce for MoneyInput {
         let menu_open = snap.menu_open && !self.disabled;
 
         let display_draft = if info.digits > 0 && snap.source != MoneyChangeSource::Type {
-            let zero_frac = format!(".{}", "0".repeat(info.digits as usize));
+            let zero_frac = format!(".{}", "0".repeat(info.digits));
             if let Some(int_only) = snap.draft.strip_suffix(&zero_frac)
                 && !int_only.is_empty()
             {

@@ -287,23 +287,26 @@ impl RenderOnce for EmptyState {
             .flex()
             .items_center()
             .justify_center()
-            .when_some(prev_icon.filter(|_| old_icon_alpha > 0.01), |el, prev_ic| {
-                el.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .opacity(old_icon_alpha)
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(
-                            svg()
-                                .path(prev_ic.path())
-                                .size(px(22.0))
-                                .text_color(colors.text_secondary),
-                        ),
-                )
-            })
+            .when_some(
+                prev_icon.filter(|_| old_icon_alpha > 0.01),
+                |el, prev_ic| {
+                    el.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .opacity(old_icon_alpha)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(
+                                svg()
+                                    .path(prev_ic.path())
+                                    .size(px(22.0))
+                                    .text_color(colors.text_secondary),
+                            ),
+                    )
+                },
+            )
             .child(
                 div()
                     .opacity(new_icon_alpha)
@@ -383,10 +386,11 @@ impl RenderOnce for EmptyState {
                 }
             });
 
-        if let Some(h) = animated_copy_h {
-            if copy_recently_changed && (h - target_copy_h).abs() > 0.5 {
-                copy_frame = copy_frame.h(px(h.max(10.0))).overflow_hidden();
-            }
+        if let Some(h) = animated_copy_h
+            && copy_recently_changed
+            && (h - target_copy_h).abs() > 0.5
+        {
+            copy_frame = copy_frame.h(px(h.max(10.0))).overflow_hidden();
         }
 
         let action_el = self.action.map(|act| {

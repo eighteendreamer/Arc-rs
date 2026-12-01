@@ -7,6 +7,7 @@ fn main() {
     println!("cargo:rerun-if-changed=../../apps/arc-gallery/assets/arc-rs-logo.ico");
     println!("cargo:rerun-if-changed=../../target/release/arc-gallery.exe");
     println!("cargo:rerun-if-changed=../../LICENSE");
+    println!("cargo:rerun-if-changed=../../THIRD_PARTY_NOTICES.md");
     println!("cargo:rerun-if-changed=../../README.md");
     println!("cargo:rerun-if-changed=../../README.zh-CN.md");
 

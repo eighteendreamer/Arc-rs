@@ -5,7 +5,9 @@ use arc_tokens::{ActiveArcLocale as _, Locale, Spacing};
 use arc_ui::{
     Badge, BadgeTone, Button, ButtonSize, ButtonVariant, ReorderableItem, ReorderableList,
 };
-use gpui_kit::{Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px};
+use gpui_kit::{
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
+};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
 
@@ -81,15 +83,13 @@ ReorderableList::new("pipeline-steps", items)
             ),
         },
     ],
-    keyboard: &[
-        KeyBindingDoc {
-            key: "ArrowUp / ArrowDown",
-            action: Bilingual::new(
-                "将当前聚焦条目向上或向下移动一位，并同步播放短暂抬升与序号滚动动画。",
-                "Moves the focused row up or down by one slot with a brief lift pulse and directional rank roll.",
-            ),
-        },
-    ],
+    keyboard: &[KeyBindingDoc {
+        key: "ArrowUp / ArrowDown",
+        action: Bilingual::new(
+            "将当前聚焦条目向上或向下移动一位，并同步播放短暂抬升与序号滚动动画。",
+            "Moves the focused row up or down by one slot with a brief lift pulse and directional rank roll.",
+        ),
+    }],
     accessibility: &[
         Bilingual::new(
             "容器使用 `Role::List`，每行暴露 `Role::ListItem`，不依赖鼠标也能通过方向键完成全部重排操作。",
@@ -187,7 +187,11 @@ impl Render for ReorderableListStory {
         let e_reset = cx.entity().clone();
 
         let list = ReorderableList::new("reorderable-list-preview", items)
-            .label(if is_zh { "发布流水线顺序" } else { "Release pipeline order" })
+            .label(if is_zh {
+                "发布流水线顺序"
+            } else {
+                "Release pipeline order"
+            })
             .on_reorder(move |next, _, cx| {
                 let ids: Vec<SharedString> = next.iter().map(|it| it.id.clone()).collect();
                 e_reorder.update(cx, |this, cx| {
@@ -220,7 +224,11 @@ impl Render for ReorderableListStory {
                     .gap(Spacing::S2)
                     .child(
                         Button::new("rl-reset-order")
-                            .label(if is_zh { "恢复初始顺序" } else { "Reset order" })
+                            .label(if is_zh {
+                                "恢复初始顺序"
+                            } else {
+                                "Reset order"
+                            })
                             .variant(ButtonVariant::Secondary)
                             .size(ButtonSize::Sm)
                             .on_click(move |_, _, cx| {

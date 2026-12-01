@@ -22,12 +22,8 @@ use arc_tokens::{ActiveArcTheme as _, Radii, Shadows, Spacing, Typography, oklab
 use gpui_kit::{
     AnyElement, App, Bounds, ElementId, FocusHandle, IntoElement, KeyDownEvent, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderOnce, Role,
-    SharedString, Styled, Window,
-    assets::IconName,
-    base::StyledExt as _,
-    canvas, deferred, div, point,
-    prelude::*,
-    px, size, svg,
+    SharedString, Styled, Window, assets::IconName, base::StyledExt as _, canvas, deferred, div,
+    point, prelude::*, px, size, svg,
 };
 
 type ActionCallback = Rc<dyn Fn(&(), &mut Window, &mut App)>;
@@ -61,12 +57,7 @@ pub fn swipe_full_threshold(open_width: f64, row_width: f64) -> f64 {
 
 /// Constrains raw horizontal displacement `raw_x` given the side's action count, `full_swipe`, and `row_width`.
 #[inline]
-pub fn swipe_constrain_x(
-    raw_x: f64,
-    action_count: usize,
-    full_swipe: bool,
-    row_width: f64,
-) -> f64 {
+pub fn swipe_constrain_x(raw_x: f64, action_count: usize, full_swipe: bool, row_width: f64) -> f64 {
     if raw_x == 0.0 {
         return 0.0;
     }
@@ -774,10 +765,10 @@ impl RenderOnce for SwipeActions {
                                     st.menu_row_id = None;
                                 } else {
                                     st.menu_row_id = Some(more_row_id_click.clone());
-                                    if let Some(open_id) = st.open_row_id.take() {
-                                        if let Some(rt) = st.rows.get_mut(&open_id) {
-                                            rt.settle_to(0.0, 0.0, red);
-                                        }
+                                    if let Some(open_id) = st.open_row_id.take()
+                                        && let Some(rt) = st.rows.get_mut(&open_id)
+                                    {
+                                        rt.settle_to(0.0, 0.0, red);
                                     }
                                 }
                             }
@@ -978,31 +969,34 @@ impl RenderOnce for SwipeActions {
                         window.refresh();
                     }
                 })
-                .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, window, cx| {
-                    let now = motion_now(cx);
-                    let red = is_reduced_motion(cx);
-                    let mut st = down_state.borrow_mut();
-                    st.menu_row_id = None;
-                    // Close any other open row when touching this row
-                    if let Some(prev_open) = st.open_row_id.clone() {
-                        if prev_open != down_row_id {
+                .on_mouse_down(
+                    MouseButton::Left,
+                    move |event: &MouseDownEvent, window, cx| {
+                        let now = motion_now(cx);
+                        let red = is_reduced_motion(cx);
+                        let mut st = down_state.borrow_mut();
+                        st.menu_row_id = None;
+                        // Close any other open row when touching this row
+                        if let Some(prev_open) = st.open_row_id.clone()
+                            && prev_open != down_row_id
+                        {
                             if let Some(other_rt) = st.rows.get_mut(&prev_open) {
                                 other_rt.settle_to(0.0, 0.0, red);
                             }
                             st.open_row_id = None;
                         }
-                    }
-                    if let Some(rt) = st.rows.get_mut(&down_row_id) {
-                        rt.swallow_click = false;
-                        rt.drag = Some(DragSession::new(
-                            f64::from(event.position.x),
-                            f64::from(event.position.y),
-                            rt.x_current,
-                            now,
-                        ));
-                    }
-                    window.refresh();
-                })
+                        if let Some(rt) = st.rows.get_mut(&down_row_id) {
+                            rt.swallow_click = false;
+                            rt.drag = Some(DragSession::new(
+                                f64::from(event.position.x),
+                                f64::from(event.position.y),
+                                rt.x_current,
+                                now,
+                            ));
+                        }
+                        window.refresh();
+                    },
+                )
                 .on_mouse_move(move |event: &MouseMoveEvent, window, cx| {
                     if event.pressed_button != Some(MouseButton::Left) {
                         return;
@@ -1083,98 +1077,102 @@ impl RenderOnce for SwipeActions {
                     }
                     window.refresh();
                 })
-                .on_mouse_up(MouseButton::Left, move |event: &MouseUpEvent, window, cx| {
-                    let now = motion_now(cx);
-                    let red = is_reduced_motion(cx);
-                    let client_x = f64::from(event.position.x);
+                .on_mouse_up(
+                    MouseButton::Left,
+                    move |event: &MouseUpEvent, window, cx| {
+                        let now = motion_now(cx);
+                        let red = is_reduced_motion(cx);
+                        let client_x = f64::from(event.position.x);
 
-                    let mut committed_cb: Option<ActionCallback> = None;
-                    {
-                        let mut st = up_state.borrow_mut();
-                        let mut next_open_id = st.open_row_id.clone();
+                        let mut committed_cb: Option<ActionCallback> = None;
+                        {
+                            let mut st = up_state.borrow_mut();
+                            let mut next_open_id = st.open_row_id.clone();
 
-                        if let Some(rt) = st.rows.get_mut(&up_row_id) {
-                            let row_w = rt.row_width();
-                            if let Some(mut drag) = rt.drag.take() {
-                                if drag.locked_x {
-                                    rt.swallow_click = true;
-                                    drag.push_sample(now, client_x);
-                                    let velocity = drag.velocity_px_per_sec();
-                                    let value = rt.x_current;
+                            if let Some(rt) = st.rows.get_mut(&up_row_id) {
+                                let row_w = rt.row_width();
+                                if let Some(mut drag) = rt.drag.take() {
+                                    if drag.locked_x {
+                                        rt.swallow_click = true;
+                                        drag.push_sample(now, client_x);
+                                        let velocity = drag.velocity_px_per_sec();
+                                        let value = rt.x_current;
 
-                                    if let Some(side) = SwipeSide::from_offset(value) {
-                                        let actions = match side {
-                                            SwipeSide::Leading => up_leading.as_slice(),
-                                            SwipeSide::Trailing => up_trailing.as_slice(),
-                                        };
-                                        let count = actions.len();
-                                        if count == 0 {
+                                        if let Some(side) = SwipeSide::from_offset(value) {
+                                            let actions = match side {
+                                                SwipeSide::Leading => up_leading.as_slice(),
+                                                SwipeSide::Trailing => up_trailing.as_slice(),
+                                            };
+                                            let count = actions.len();
+                                            if count == 0 {
+                                                rt.settle_to(0.0, velocity, red);
+                                                if next_open_id.as_ref() == Some(&up_row_id) {
+                                                    next_open_id = None;
+                                                }
+                                            } else {
+                                                let direction = side.direction();
+                                                let distance = value.abs();
+                                                let outward = velocity * direction;
+                                                let open_w = count as f64 * SWIPE_ACTION_WIDTH_PX;
+                                                let projected =
+                                                    distance + outward * SWIPE_PROJECTION_SECS;
+                                                let limit = swipe_full_threshold(open_w, row_w);
+                                                let flung = distance > open_w
+                                                    && outward > SWIPE_FLICK_VELOCITY
+                                                    && projected > limit;
+                                                let can_commit = full_swipe && count > 0;
+
+                                                if can_commit
+                                                    && ((rt.armed
+                                                        && outward > -SWIPE_FLICK_VELOCITY)
+                                                        || flung)
+                                                {
+                                                    let outermost = match side {
+                                                        SwipeSide::Leading => 0,
+                                                        SwipeSide::Trailing => count - 1,
+                                                    };
+                                                    rt.covering = Some((side, outermost));
+                                                    committed_cb =
+                                                        actions[outermost].on_select.clone();
+                                                    rt.settle_to(0.0, velocity, red);
+                                                    if next_open_id.as_ref() == Some(&up_row_id) {
+                                                        next_open_id = None;
+                                                    }
+                                                } else if projected > open_w * 0.5 {
+                                                    rt.settle_to(direction * open_w, velocity, red);
+                                                    next_open_id = Some(up_row_id.clone());
+                                                } else {
+                                                    rt.settle_to(0.0, velocity, red);
+                                                    if next_open_id.as_ref() == Some(&up_row_id) {
+                                                        next_open_id = None;
+                                                    }
+                                                }
+                                            }
+                                        } else {
                                             rt.settle_to(0.0, velocity, red);
                                             if next_open_id.as_ref() == Some(&up_row_id) {
                                                 next_open_id = None;
                                             }
-                                        } else {
-                                            let direction = side.direction();
-                                            let distance = value.abs();
-                                            let outward = velocity * direction;
-                                            let open_w = count as f64 * SWIPE_ACTION_WIDTH_PX;
-                                            let projected =
-                                                distance + outward * SWIPE_PROJECTION_SECS;
-                                            let limit = swipe_full_threshold(open_w, row_w);
-                                            let flung = distance > open_w
-                                                && outward > SWIPE_FLICK_VELOCITY
-                                                && projected > limit;
-                                            let can_commit = full_swipe && count > 0;
-
-                                            if can_commit
-                                                && ((rt.armed && outward > -SWIPE_FLICK_VELOCITY)
-                                                    || flung)
-                                            {
-                                                let outermost = match side {
-                                                    SwipeSide::Leading => 0,
-                                                    SwipeSide::Trailing => count - 1,
-                                                };
-                                                rt.covering = Some((side, outermost));
-                                                committed_cb =
-                                                    actions[outermost].on_select.clone();
-                                                rt.settle_to(0.0, velocity, red);
-                                                if next_open_id.as_ref() == Some(&up_row_id) {
-                                                    next_open_id = None;
-                                                }
-                                            } else if projected > open_w * 0.5 {
-                                                rt.settle_to(direction * open_w, velocity, red);
-                                                next_open_id = Some(up_row_id.clone());
-                                            } else {
-                                                rt.settle_to(0.0, velocity, red);
-                                                if next_open_id.as_ref() == Some(&up_row_id) {
-                                                    next_open_id = None;
-                                                }
-                                            }
                                         }
-                                    } else {
-                                        rt.settle_to(0.0, velocity, red);
+                                    } else if !drag.locked_y && rt.x_current.abs() > 0.5 {
+                                        // A tap on an open row closes it
+                                        rt.swallow_click = true;
+                                        rt.settle_to(0.0, 0.0, red);
                                         if next_open_id.as_ref() == Some(&up_row_id) {
                                             next_open_id = None;
                                         }
                                     }
-                                } else if !drag.locked_y && rt.x_current.abs() > 0.5 {
-                                    // A tap on an open row closes it
-                                    rt.swallow_click = true;
-                                    rt.settle_to(0.0, 0.0, red);
-                                    if next_open_id.as_ref() == Some(&up_row_id) {
-                                        next_open_id = None;
-                                    }
                                 }
                             }
+                            st.open_row_id = next_open_id;
                         }
-                        st.open_row_id = next_open_id;
-                    }
 
-                    if let Some(cb) = committed_cb {
-                        cb(&(), window, cx);
-                    }
-                    window.refresh();
-                });
+                        if let Some(cb) = committed_cb {
+                            cb(&(), window, cx);
+                        }
+                        window.refresh();
+                    },
+                );
 
             rendered_rows.push(row_el.into_any_element());
         }
@@ -1234,8 +1232,7 @@ mod tests {
         assert!(label0 > 0.99 && label1 > 0.99);
 
         // When outermost action (rank 1) covers the row (cover_progress = 1.0), rank 1 stretches to full 240px
-        let (_, w0_covered, icon0_cov, _) =
-            swipe_action_layer_metrics(240.0, 0, 2, Some(1), 1.0);
+        let (_, w0_covered, icon0_cov, _) = swipe_action_layer_metrics(240.0, 0, 2, Some(1), 1.0);
         let (inset1_cov, w1_covered, icon1_cov, label1_cov) =
             swipe_action_layer_metrics(240.0, 1, 2, Some(1), 1.0);
         assert!(w0_covered.abs() < 1e-6);

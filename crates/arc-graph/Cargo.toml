@@ -14,8 +14,14 @@ categories = ["gui", "visualization"]
 [dependencies]
 gpui-kit.workspace = true
 arc-tokens.workspace = true
+arc-motion.workspace = true
 arc-flow-core.workspace = true
 arc-graph-core.workspace = true
 
 [dev-dependencies]
 gpui-kit = { version = "=0.11.0", features = ["test-support"] }
+
+[[test]]
+name = "rendering"
+path = "tests/rendering.rs"
+harness = false

@@ -216,14 +216,11 @@ impl StepperStory {
     }
 
     fn build_steps(&self, locale: arc_tokens::Locale) -> Vec<StepperStep> {
-        let mut s2 = StepperStep::new(
-            "migrations",
-            locale.text("数据库迁移", "Schema migration"),
-        )
-        .description(locale.text(
-            "零停机 DDL 预检与回滚快照",
-            "Zero-downtime DDL check & snapshot",
-        ));
+        let mut s2 = StepperStep::new("migrations", locale.text("数据库迁移", "Schema migration"))
+            .description(locale.text(
+                "零停机 DDL 预检与回滚快照",
+                "Zero-downtime DDL check & snapshot",
+            ));
         if self.simulate_error {
             s2 = s2.error(locale.text(
                 "迁移脚本 #042 外键锁等待超时（ERR_LOCK_TIMEOUT）",
@@ -233,14 +230,20 @@ impl StepperStory {
 
         vec![
             StepperStep::new("workspace", locale.text("集群配额", "Cluster quota")).description(
-                locale.text("ap-singapore · 16 vCPU 已就绪", "ap-singapore · 16 vCPU ready"),
+                locale.text(
+                    "ap-singapore · 16 vCPU 已就绪",
+                    "ap-singapore · 16 vCPU ready",
+                ),
             ),
             StepperStep::new("secrets", locale.text("密钥与证书", "Secrets & mTLS")).description(
                 locale.text("签发边缘节点 TLS 1.3 证书", "Issue edge node TLS 1.3 certs"),
             ),
             s2,
             StepperStep::new("rollout", locale.text("金丝雀放量", "Canary rollout")).description(
-                locale.text("10% -> 50% -> 100% 流量切换", "10% -> 50% -> 100% traffic shift"),
+                locale.text(
+                    "10% -> 50% -> 100% 流量切换",
+                    "10% -> 50% -> 100% traffic shift",
+                ),
             ),
         ]
     }

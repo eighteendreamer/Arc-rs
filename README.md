@@ -13,6 +13,14 @@
 
 </div>
 
+## Sponsors
+
+Thanks to the following sponsors for supporting the Arc-rs project:
+
+| Logo | Sponsor | About | Website |
+| :---: | :--- | :--- | :--- |
+| [<img src="docs/assets/sponsors/layso.webp" alt="LAYSO AI logo" width="64" height="64" />](https://layso.ai/) | **LAYSO AI** | A unified AI API gateway for chat, image, video, and audio models, with one API key and usage-based billing. | [layso.ai](https://layso.ai/) |
+
 > **TL;DR (AI & Developer Summary)**: **Arc-rs** is a native Rust desktop UI component library, physics motion engine, design token system, and node-graph workflow editor (`arc-flow`) built on **GPUI Kit (`gpui-kit = "0.11.0"`)**. It is a 1:1 behavioral, visual, and physical-motion port of the [Arc UI Library (`uiarc.dev`)](https://uiarc.dev) to GPU-accelerated native desktop applications. It currently ships **93 production-ready UI components** across P1–P5 plus a **high-performance node flow canvas (`arc-flow`)**, complete with an interactive bilingual (`zh-CN` / `en-US`) gallery (`arc-gallery`) and **329 deterministic unit & window tests**.
 
 ---
@@ -93,20 +101,37 @@ Arc-rs/
 
 ## Getting Started
 
+### v0.2.0 Release and Installation
+
+- [Windows x86_64 installer](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.2.0/arc-gallery-0.2.0-windows-x86_64-setup.exe)
+- [Windows x86_64 portable ZIP](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.2.0/arc-gallery-0.2.0-windows-x86_64-portable.zip)
+- [SHA-256 checksums](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.2.0/SHA256SUMS.txt)
+
+```bash
+# Install or upgrade to the version containing the new components
+cargo add arc-gpui@0.2.0
+# UI only, including the command palette and seven page blocks
+cargo add arc-ui@0.2.0
+# Optional standalone experimental 3D engine (not included in the facade)
+cargo add arc-graphics3d@0.2.0
+```
+
+This release includes bilingual sidebar search (Ctrl/Cmd+K), page entrance transitions, the slider track fix, knowledge graphs and the OBJ multi-mesh 3D prototype. The 3D engine uses Lambert shading and GPU readback; PBR, textures, glTF and rigid-body physics are not implemented. Physical 120Hz and cross-platform acceptance are not claimed. Prebuilt binaries currently target Windows x86_64 only; the source retains cross-platform goals.
+
 ### Installation (Single Crate)
 
 Add **`arc-gpui`** to your `Cargo.toml` to get UI components, charts, design tokens, physics motion, and the node workflow canvas in one dependency:
 
 ```toml
 [dependencies]
-arc-gpui = "0.1"
+arc-gpui = "0.2.0"
 ```
 
 If you do not need the node workflow canvas (`arc-flow`), disable default features:
 
 ```toml
 [dependencies]
-arc-gpui = { version = "0.1", default-features = false }
+arc-gpui = { version = "0.2.0", default-features = false }
 ```
 
 ### Prerequisites

@@ -28,12 +28,7 @@ use arc_tokens::{ActiveArcTheme as _, Radii, Spacing, Typography, oklab_mix};
 use gpui_kit::{
     AnyElement, App, Bounds, Corners, Edges, ElementId, FocusHandle, Hsla, IntoElement,
     KeyDownEvent, MouseButton, ParentElement, PathBuilder, RenderOnce, Role, SharedString, Styled,
-    Window,
-    assets::IconName,
-    base::StyledExt as _,
-    canvas, div, point,
-    prelude::*,
-    px, quad, svg,
+    Window, assets::IconName, base::StyledExt as _, canvas, div, point, prelude::*, px, quad, svg,
 };
 
 use crate::text::animated_counter::AnimatedCounter;
@@ -91,7 +86,10 @@ impl OnboardingStep {
 
 /// Orders `ids` according to the canonical step order in `step_ids`, deduplicating and dropping
 /// unknown IDs.
-pub fn onboarding_ordered_ids(ids: &[SharedString], step_ids: &[SharedString]) -> Vec<SharedString> {
+pub fn onboarding_ordered_ids(
+    ids: &[SharedString],
+    step_ids: &[SharedString],
+) -> Vec<SharedString> {
     let set: HashSet<&str> = ids.iter().map(SharedString::as_ref).collect();
     let mut out = Vec::new();
     for id in step_ids {
@@ -135,11 +133,7 @@ pub fn onboarding_next_expanded_id(
 /// Computes the strikethrough line progress (`0.0..=1.0`) for a step checked at `checked_at`
 /// (`80ms` delay, `320ms` `ease.enter` duration when checking).
 #[inline]
-pub fn onboarding_strike_progress(
-    is_done: bool,
-    elapsed_since_toggle: f64,
-    reduced: bool,
-) -> f32 {
+pub fn onboarding_strike_progress(is_done: bool, elapsed_since_toggle: f64, reduced: bool) -> f32 {
     if reduced {
         return if is_done { 1.0 } else { 0.0 };
     }
@@ -363,16 +357,26 @@ fn paint_progress_ring(
     }
 }
 
+struct CheckboxDiscColors {
+    border: Hsla,
+    surface: Hsla,
+    accent: Hsla,
+    tick: Hsla,
+}
+
 fn paint_checkbox_disc(
     bounds: Bounds<gpui_kit::Pixels>,
     fill_scale: f32,
     tick_draw: f32,
-    border_color: Hsla,
-    surface_color: Hsla,
-    accent_color: Hsla,
-    tick_color: Hsla,
+    colors: CheckboxDiscColors,
     window: &mut Window,
 ) {
+    let CheckboxDiscColors {
+        border: border_color,
+        surface: surface_color,
+        accent: accent_color,
+        tick: tick_color,
+    } = colors;
     let size = bounds.size.width.min(bounds.size.height);
     let radius = size * 0.5;
     window.paint_quad(quad(
@@ -442,10 +446,7 @@ impl RenderOnce for OnboardingChecklist {
 
         let step_ids: Vec<SharedString> = self.steps.iter().map(|s| s.id.clone()).collect();
         let init_done = onboarding_ordered_ids(&self.default_completed, &step_ids);
-        let init_expanded = step_ids
-            .iter()
-            .find(|id| !init_done.contains(id))
-            .cloned();
+        let init_expanded = step_ids.iter().find(|id| !init_done.contains(id)).cloned();
         let init_hidden = self.default_hidden;
 
         let state_cell = window
@@ -522,10 +523,10 @@ impl RenderOnce for OnboardingChecklist {
                 if st.complete_since.is_none() {
                     st.complete_since = Some(now);
                 }
-                if let Some(since) = st.complete_since {
-                    if now - since < 0.5 {
-                        request_anim = true;
-                    }
+                if let Some(since) = st.complete_since
+                    && now - since < 0.5
+                {
+                    request_anim = true;
                 }
             } else {
                 st.complete_since = None;
@@ -607,26 +608,22 @@ impl RenderOnce for OnboardingChecklist {
         // Header progress ring
         let track_color = colors.border;
         let fill_color = colors.accent;
-        let progress_ring = div()
-            .w(px(40.0))
-            .h(px(40.0))
-            .flex_shrink_0()
-            .child(
-                canvas(
-                    move |_, _, _| {},
-                    move |bounds, _, window, _| {
-                        paint_progress_ring(
-                            bounds,
-                            anim_ratio,
-                            ring_tick_draw,
-                            track_color,
-                            fill_color,
-                            window,
-                        );
-                    },
-                )
-                .size_full(),
-            );
+        let progress_ring = div().w(px(40.0)).h(px(40.0)).flex_shrink_0().child(
+            canvas(
+                move |_, _, _| {},
+                move |bounds, _, window, _| {
+                    paint_progress_ring(
+                        bounds,
+                        anim_ratio,
+                        ring_tick_draw,
+                        track_color,
+                        fill_color,
+                        window,
+                    );
+                },
+            )
+            .size_full(),
+        );
 
         // Count subline with AnimatedCounter
         let count_subline = div()
@@ -846,10 +843,8 @@ impl RenderOnce for OnboardingChecklist {
                             } else {
                                 ONBOARDING_SETTLE_SECS
                             };
-                            st.settle_deadlines.insert(
-                                step_id_for_toggle.clone(),
-                                (t_now, t_now + settle_delay),
-                            );
+                            st.settle_deadlines
+                                .insert(step_id_for_toggle.clone(), (t_now, t_now + settle_delay));
                         }
                         st.done.clone()
                     };
@@ -867,10 +862,12 @@ impl RenderOnce for OnboardingChecklist {
                                     bounds,
                                     check_fill,
                                     check_tick,
-                                    disc_border,
-                                    disc_surface,
-                                    disc_accent,
-                                    disc_tick_color,
+                                    CheckboxDiscColors {
+                                        border: disc_border,
+                                        surface: disc_surface,
+                                        accent: disc_accent,
+                                        tick: disc_tick_color,
+                                    },
                                     window,
                                 );
                             },
@@ -982,10 +979,8 @@ impl RenderOnce for OnboardingChecklist {
                                         let mut st = state_for_run.borrow_mut();
                                         let mut next_done = st.done.clone();
                                         next_done.push(step_id_for_run.clone());
-                                        st.done = onboarding_ordered_ids(
-                                            &next_done,
-                                            &all_ids_for_run,
-                                        );
+                                        st.done =
+                                            onboarding_ordered_ids(&next_done, &all_ids_for_run);
                                         st.pending.remove(&step_id_for_run);
                                         st.errors.remove(&step_id_for_run);
                                         let settle_delay = if red_now {
@@ -1022,10 +1017,17 @@ impl RenderOnce for OnboardingChecklist {
                 });
 
                 let panel_heights_ref = snapshot.measured_panel_heights.clone();
-                let default_panel_h = 28.0
-                    + if step.description.is_some() { 38.0 } else { 0.0 }
-                    + if step_err.is_some() { 26.0 } else { 0.0 }
-                    + if step.action_label.is_some() { 44.0 } else { 0.0 };
+                let default_panel_h =
+                    28.0 + if step.description.is_some() {
+                        38.0
+                    } else {
+                        0.0
+                    } + if step_err.is_some() { 26.0 } else { 0.0 }
+                        + if step.action_label.is_some() {
+                            44.0
+                        } else {
+                            0.0
+                        };
                 let natural_panel_h = panel_heights_ref
                     .borrow()
                     .get(&step_id)
@@ -1077,7 +1079,9 @@ impl RenderOnce for OnboardingChecklist {
                         }
                         if max_y > min_y {
                             let h = (max_y - min_y) + 14.0;
-                            measure_panel_ref.borrow_mut().insert(measure_panel_id.clone(), h);
+                            measure_panel_ref
+                                .borrow_mut()
+                                .insert(measure_panel_id.clone(), h);
                         }
                     });
 
@@ -1214,7 +1218,11 @@ impl RenderOnce for OnboardingChecklist {
                         .text_color(colors.text_secondary),
                 );
 
-            let group_open_target = if snapshot.group_open { 1.0_f32 } else { 0.0_f32 };
+            let group_open_target = if snapshot.group_open {
+                1.0_f32
+            } else {
+                0.0_f32
+            };
             let group_prog = if reduced {
                 group_open_target
             } else {
@@ -1289,10 +1297,12 @@ impl RenderOnce for OnboardingChecklist {
                                                         bounds,
                                                         1.0,
                                                         1.0,
-                                                        disc_border,
-                                                        disc_surface,
-                                                        disc_accent,
-                                                        disc_tick,
+                                                        CheckboxDiscColors {
+                                                            border: disc_border,
+                                                            surface: disc_surface,
+                                                            accent: disc_accent,
+                                                            tick: disc_tick,
+                                                        },
                                                         window,
                                                     );
                                                 },
@@ -1483,12 +1493,8 @@ mod tests {
 
     #[test]
     fn onboarding_ordered_and_next_expanded_wrap_correctly() {
-        let step_ids: Vec<SharedString> = vec![
-            "domain".into(),
-            "dns".into(),
-            "ssl".into(),
-            "invite".into(),
-        ];
+        let step_ids: Vec<SharedString> =
+            vec!["domain".into(), "dns".into(), "ssl".into(), "invite".into()];
         let done: Vec<SharedString> = vec!["ssl".into(), "domain".into()];
         let ordered = onboarding_ordered_ids(&done, &step_ids);
         assert_eq!(
@@ -1499,10 +1505,8 @@ mod tests {
         let next = onboarding_next_expanded_id(&step_ids, &ordered, Some("ssl"), "ssl");
         assert_eq!(next, Some("invite".into()));
 
-        let done_three: Vec<SharedString> =
-            vec!["domain".into(), "ssl".into(), "invite".into()];
-        let wrapped =
-            onboarding_next_expanded_id(&step_ids, &done_three, Some("invite"), "invite");
+        let done_three: Vec<SharedString> = vec!["domain".into(), "ssl".into(), "invite".into()];
+        let wrapped = onboarding_next_expanded_id(&step_ids, &done_three, Some("invite"), "invite");
         assert_eq!(wrapped, Some("dns".into()));
     }
 

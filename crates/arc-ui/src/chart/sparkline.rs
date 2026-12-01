@@ -34,7 +34,13 @@ pub fn sparkline_curve(data: &[f64]) -> Vec<(f64, f64)> {
     let span = max - min;
     let norm: Vec<f64> = safe
         .iter()
-        .map(|&v| if span.abs() > 1e-12 { (v - min) / span } else { 0.5 })
+        .map(|&v| {
+            if span.abs() > 1e-12 {
+                (v - min) / span
+            } else {
+                0.5
+            }
+        })
         .collect();
     sample_monotone_curve(&norm, true, 128)
 }
@@ -126,10 +132,7 @@ impl Sparkline {
         self
     }
 
-    pub fn format_value(
-        mut self,
-        f: impl Fn(f64, usize) -> SharedString + 'static,
-    ) -> Self {
+    pub fn format_value(mut self, f: impl Fn(f64, usize) -> SharedString + 'static) -> Self {
         self.format_value = Some(Rc::new(f));
         self
     }
@@ -266,7 +269,8 @@ impl RenderOnce for Sparkline {
                     return;
                 }
                 let inner_h = (h - SPARKLINE_INSET_PX * 2.0).max(4.0);
-                let to_y = |yn: f64| -> f32 { top + SPARKLINE_INSET_PX + (1.0 - yn as f32) * inner_h };
+                let to_y =
+                    |yn: f64| -> f32 { top + SPARKLINE_INSET_PX + (1.0 - yn as f32) * inner_h };
 
                 let pts: Vec<Point<Pixels>> = curve
                     .iter()
@@ -274,10 +278,9 @@ impl RenderOnce for Sparkline {
                     .collect();
 
                 let drawn_pts = slice_polyline_by_progress(&pts, draw_progress);
-                if show_area {
-                    if let Some(area_path) = build_area_fill(&drawn_pts, px(top + h - 0.5)) {
-                        window.paint_path(area_path, area_color);
-                    }
+                if show_area && let Some(area_path) = build_area_fill(&drawn_pts, px(top + h - 0.5))
+                {
+                    window.paint_path(area_path, area_color);
                 }
 
                 // Subtle baseline
@@ -341,7 +344,10 @@ impl RenderOnce for Sparkline {
         .h(px(plot_height));
 
         let mut plot_wrap = div()
-            .id(SharedString::from(format!("arc-sparkline-plot-{:?}", self.id)))
+            .id(SharedString::from(format!(
+                "arc-sparkline-plot-{:?}",
+                self.id
+            )))
             .w_full()
             .min_w(px(plot_width))
             .h(px(plot_height))
@@ -353,16 +359,20 @@ impl RenderOnce for Sparkline {
                 .track_focus(&focus_handle)
                 .role(Role::Slider)
                 .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, move |ev: &MouseDownEvent, window, _cx| {
-                    let bounds = st_down.borrow().plot_bounds;
-                    if let Some(b) = bounds {
-                        let x: f32 = ev.position.x.into();
-                        let left: f32 = b.origin.x.into();
-                        let w: f32 = b.size.width.into();
-                        st_down.borrow_mut().active = Some(sparkline_index_at(x, left, w, count));
-                        window.refresh();
-                    }
-                })
+                .on_mouse_down(
+                    MouseButton::Left,
+                    move |ev: &MouseDownEvent, window, _cx| {
+                        let bounds = st_down.borrow().plot_bounds;
+                        if let Some(b) = bounds {
+                            let x: f32 = ev.position.x.into();
+                            let left: f32 = b.origin.x.into();
+                            let w: f32 = b.size.width.into();
+                            st_down.borrow_mut().active =
+                                Some(sparkline_index_at(x, left, w, count));
+                            window.refresh();
+                        }
+                    },
+                )
                 .on_mouse_move(move |ev: &MouseMoveEvent, window, _cx| {
                     let bounds = st_move.borrow().plot_bounds;
                     if let Some(b) = bounds {
@@ -483,7 +493,11 @@ mod tests {
     fn sparkline_curve_and_pointer_mapping() {
         let curve = sparkline_curve(&[12.0, 24.0, 18.0, 36.0]);
         assert!(curve.len() >= 4);
-        assert!(curve.iter().all(|&(x, y)| (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y)));
+        assert!(
+            curve
+                .iter()
+                .all(|&(x, y)| (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y))
+        );
         assert_eq!(sparkline_index_at(0.0, 0.0, 100.0, 5), 0);
         assert_eq!(sparkline_index_at(50.0, 0.0, 100.0, 5), 2);
         assert_eq!(sparkline_index_at(120.0, 0.0, 100.0, 5), 4);

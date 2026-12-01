@@ -531,10 +531,8 @@ impl RenderOnce for BrushChart {
                             ],
                             1.0,
                         ) {
-                            window.paint_path(
-                                p,
-                                oklab_mix(colors.foreground, colors.surface, 0.25),
-                            );
+                            window
+                                .paint_path(p, oklab_mix(colors.foreground, colors.surface, 0.25));
                         }
                         if let Some(dot) = build_circle_fill(ex, oy + PLOT_TOP - 8.0, 3.0, 12) {
                             window.paint_path(dot, accent);
@@ -606,27 +604,27 @@ impl RenderOnce for BrushChart {
                 }
 
                 // Active crosshair + dot
-                if let Some(idx) = active_idx {
-                    if let Some(d) = paint_data.get(idx) {
-                        let s_val = paint_smooth.get(idx).map(|p| p.value).unwrap_or(d.value);
-                        let blend_v = s_val + (d.value - s_val) * detail as f64;
-                        let cx_px = to_x(d.timestamp_ms);
-                        let cy_px = to_y(blend_v);
-                        if let Some(ch) = build_polyline_stroke(
-                            &[
-                                point(px(cx_px), px(oy + PLOT_TOP - 8.0)),
-                                point(px(cx_px), px(oy + h)),
-                            ],
-                            1.0,
-                        ) {
-                            window.paint_path(ch, crosshair_color);
-                        }
-                        if let Some(outer) = build_circle_fill(cx_px, cy_px, 5.0, 16) {
-                            window.paint_path(outer, colors.surface);
-                        }
-                        if let Some(inner) = build_circle_fill(cx_px, cy_px, 3.5, 16) {
-                            window.paint_path(inner, accent);
-                        }
+                if let Some(idx) = active_idx
+                    && let Some(d) = paint_data.get(idx)
+                {
+                    let s_val = paint_smooth.get(idx).map(|p| p.value).unwrap_or(d.value);
+                    let blend_v = s_val + (d.value - s_val) * detail as f64;
+                    let cx_px = to_x(d.timestamp_ms);
+                    let cy_px = to_y(blend_v);
+                    if let Some(ch) = build_polyline_stroke(
+                        &[
+                            point(px(cx_px), px(oy + PLOT_TOP - 8.0)),
+                            point(px(cx_px), px(oy + h)),
+                        ],
+                        1.0,
+                    ) {
+                        window.paint_path(ch, crosshair_color);
+                    }
+                    if let Some(outer) = build_circle_fill(cx_px, cy_px, 5.0, 16) {
+                        window.paint_path(outer, colors.surface);
+                    }
+                    if let Some(inner) = build_circle_fill(cx_px, cy_px, 3.5, 16) {
+                        window.paint_path(inner, accent);
                     }
                 }
             },
@@ -661,79 +659,79 @@ impl RenderOnce for BrushChart {
         let tooltip_el = active_idx
             .and_then(|idx| self.data.get(idx).map(|d| (idx, d)))
             .map(|(idx, d)| {
-            let x_px = (((d.timestamp_ms - start) / span) as f32) * plot_w;
-            let tip_w = 184.0f32;
-            let left = if x_px + 14.0 + tip_w <= plot_w {
-                x_px + 14.0
-            } else {
-                (x_px - 14.0 - tip_w).max(4.0)
-            };
-            let prev = idx.checked_sub(7).and_then(|pi| self.data.get(pi));
-            let pct_change = prev.and_then(|p| {
-                if p.value.abs() > 1e-6 {
-                    Some((d.value - p.value) / p.value * 100.0)
+                let x_px = (((d.timestamp_ms - start) / span) as f32) * plot_w;
+                let tip_w = 184.0f32;
+                let left = if x_px + 14.0 + tip_w <= plot_w {
+                    x_px + 14.0
                 } else {
-                    None
-                }
-            });
-            let ev_at = self
-                .annotations
-                .iter()
-                .find(|ev| (ev.timestamp_ms - d.timestamp_ms).abs() < DAY_MS * 0.5);
+                    (x_px - 14.0 - tip_w).max(4.0)
+                };
+                let prev = idx.checked_sub(7).and_then(|pi| self.data.get(pi));
+                let pct_change = prev.and_then(|p| {
+                    if p.value.abs() > 1e-6 {
+                        Some((d.value - p.value) / p.value * 100.0)
+                    } else {
+                        None
+                    }
+                });
+                let ev_at = self
+                    .annotations
+                    .iter()
+                    .find(|ev| (ev.timestamp_ms - d.timestamp_ms).abs() < DAY_MS * 0.5);
 
-            div()
-                .absolute()
-                .left(px(left))
-                .top(px(PLOT_TOP + 6.0))
-                .w(px(tip_w))
-                .p(Spacing::S2)
-                .rounded(Radii::CONTROL)
-                .bg(colors.surface_raised)
-                .border_1()
-                .border_color(colors.border)
-                .flex()
-                .flex_col()
-                .gap(px(2.0))
-                .child(
-                    div()
-                        .text_size(Typography::TEXT_XS)
-                        .text_color(colors.text_muted)
-                        .child(format_utc_date(d.timestamp_ms, true)),
-                )
-                .child(
-                    div()
-                        .text_size(Typography::TEXT_SM)
-                        .font_semibold()
-                        .text_color(colors.foreground)
-                        .child(self.format_val(d.value)),
-                )
-                .when_some(pct_change, |this, pct| {
-                    let sign = if pct >= 0.0 { "+" } else { "−" };
-                    this.child(
+                div()
+                    .absolute()
+                    .left(px(left))
+                    .top(px(PLOT_TOP + 6.0))
+                    .w(px(tip_w))
+                    .p(Spacing::S2)
+                    .rounded(Radii::CONTROL)
+                    .bg(colors.surface_raised)
+                    .border_1()
+                    .border_color(colors.border)
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.0))
+                    .child(
                         div()
                             .text_size(Typography::TEXT_XS)
-                            .text_color(colors.text_secondary)
-                            .child(format!("{sign}{:.1}% vs 7d ago", pct.abs())),
+                            .text_color(colors.text_muted)
+                            .child(format_utc_date(d.timestamp_ms, true)),
                     )
-                })
-                .when_some(ev_at, |this, ev| {
-                    this.child(
+                    .child(
                         div()
-                            .pt(px(2.0))
-                            .flex()
-                            .items_center()
-                            .gap(px(5.0))
-                            .child(div().size(px(6.0)).rounded(Radii::PILL).bg(accent))
-                            .child(
-                                div()
-                                    .text_size(Typography::TEXT_XS)
-                                    .font_medium()
-                                    .text_color(colors.foreground)
-                                    .child(ev.label.clone()),
-                            ),
+                            .text_size(Typography::TEXT_SM)
+                            .font_semibold()
+                            .text_color(colors.foreground)
+                            .child(self.format_val(d.value)),
                     )
-                })
-        });
+                    .when_some(pct_change, |this, pct| {
+                        let sign = if pct >= 0.0 { "+" } else { "−" };
+                        this.child(
+                            div()
+                                .text_size(Typography::TEXT_XS)
+                                .text_color(colors.text_secondary)
+                                .child(format!("{sign}{:.1}% vs 7d ago", pct.abs())),
+                        )
+                    })
+                    .when_some(ev_at, |this, ev| {
+                        this.child(
+                            div()
+                                .pt(px(2.0))
+                                .flex()
+                                .items_center()
+                                .gap(px(5.0))
+                                .child(div().size(px(6.0)).rounded(Radii::PILL).bg(accent))
+                                .child(
+                                    div()
+                                        .text_size(Typography::TEXT_XS)
+                                        .font_medium()
+                                        .text_color(colors.foreground)
+                                        .child(ev.label.clone()),
+                                ),
+                        )
+                    })
+            });
 
         let mut main_plot = div()
             .id(ElementId::NamedChild(self.id.clone().into(), "plot".into()))
@@ -948,10 +946,7 @@ impl RenderOnce for BrushChart {
                 if ov_smooth.len() < 2 {
                     return;
                 }
-                let max_v = ov_smooth
-                    .iter()
-                    .map(|p| p.value)
-                    .fold(1.0f64, f64::max);
+                let max_v = ov_smooth.iter().map(|p| p.value).fold(1.0f64, f64::max);
                 let to_ox = |t: f64| ox + (((t - whole.0) / whole_span) as f32) * w;
                 let to_oy = |v: f64| oy + 4.0 + (1.0 - (v / max_v) as f32) * (h - 6.0);
 
@@ -1012,7 +1007,10 @@ impl RenderOnce for BrushChart {
             ..colors.surface_muted
         };
         let strip_box = div()
-            .id(ElementId::NamedChild(self.id.clone().into(), "strip".into()))
+            .id(ElementId::NamedChild(
+                self.id.clone().into(),
+                "strip".into(),
+            ))
             .relative()
             .w_full()
             .h(px(ov_h))
@@ -1022,50 +1020,54 @@ impl RenderOnce for BrushChart {
             .bg(colors.surface_muted)
             .overflow_hidden()
             .cursor_grab()
-            .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, window, cx| {
-                if empty {
-                    return;
-                }
-                if event.click_count >= 2 {
+            .on_mouse_down(
+                MouseButton::Left,
+                move |event: &MouseDownEvent, window, cx| {
+                    if empty {
+                        return;
+                    }
+                    if event.click_count >= 2 {
+                        state_s_down.update(cx, |st, _| {
+                            st.drag = None;
+                            st.target_view = whole;
+                        });
+                        window.refresh();
+                        return;
+                    }
+                    let fh = state_s_down.read(cx).focus_handle.clone();
+                    window.focus(&fh, cx);
                     state_s_down.update(cx, |st, _| {
-                        st.drag = None;
-                        st.target_view = whole;
+                        if let Some(bounds) = st.strip_bounds {
+                            let w = f32::from(bounds.size.width).max(1.0);
+                            let local_x = (f32::from(event.position.x)
+                                - f32::from(bounds.origin.x))
+                            .clamp(0.0, w);
+                            let cur_wx0 = (((st.view.0 - whole.0) / whole_span) as f32) * w;
+                            let cur_wx1 = (((st.view.1 - whole.0) / whole_span) as f32) * w;
+                            let mode = if (local_x - cur_wx0).abs() <= GRIP_HIT
+                                && local_x <= (cur_wx0 + cur_wx1) * 0.5
+                            {
+                                DragMode::Start
+                            } else if (local_x - cur_wx1).abs() <= GRIP_HIT {
+                                DragMode::End
+                            } else if local_x > cur_wx0 && local_x < cur_wx1 {
+                                DragMode::Pan
+                            } else {
+                                DragMode::New
+                            };
+                            let anchor_t = whole.0 + (local_x / w) as f64 * whole_span;
+                            st.drag = Some(StripDrag {
+                                mode,
+                                anchor_t,
+                                from: st.view,
+                                moved: false,
+                                start_x: f32::from(event.position.x),
+                            });
+                        }
                     });
                     window.refresh();
-                    return;
-                }
-                let fh = state_s_down.read(cx).focus_handle.clone();
-                window.focus(&fh, cx);
-                state_s_down.update(cx, |st, _| {
-                    if let Some(bounds) = st.strip_bounds {
-                        let w = f32::from(bounds.size.width).max(1.0);
-                        let local_x = (f32::from(event.position.x) - f32::from(bounds.origin.x))
-                            .clamp(0.0, w);
-                        let cur_wx0 = (((st.view.0 - whole.0) / whole_span) as f32) * w;
-                        let cur_wx1 = (((st.view.1 - whole.0) / whole_span) as f32) * w;
-                        let mode = if (local_x - cur_wx0).abs() <= GRIP_HIT
-                            && local_x <= (cur_wx0 + cur_wx1) * 0.5
-                        {
-                            DragMode::Start
-                        } else if (local_x - cur_wx1).abs() <= GRIP_HIT {
-                            DragMode::End
-                        } else if local_x > cur_wx0 && local_x < cur_wx1 {
-                            DragMode::Pan
-                        } else {
-                            DragMode::New
-                        };
-                        let anchor_t = whole.0 + (local_x / w) as f64 * whole_span;
-                        st.drag = Some(StripDrag {
-                            mode,
-                            anchor_t,
-                            from: st.view,
-                            moved: false,
-                            start_x: f32::from(event.position.x),
-                        });
-                    }
-                });
-                window.refresh();
-            })
+                },
+            )
             .on_mouse_move(move |event: &MouseMoveEvent, window, cx| {
                 let mut emitted = None;
                 state_s_move.update(cx, |st, _| {
@@ -1081,8 +1083,8 @@ impl RenderOnce for BrushChart {
                         return;
                     };
                     let w = f32::from(bounds.size.width).max(1.0);
-                    let local_x = (f32::from(event.position.x) - f32::from(bounds.origin.x))
-                        .clamp(0.0, w);
+                    let local_x =
+                        (f32::from(event.position.x) - f32::from(bounds.origin.x)).clamp(0.0, w);
                     let t = whole.0 + (local_x / w) as f64 * whole_span;
                     let shift = t - drag.anchor_t;
                     let least = min_span_drag.min(whole_span);
@@ -1125,17 +1127,18 @@ impl RenderOnce for BrushChart {
             .on_mouse_up(MouseButton::Left, move |_, window, cx| {
                 let mut recentered = None;
                 state_s_up.update(cx, |st, _| {
-                    if let Some(drag) = st.drag.take() {
-                        if !drag.moved && drag.mode == DragMode::New {
-                            let half = (st.view.1 - st.view.0) * 0.5;
-                            let next = brush_fit_range(
-                                (drag.anchor_t - half, drag.anchor_t + half),
-                                whole,
-                                min_span_drag,
-                            );
-                            st.target_view = next;
-                            recentered = Some(next);
-                        }
+                    if let Some(drag) = st.drag.take()
+                        && !drag.moved
+                        && drag.mode == DragMode::New
+                    {
+                        let half = (st.view.1 - st.view.0) * 0.5;
+                        let next = brush_fit_range(
+                            (drag.anchor_t - half, drag.anchor_t + half),
+                            whole,
+                            min_span_drag,
+                        );
+                        st.target_view = next;
+                        recentered = Some(next);
                     }
                 });
                 if let (Some(cb), Some(r)) = (&up_on_range, recentered) {
@@ -1268,11 +1271,19 @@ mod tests {
         }
 
         let whole = (base, base + 59.0 * DAY_MS);
-        let fitted = brush_fit_range((base - 10.0 * DAY_MS, base - 8.0 * DAY_MS), whole, 7.0 * DAY_MS);
+        let fitted = brush_fit_range(
+            (base - 10.0 * DAY_MS, base - 8.0 * DAY_MS),
+            whole,
+            7.0 * DAY_MS,
+        );
         assert!((fitted.0 - whole.0).abs() < 1e-6);
         assert!((fitted.1 - fitted.0 - 7.0 * DAY_MS).abs() < 1e-6);
 
-        let preserved = brush_fit_range((base - 10.0 * DAY_MS, base + 2.0 * DAY_MS), whole, 7.0 * DAY_MS);
+        let preserved = brush_fit_range(
+            (base - 10.0 * DAY_MS, base + 2.0 * DAY_MS),
+            whole,
+            7.0 * DAY_MS,
+        );
         assert!((preserved.0 - whole.0).abs() < 1e-6);
         assert!((preserved.1 - preserved.0 - 12.0 * DAY_MS).abs() < 1e-6);
 

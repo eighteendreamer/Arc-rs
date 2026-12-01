@@ -35,6 +35,12 @@ impl Radii {
     pub const SURFACE: Pixels = px(12.0);
     /// Full pill / circle radius (`9999px`).
     pub const PILL: Pixels = px(9999.0);
+
+    /// 原生 canvas 不会像 CSS 自动钳制圆角；按实际绘制尺寸解析胶囊半径。
+    /// 普通 `.rounded(Self::PILL)` 仍可保留，由样式布局层处理。
+    pub fn pill_for_size(size: gpui_kit::Size<Pixels>) -> gpui_kit::Corners<Pixels> {
+        gpui_kit::Corners::all(Self::PILL.min(size.width.min(size.height).max(px(0.0)) * 0.5))
+    }
 }
 
 /// Control heights (`--control-height-*`, compact shadcn/ui-aligned scale).
@@ -69,7 +75,9 @@ impl Typography {
         }
         #[cfg(not(any(target_os = "windows", target_os = "macos")))]
         {
-            "Noto Sans"
+            // Noto Sans has no CJK coverage; the CJK-capable family ships as
+            // fonts-noto-cjk on mainstream distros and includes full Latin.
+            "Noto Sans CJK SC"
         }
     }
 
@@ -85,7 +93,7 @@ impl Typography {
         }
         #[cfg(not(any(target_os = "windows", target_os = "macos")))]
         {
-            "Noto Sans"
+            "Noto Sans CJK SC"
         }
     }
 
@@ -103,6 +111,118 @@ impl Typography {
     pub const TRACKING_BODY: f32 = -0.01;
     pub const LEADING_DISPLAY: f32 = 1.1;
     pub const LEADING_BODY: f32 = 1.4;
+}
+
+/// 命令面板的紧凑布局；结构尺寸来自 Arc command-palette.module.css。
+pub struct CommandPaletteTokens;
+
+impl CommandPaletteTokens {
+    pub const ROW: Pixels = ControlHeights::MD;
+    pub const MAX_WIDTH: Pixels = px(640.0);
+    pub const KEYCAP: Pixels = Spacing::S5;
+    pub const ICON: Pixels = Spacing::S4;
+    pub const HIGHLIGHT_ENTER: std::time::Duration = std::time::Duration::from_millis(80);
+    pub const HIGHLIGHT_EXIT: std::time::Duration = std::time::Duration::from_millis(100);
+    pub const EXIT_Y: Pixels = px(-4.0);
+    pub const HEADING: Pixels = Spacing::S6;
+    pub const MAX_RESULTS: Pixels = px(342.0);
+    pub const NARROW_WIDTH: Pixels = px(480.0);
+    pub const EMPTY_HEIGHT: Pixels = px(128.0);
+    pub const ENTER_Y: Pixels = px(6.0);
+    pub const ENTER_SCALE: f32 = 0.98;
+    pub const CLEAR_SCALE: f32 = 0.6;
+    pub const GLIDE_ROWS: usize = 6;
+}
+
+/// P7 区块结构尺寸，来自各区块 module.css；控件保持全局紧凑比例。
+pub struct BlockTokens;
+impl BlockTokens {
+    pub const NOTIFICATIONS_WIDTH: Pixels = px(424.0);
+    pub const NOTIFICATIONS_HEIGHT: Pixels = px(590.0);
+    pub const FEED_HEIGHT: Pixels = px(560.0);
+    pub const PAGE_HEIGHT: Pixels = px(640.0);
+    pub const PAGE_BODY_MIN: Pixels = px(600.0);
+    pub const STACK_BELOW: f32 = 640.0;
+    pub const CONDENSE_AT: f32 = 16.0;
+    pub const EXPAND_AT: f32 = 4.0;
+    pub const LEAD_MIN: f32 = 240.0;
+    pub const LEAD_RETURN: f32 = 272.0;
+    /// 页面头部宽度低于此值把 Follow / Share 收进溢出菜单。
+    pub const ACTIONS_COLLAPSE: f32 = 520.0;
+    /// 回到此宽度以上再展开，避免阈值处来回折叠。
+    pub const ACTIONS_RETURN: f32 = 560.0;
+    /// OTP 槽位 42×48、间距 8px，来自 otp-input.module.css。
+    pub const OTP_WIDTH: Pixels = px(42.0);
+    pub const OTP_HEIGHT: Pixels = px(48.0);
+    pub const OTP_GAP: Pixels = px(8.0);
+    pub const ROW_HEIGHT: Pixels = px(56.0);
+    pub const FEATURE_WIDTH: Pixels = px(180.0);
+    pub const DETAIL_HEIGHT: Pixels = px(160.0);
+    pub const PANEL_WIDTH: Pixels = px(480.0);
+    pub const FEED_WIDTH: Pixels = px(920.0);
+    /// changelog-feed.module.css 的行栅格与月份条结构尺寸。
+    pub const FEED_META_COL: Pixels = px(104.0);
+    pub const FEED_CHEV_COL: Pixels = px(20.0);
+    pub const FEED_ROW_GAP: Pixels = px(24.0);
+    pub const FEED_MONTH_MIN_H: Pixels = px(60.0);
+    pub const ART_WIDTH: f32 = 320.0;
+    pub const ART_HEIGHT: f32 = 216.0;
+    pub const ENTER_Y: Pixels = px(6.0);
+    pub const PRESS_SCALE: f32 = 0.97;
+    pub const EMPTY_WAITS_MS: [u64; 4] = [0, 1400, 1100, 1200];
+    /// empty-states.module.css 的分段条和文案入场尺寸。
+    pub const EMPTY_TABS_WIDTH: Pixels = px(460.0);
+    pub const EMPTY_TABS_GAP: Pixels = px(2.0);
+    pub const EMPTY_TABS_PADDING: Pixels = px(3.0);
+    pub const EMPTY_TABS_RADIUS: Pixels = px(12.0);
+    pub const EMPTY_TAB_RADIUS: Pixels = px(9.0);
+    pub const EMPTY_TAB_HEIGHT: Pixels = px(30.0);
+    pub const EMPTY_TAB_PADDING_MIN: f32 = 8.0;
+    pub const EMPTY_TAB_PADDING_MAX: f32 = 14.0;
+    pub const EMPTY_TAB_PADDING_RATIO: f32 = 0.026;
+    pub const EMPTY_TABS_COMPACT_AT: f32 = 420.0;
+    pub const EMPTY_TAB_COMPACT_PADDING: Pixels = px(6.0);
+    pub const EMPTY_COPY_ENTER_Y: f32 = 8.0;
+}
+
+/// 通知中心的结构尺寸，逐项对应 notification-center.module.css；不改全局紧凑刻度。
+pub struct NotificationTokens;
+impl NotificationTokens {
+    pub const TRIGGER: Pixels = px(42.0);
+    pub const TRIGGER_RADIUS: Pixels = px(12.0);
+    pub const BELL: Pixels = px(19.0);
+    pub const BELL_TILT_DEG: f32 = -12.0;
+    pub const BADGE: Pixels = px(20.0);
+    pub const BADGE_OFFSET: Pixels = px(-6.0);
+    pub const PANEL_RADIUS: Pixels = px(26.0);
+    pub const PANEL_GAP: Pixels = px(12.0);
+    pub const PANEL_TRAVEL: f32 = 6.0;
+    pub const NARROW: f32 = 380.0;
+    pub const HEADER_TOP: Pixels = px(23.0);
+    pub const HEADER_BOTTOM: Pixels = px(18.0);
+    pub const COUNT: Pixels = px(21.0);
+    pub const COUNT_RADIUS: Pixels = px(7.0);
+    pub const CLOSE: Pixels = px(30.0);
+    pub const TOOLBAR: Pixels = px(52.0);
+    pub const TOOLBAR_BOTTOM: Pixels = px(13.0);
+    pub const TAB: Pixels = px(31.0);
+    pub const TAB_WIDTH: Pixels = px(61.0);
+    pub const TAB_GAP: Pixels = px(3.0);
+    pub const TAB_RADIUS: Pixels = px(9.0);
+    pub const LIST_X: Pixels = px(11.0);
+    pub const LIST_TOP: Pixels = px(9.0);
+    pub const ITEM_PAD: Pixels = px(10.0);
+    pub const ITEM_RADIUS: Pixels = px(14.0);
+    pub const VISUAL: Pixels = px(36.0);
+    pub const VISUAL_GAP: Pixels = px(11.0);
+    pub const EVENT_ICON: Pixels = px(18.0);
+    pub const DETAILS_INDENT: Pixels = px(47.0);
+    pub const DOT: Pixels = px(6.0);
+    pub const ACTION: Pixels = px(30.0);
+    pub const ACTION_RADIUS: Pixels = px(10.0);
+    pub const EMPTY: Pixels = px(190.0);
+    pub const FOOTER: Pixels = px(46.0);
+    pub const FOOTER_X: Pixels = px(22.0);
 }
 
 /// Keyboard focus outline defaults from `foundation.css`.
@@ -215,5 +335,24 @@ impl Shadows {
                 inset: false,
             },
         ]
+    }
+}
+
+#[cfg(test)]
+mod radii_tests {
+    use super::*;
+
+    #[test]
+    fn canvas_pill_radius_fits_tracks_ticks_and_short_fills() {
+        for (width, height, expected) in [
+            (300.0, 6.0, 3.0),
+            (1.0, 6.0, 0.5),
+            (4.0, 4.0, 2.0),
+            (330.0, 4.5, 2.25),
+            (0.0, 6.0, 0.0),
+        ] {
+            let corners = Radii::pill_for_size(gpui_kit::size(px(width), px(height)));
+            assert_eq!(corners, gpui_kit::Corners::all(px(expected)));
+        }
     }
 }

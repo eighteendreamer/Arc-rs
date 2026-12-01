@@ -100,10 +100,7 @@ pub struct ReorderableList {
 }
 
 impl ReorderableList {
-    pub fn new(
-        id: impl Into<ElementId>,
-        items: impl IntoIterator<Item = ReorderableItem>,
-    ) -> Self {
+    pub fn new(id: impl Into<ElementId>, items: impl IntoIterator<Item = ReorderableItem>) -> Self {
         Self {
             id: id.into(),
             label: SharedString::from("Reorder items"),
@@ -164,11 +161,11 @@ impl RenderOnce for ReorderableList {
             let mut st = state_cell.borrow_mut();
             let mut need_anim = false;
             for (idx, item) in self.items.iter().enumerate() {
-                if let Some(&prev) = st.prev_indices.get(&item.id) {
-                    if prev != idx {
-                        let dir = if idx > prev { 1 } else { -1 };
-                        st.roll_dirs.insert(item.id.clone(), (dir, now));
-                    }
+                if let Some(&prev) = st.prev_indices.get(&item.id)
+                    && prev != idx
+                {
+                    let dir = if idx > prev { 1 } else { -1 };
+                    st.roll_dirs.insert(item.id.clone(), (dir, now));
                 }
                 st.prev_indices.insert(item.id.clone(), idx);
             }
@@ -233,10 +230,10 @@ impl RenderOnce for ReorderableList {
                             None
                         }
                     };
-                    if let Some(next_list) = swap_cmd {
-                        if let Some(ref cb) = cb_m {
-                            cb(&next_list, window, cx);
-                        }
+                    if let Some(next_list) = swap_cmd
+                        && let Some(ref cb) = cb_m
+                    {
+                        cb(&next_list, window, cx);
                     }
                     window.refresh();
                 });

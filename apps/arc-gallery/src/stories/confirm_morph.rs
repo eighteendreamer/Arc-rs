@@ -7,10 +7,8 @@ use arc_ui::{
     ConfirmMorphTone,
 };
 use gpui_kit::{
-    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window,
-    assets::IconName,
-    base::StyledExt as _,
-    div, px,
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, assets::IconName,
+    base::StyledExt as _, div, px,
 };
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};

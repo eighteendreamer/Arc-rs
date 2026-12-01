@@ -134,12 +134,10 @@ AnnouncementBar::new(
             "Balances the right-side controls cluster with an equal-width leading mirror spacer so messages remain optically centered.",
         ),
     ],
-    motion: &[
-        Bilingual::new(
-            "环形倒计时进度条（`r=8`，`20x20` 画布）以线性时间步进至满圆后触发下一条垂直滑入（`slide_y` 自下而上），关闭时通过 `motion.spring.smooth` 平滑淡出收起。",
-            "The `20x20` (`r=8`) progress ring advances linearly until full, triggering a vertical directional slide for the next message; dismissal collapses smoothly via `motion.spring.smooth`.",
-        ),
-    ],
+    motion: &[Bilingual::new(
+        "环形倒计时进度条（`r=8`，`20x20` 画布）以线性时间步进至满圆后触发下一条垂直滑入（`slide_y` 自下而上），关闭时通过 `motion.spring.smooth` 平滑淡出收起。",
+        "The `20x20` (`r=8`) progress ring advances linearly until full, triggering a vertical directional slide for the next message; dismissal collapses smoothly via `motion.spring.smooth`.",
+    )],
     responsive: &[Bilingual::new(
         "内容区采用 `flex_wrap` 弹性换行布局，窄视口下公告正文、倒计时与 CTA 按钮自动折行且不挤压右侧操作按钮。",
         "Message body, countdown, and CTA wrap gracefully on narrow viewports without crowding the trailing control cluster.",

@@ -103,7 +103,12 @@ pub fn ridgeline_silverman_bandwidth(stats: &RidgelineStats) -> f64 {
 }
 
 /// Sample Gaussian kernel density over `[lo, hi]` with `SAMPLES` bins.
-pub fn ridgeline_kde(stats: &RidgelineStats, lo: f64, hi: f64, bandwidth: f64) -> (Vec<f64>, Vec<f64>) {
+pub fn ridgeline_kde(
+    stats: &RidgelineStats,
+    lo: f64,
+    hi: f64,
+    bandwidth: f64,
+) -> (Vec<f64>, Vec<f64>) {
     let mut xs = Vec::with_capacity(SAMPLES);
     let mut ys = Vec::with_capacity(SAMPLES);
     let norm = 1.0 / ((stats.n.max(1) as f64) * bandwidth * TAU.sqrt());
@@ -298,7 +303,10 @@ impl RenderOnce for Ridgeline {
             .collect();
         let bws: Vec<f64> = stats_vec
             .iter()
-            .map(|st| self.bandwidth.unwrap_or_else(|| ridgeline_silverman_bandwidth(st)))
+            .map(|st| {
+                self.bandwidth
+                    .unwrap_or_else(|| ridgeline_silverman_bandwidth(st))
+            })
             .collect();
 
         let (mut lo, mut hi) = if let Some((d_lo, d_hi)) = self.domain {
@@ -363,31 +371,32 @@ impl RenderOnce for Ridgeline {
         let total_height = top_pad + self.series.len().max(1) as f32 * self.row_height + AXIS_H;
 
         let mut animating = false;
-        let (active_id, cursor_value, pointer_y, total_w, reveal_val) = state.update(cx, |st, _| {
-            let dt = st
-                .last_frame_secs
-                .map(|prev| (now - prev).clamp(0.0, 0.05) as f32)
-                .unwrap_or(0.016);
-            st.last_frame_secs = Some(now);
-            if empty || reduced {
-                st.reveal.snap(1.0);
-            } else if !st.reveal.is_settled_at(1.0, 0.002) {
-                st.reveal.step_to(1.0, 0.95, 0.0, dt);
-                animating = true;
-            }
-            let w = st
-                .plot_bounds
-                .map(|b| f32::from(b.size.width))
-                .unwrap_or(520.0)
-                .max(160.0);
-            (
-                st.active_id.clone(),
-                st.cursor_value,
-                st.pointer_y,
-                w,
-                st.reveal.value.clamp(0.0, 1.0),
-            )
-        });
+        let (active_id, cursor_value, pointer_y, total_w, reveal_val) =
+            state.update(cx, |st, _| {
+                let dt = st
+                    .last_frame_secs
+                    .map(|prev| (now - prev).clamp(0.0, 0.05) as f32)
+                    .unwrap_or(0.016);
+                st.last_frame_secs = Some(now);
+                if empty || reduced {
+                    st.reveal.snap(1.0);
+                } else if !st.reveal.is_settled_at(1.0, 0.002) {
+                    st.reveal.step_to(1.0, 0.95, 0.0, dt);
+                    animating = true;
+                }
+                let w = st
+                    .plot_bounds
+                    .map(|b| f32::from(b.size.width))
+                    .unwrap_or(520.0)
+                    .max(160.0);
+                (
+                    st.active_id.clone(),
+                    st.cursor_value,
+                    st.pointer_y,
+                    w,
+                    st.reveal.value.clamp(0.0, 1.0),
+                )
+            });
 
         if animating {
             window.request_animation_frame();
@@ -480,36 +489,37 @@ impl RenderOnce for Ridgeline {
                         .xs
                         .iter()
                         .zip(shape.ys.iter())
-                        .map(|(&xv, &yv)| {
-                            point(px(sx(xv)), px(by - (yv as f32 * lift_h * local)))
-                        })
+                        .map(|(&xv, &yv)| point(px(sx(xv)), px(by - (yv as f32 * lift_h * local))))
                         .collect();
 
                     if let Some(fill) = build_area_fill(&pts, px(by)) {
                         // Opaque surface mask underneath keeps rear ridges crisp
-                        let mask_col = oklab_mix(col, colors.surface, if is_dim { 0.16 } else { 0.55 });
+                        let mask_col =
+                            oklab_mix(col, colors.surface, if is_dim { 0.16 } else { 0.55 });
                         window.paint_path(fill, mask_col);
                     }
 
                     // Median rule
                     let mx = sx(shape.stats.median);
                     let mh = shape.height_at(shape.stats.median) as f32 * lift_h * local;
-                    if mh > 1.0 {
-                        if let Some(mp) = build_polyline_stroke(
+                    if mh > 1.0
+                        && let Some(mp) = build_polyline_stroke(
                             &[point(px(mx), px(by)), point(px(mx), px(by - mh))],
                             1.0,
-                        ) {
-                            window.paint_path(
-                                mp,
-                                Hsla {
-                                    a: if is_dim { 0.18 } else { 0.55 },
-                                    ..colors.foreground
-                                },
-                            );
-                        }
+                        )
+                    {
+                        window.paint_path(
+                            mp,
+                            Hsla {
+                                a: if is_dim { 0.18 } else { 0.55 },
+                                ..colors.foreground
+                            },
+                        );
                     }
 
-                    if let Some(stroke) = build_polyline_stroke(&pts, if is_active { 1.8 } else { 1.25 }) {
+                    if let Some(stroke) =
+                        build_polyline_stroke(&pts, if is_active { 1.8 } else { 1.25 })
+                    {
                         window.paint_path(
                             stroke,
                             Hsla {
@@ -521,48 +531,48 @@ impl RenderOnce for Ridgeline {
                 }
 
                 // Lifted active lens with Q1–Q3 interquartile band
-                if let Some(ref aid) = paint_active {
-                    if let Some(shape) = paint_shapes.iter().find(|s| &s.id == aid) {
-                        let by = base_y(shape.row) - LIFT_PX * 0.5;
-                        let col = color_for(shape.stats.median);
-                        let full_pts: Vec<_> = shape
-                            .xs
-                            .iter()
-                            .zip(shape.ys.iter())
-                            .map(|(&xv, &yv)| point(px(sx(xv)), px(by - yv as f32 * lift_h)))
-                            .collect();
-                        if let Some(fill) = build_area_fill(&full_pts, px(by)) {
-                            window.paint_path(fill, oklab_mix(col, colors.surface, 0.72));
+                if let Some(ref aid) = paint_active
+                    && let Some(shape) = paint_shapes.iter().find(|s| &s.id == aid)
+                {
+                    let by = base_y(shape.row) - LIFT_PX * 0.5;
+                    let col = color_for(shape.stats.median);
+                    let full_pts: Vec<_> = shape
+                        .xs
+                        .iter()
+                        .zip(shape.ys.iter())
+                        .map(|(&xv, &yv)| point(px(sx(xv)), px(by - yv as f32 * lift_h)))
+                        .collect();
+                    if let Some(fill) = build_area_fill(&full_pts, px(by)) {
+                        window.paint_path(fill, oklab_mix(col, colors.surface, 0.72));
+                    }
+                    // Q1–Q3 IQR highlight band
+                    let mut iqr_pts = Vec::new();
+                    iqr_pts.push(point(
+                        px(sx(shape.stats.q1)),
+                        px(by - shape.height_at(shape.stats.q1) as f32 * lift_h),
+                    ));
+                    for (&xv, &yv) in shape.xs.iter().zip(shape.ys.iter()) {
+                        if xv > shape.stats.q1 && xv < shape.stats.q3 {
+                            iqr_pts.push(point(px(sx(xv)), px(by - yv as f32 * lift_h)));
                         }
-                        // Q1–Q3 IQR highlight band
-                        let mut iqr_pts = Vec::new();
-                        iqr_pts.push(point(
-                            px(sx(shape.stats.q1)),
-                            px(by - shape.height_at(shape.stats.q1) as f32 * lift_h),
-                        ));
-                        for (&xv, &yv) in shape.xs.iter().zip(shape.ys.iter()) {
-                            if xv > shape.stats.q1 && xv < shape.stats.q3 {
-                                iqr_pts.push(point(px(sx(xv)), px(by - yv as f32 * lift_h)));
-                            }
-                        }
-                        iqr_pts.push(point(
-                            px(sx(shape.stats.q3)),
-                            px(by - shape.height_at(shape.stats.q3) as f32 * lift_h),
-                        ));
-                        if let Some(iqr_fill) = build_area_fill(&iqr_pts, px(by)) {
-                            window.paint_path(iqr_fill, oklab_mix(col, colors.surface, 0.92));
-                        }
-                        let mx = sx(shape.stats.median);
-                        let mh = shape.height_at(shape.stats.median) as f32 * lift_h;
-                        if let Some(mp) = build_polyline_stroke(
-                            &[point(px(mx), px(by)), point(px(mx), px(by - mh))],
-                            1.5,
-                        ) {
-                            window.paint_path(mp, colors.background);
-                        }
-                        if let Some(stroke) = build_polyline_stroke(&full_pts, 2.0) {
-                            window.paint_path(stroke, col);
-                        }
+                    }
+                    iqr_pts.push(point(
+                        px(sx(shape.stats.q3)),
+                        px(by - shape.height_at(shape.stats.q3) as f32 * lift_h),
+                    ));
+                    if let Some(iqr_fill) = build_area_fill(&iqr_pts, px(by)) {
+                        window.paint_path(iqr_fill, oklab_mix(col, colors.surface, 0.92));
+                    }
+                    let mx = sx(shape.stats.median);
+                    let mh = shape.height_at(shape.stats.median) as f32 * lift_h;
+                    if let Some(mp) = build_polyline_stroke(
+                        &[point(px(mx), px(by)), point(px(mx), px(by - mh))],
+                        1.5,
+                    ) {
+                        window.paint_path(mp, colors.background);
+                    }
+                    if let Some(stroke) = build_polyline_stroke(&full_pts, 2.0) {
+                        window.paint_path(stroke, col);
                     }
                 }
 
@@ -603,7 +613,7 @@ impl RenderOnce for Ridgeline {
                             y_local: f32,
                             bounds: Bounds<Pixels>,
                             all: &[RidgeShape]|
-         -> Option<(SharedString, f64)> {
+              -> Option<(SharedString, f64)> {
             let w = f32::from(bounds.size.width).max(1.0);
             let h = f32::from(bounds.size.height).max(1.0);
             let g = if w < 420.0 { 44.0 } else { 58.0 };
@@ -616,15 +626,17 @@ impl RenderOnce for Ridgeline {
             for sh in all {
                 let base = top_pad + (sh.row as f32 + 1.0) * row_h;
                 let rh = sh.height_at(val) as f32 * lift_h;
-                if y_local <= base + 2.0 && y_local >= base - rh - 4.0 {
-                    if best.map(|b| sh.row > b.row).unwrap_or(true) {
-                        best = Some(sh);
-                    }
+                if y_local <= base + 2.0
+                    && y_local >= base - rh - 4.0
+                    && best.map(|b| sh.row > b.row).unwrap_or(true)
+                {
+                    best = Some(sh);
                 }
             }
             let chosen = best.or_else(|| {
                 let r = (((y_local - top_pad) / row_h).floor() as isize)
-                    .clamp(0, all.len().saturating_sub(1) as isize) as usize;
+                    .clamp(0, all.len().saturating_sub(1) as isize)
+                    as usize;
                 all.get(r)
             })?;
             Some((chosen.id.clone(), val))
@@ -645,9 +657,8 @@ impl RenderOnce for Ridgeline {
                 let tip_h = 98.0f32;
                 let anchor_val = cursor_value.unwrap_or(shape.stats.median);
                 let ax = gutter + (((anchor_val - lo) / (hi - lo).max(1e-9)) as f32) * plot_w;
-                let ay = pointer_y.unwrap_or_else(|| {
-                    top_pad + (shape.row as f32 + 1.0) * self.row_height - 24.0
-                });
+                let ay = pointer_y
+                    .unwrap_or(top_pad + (shape.row as f32 + 1.0) * self.row_height - 24.0);
                 let left = if ax + TIP_GAP + tip_w <= total_w {
                     ax + TIP_GAP
                 } else {
@@ -706,13 +717,11 @@ impl RenderOnce for Ridgeline {
                             .justify_between()
                             .text_size(Typography::TEXT_XS)
                             .child(div().text_color(colors.text_muted).child("IQR"))
-                            .child(
-                                div().text_color(colors.text_secondary).child(format!(
-                                    "{} – {}",
-                                    self.format_val(shape.stats.q1),
-                                    self.format_val(shape.stats.q3)
-                                )),
-                            ),
+                            .child(div().text_color(colors.text_secondary).child(format!(
+                                "{} – {}",
+                                self.format_val(shape.stats.q1),
+                                self.format_val(shape.stats.q3)
+                            ))),
                     )
                     .child(
                         div()
@@ -720,13 +729,11 @@ impl RenderOnce for Ridgeline {
                             .justify_between()
                             .text_size(Typography::TEXT_XS)
                             .child(div().text_color(colors.text_muted).child("Range"))
-                            .child(
-                                div().text_color(colors.text_secondary).child(format!(
-                                    "{} – {}",
-                                    self.format_val(shape.stats.min),
-                                    self.format_val(shape.stats.max)
-                                )),
-                            ),
+                            .child(div().text_color(colors.text_secondary).child(format!(
+                                "{} – {}",
+                                self.format_val(shape.stats.min),
+                                self.format_val(shape.stats.max)
+                            ))),
                     )
                     .when_some(below_pct.zip(cursor_value), |this, (pct, cv)| {
                         this.child(
@@ -782,30 +789,33 @@ impl RenderOnce for Ridgeline {
                 }
                 window.refresh();
             })
-            .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, window, cx| {
-                if empty {
-                    return;
-                }
-                let mut emitted = None;
-                let fh = state_down.read(cx).focus_handle.clone();
-                window.focus(&fh, cx);
-                state_down.update(cx, |st, _| {
-                    if let Some(bounds) = st.plot_bounds {
-                        let lx = f32::from(event.position.x) - f32::from(bounds.origin.x);
-                        let ly = f32::from(event.position.y) - f32::from(bounds.origin.y);
-                        if let Some((id, val)) = pick_at(lx, ly, bounds, &down_shapes) {
-                            st.active_id = Some(id.clone());
-                            st.cursor_value = Some(val);
-                            st.pointer_y = Some(ly);
-                            emitted = Some(Some(id));
-                        }
+            .on_mouse_down(
+                MouseButton::Left,
+                move |event: &MouseDownEvent, window, cx| {
+                    if empty {
+                        return;
                     }
-                });
-                if let (Some(cb), Some(next_id)) = (&down_on_active, emitted) {
-                    cb(next_id, window, cx);
-                }
-                window.refresh();
-            })
+                    let mut emitted = None;
+                    let fh = state_down.read(cx).focus_handle.clone();
+                    window.focus(&fh, cx);
+                    state_down.update(cx, |st, _| {
+                        if let Some(bounds) = st.plot_bounds {
+                            let lx = f32::from(event.position.x) - f32::from(bounds.origin.x);
+                            let ly = f32::from(event.position.y) - f32::from(bounds.origin.y);
+                            if let Some((id, val)) = pick_at(lx, ly, bounds, &down_shapes) {
+                                st.active_id = Some(id.clone());
+                                st.cursor_value = Some(val);
+                                st.pointer_y = Some(ly);
+                                emitted = Some(Some(id));
+                            }
+                        }
+                    });
+                    if let (Some(cb), Some(next_id)) = (&down_on_active, emitted) {
+                        cb(next_id, window, cx);
+                    }
+                    window.refresh();
+                },
+            )
             .on_hover(move |hovered, window, cx| {
                 if !*hovered {
                     state_hover.update(cx, |st, _| {
@@ -830,9 +840,7 @@ impl RenderOnce for Ridgeline {
                         .and_then(|aid| key_ids.iter().position(|(id, _)| id == aid));
                     match key {
                         "down" => {
-                            let next = cur_idx
-                                .map(|i| (i + 1).min(key_ids.len() - 1))
-                                .unwrap_or(0);
+                            let next = cur_idx.map(|i| (i + 1).min(key_ids.len() - 1)).unwrap_or(0);
                             st.active_id = Some(key_ids[next].0.clone());
                             st.cursor_value.get_or_insert(key_ids[next].1);
                             st.pointer_y = None;
@@ -863,8 +871,8 @@ impl RenderOnce for Ridgeline {
                                 st.cursor_value = Some(key_ids[0].1);
                             } else {
                                 let base = st.cursor_value.unwrap_or(lo);
-                                let next_v = (((base / tick_step).round() + dir) * tick_step)
-                                    .clamp(lo, hi);
+                                let next_v =
+                                    (((base / tick_step).round() + dir) * tick_step).clamp(lo, hi);
                                 st.cursor_value = Some(next_v);
                             }
                             st.pointer_y = None;

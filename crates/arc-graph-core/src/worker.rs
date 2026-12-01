@@ -47,13 +47,15 @@ use std::thread::JoinHandle;
 
 /// 发给布局线程的命令。
 #[derive(Clone, Debug)]
-pub enum LayoutCommand {
+pub enum LayoutCommand<P: Copy> {
     /// 全量重建（丢弃旧位置，按种子重新铺开）。
     Rebuild(Arc<GraphPayload>),
     /// 增量并入：已有节点保留位置，新节点落在邻居附近。
     Incremental(Arc<GraphPayload>),
     /// 固定 / 解除固定节点。
     SetPinned(NodeId, bool),
+    /// 直接设置节点位置（拖动节点用）：清除速度，并唤醒已冷却的仿真。
+    MoveNode(NodeId, P),
     /// 暂停迭代（可 `Wake` 恢复）。
     Cancel,
     /// 恢复迭代。
@@ -84,7 +86,7 @@ fn post<P: Copy>(mailbox: &Arc<Mailbox<P>>, msg: LayoutMessage<P>) {
 /// 后台布局线程句柄。泛型驱动 [`LayoutSim`]，视图层用别名
 /// [`LayoutWorker2D`] / [`LayoutWorker3D`]。
 pub struct LayoutWorker<S: LayoutSim> {
-    cmd_tx: Option<Sender<LayoutCommand>>,
+    cmd_tx: Option<Sender<LayoutCommand<S::Pos>>>,
     mailbox: Arc<Mailbox<S::Pos>>,
     poisoned: Arc<AtomicBool>,
     handle: Option<JoinHandle<()>>,
@@ -96,7 +98,7 @@ impl<S: LayoutSim> LayoutWorker<S> {
     /// 启动后台布局线程。
     pub fn spawn(config: LayoutConfig, payload: GraphPayload) -> Self {
         let initial = Arc::new(payload);
-        let (cmd_tx, cmd_rx) = mpsc::channel::<LayoutCommand>();
+        let (cmd_tx, cmd_rx) = mpsc::channel::<LayoutCommand<S::Pos>>();
         let mailbox: Arc<Mailbox<S::Pos>> = Arc::new(Mutex::new(None));
         let poisoned = Arc::new(AtomicBool::new(false));
         let thread_config = config.clone();
@@ -131,7 +133,7 @@ impl<S: LayoutSim> LayoutWorker<S> {
     }
 
     fn run(
-        cmd_rx: Receiver<LayoutCommand>,
+        cmd_rx: Receiver<LayoutCommand<S::Pos>>,
         mailbox: &Arc<Mailbox<S::Pos>>,
         config: LayoutConfig,
         initial: &Arc<GraphPayload>,
@@ -148,6 +150,7 @@ impl<S: LayoutSim> LayoutWorker<S> {
                             LayoutCommand::Rebuild(p) => sim.rebuild(&p),
                             LayoutCommand::Incremental(p) => sim.incremental(&p),
                             LayoutCommand::SetPinned(id, pinned) => sim.set_pinned(id, pinned),
+                            LayoutCommand::MoveNode(id, pos) => sim.move_node(id, pos),
                             LayoutCommand::Cancel => flow = Flow::Paused,
                             LayoutCommand::Wake => flow = Flow::Running,
                         }
@@ -179,6 +182,11 @@ impl<S: LayoutSim> LayoutWorker<S> {
                             sim.set_pinned(id, pinned);
                             post(mailbox, LayoutMessage::Frame(sim.snapshot()));
                         }
+                        Ok(LayoutCommand::MoveNode(id, pos)) => {
+                            // 拖动节点：落位后唤醒仿真，让邻居围绕新位置松弛。
+                            sim.move_node(id, pos);
+                            flow = Flow::Running;
+                        }
                         Ok(LayoutCommand::Cancel) => {}
                         Ok(LayoutCommand::Wake) => flow = Flow::Running,
                         Err(_) => return, // UI 丢弃句柄：线程收尾退出
@@ -189,7 +197,7 @@ impl<S: LayoutSim> LayoutWorker<S> {
     }
 
     /// 发送命令（通道关闭时静默丢弃——worker 已停）。
-    pub fn send(&self, cmd: LayoutCommand) {
+    pub fn send(&self, cmd: LayoutCommand<S::Pos>) {
         if let Some(tx) = &self.cmd_tx {
             let _ = tx.send(cmd);
         }
@@ -268,6 +276,7 @@ mod tests {
         fn rebuild(&mut self, _p: &GraphPayload) {}
         fn incremental(&mut self, _p: &GraphPayload) {}
         fn set_pinned(&mut self, _id: NodeId, _p: bool) {}
+        fn move_node(&mut self, _id: NodeId, _pos: Self::Pos) {}
         fn step(&mut self) {
             panic!("layout thread explodes");
         }

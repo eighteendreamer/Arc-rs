@@ -284,7 +284,11 @@ impl Render for FilterToolbarStory {
         let e_reset = cx.entity().clone();
 
         let toolbar = FilterToolbar::new("filter-toolbar-preview", self.filters.clone())
-            .label(if is_zh { "工单筛选" } else { "Issue filters" })
+            .label(if is_zh {
+                "工单筛选"
+            } else {
+                "Issue filters"
+            })
             .fields(fields)
             .add_label(if is_zh { "添加筛选" } else { "Add filter" })
             .clear_label(if is_zh { "清空全部" } else { "Clear all" })
@@ -399,11 +403,13 @@ impl Render for FilterToolbarStory {
                                     SharedString::from(format!("ft-pr-{}", issue.id)),
                                     issue.priority,
                                 )
-                                .tone(if issue.priority == "High" {
-                                    BadgeTone::Warning
-                                } else {
-                                    BadgeTone::Info
-                                }),
+                                .tone(
+                                    if issue.priority == "High" {
+                                        BadgeTone::Warning
+                                    } else {
+                                        BadgeTone::Info
+                                    },
+                                ),
                             ),
                     );
                 list = list.child(row);
@@ -417,26 +423,25 @@ impl Render for FilterToolbarStory {
             .flex_col()
             .gap(Spacing::S4)
             .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .justify_end()
-                    .child(
-                        Button::new("ft-reset-presets")
-                            .label(if is_zh { "恢复默认筛选" } else { "Reset defaults" })
-                            .variant(ButtonVariant::Ghost)
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_reset.update(cx, |this, cx| {
-                                    this.filters = vec![
-                                        FilterChip::new("status", "Status").value("Open"),
-                                        FilterChip::new("priority", "Priority").value("High"),
-                                    ];
-                                    cx.notify();
-                                });
-                            }),
-                    ),
+                div().flex().flex_row().items_center().justify_end().child(
+                    Button::new("ft-reset-presets")
+                        .label(if is_zh {
+                            "恢复默认筛选"
+                        } else {
+                            "Reset defaults"
+                        })
+                        .variant(ButtonVariant::Ghost)
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_reset.update(cx, |this, cx| {
+                                this.filters = vec![
+                                    FilterChip::new("status", "Status").value("Open"),
+                                    FilterChip::new("priority", "Priority").value("High"),
+                                ];
+                                cx.notify();
+                            });
+                        }),
+                ),
             )
             .child(toolbar)
             .child(list);

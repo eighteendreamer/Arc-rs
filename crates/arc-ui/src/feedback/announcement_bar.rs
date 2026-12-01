@@ -28,11 +28,7 @@ use arc_tokens::{ActiveArcTheme as _, Radii, Spacing, SpringSpec, Typography, ok
 use gpui_kit::{
     AnyElement, App, Bounds, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent, MouseButton,
     ParentElement, PathBuilder, Pixels, RenderOnce, Role, SharedString, Styled, Window,
-    assets::IconName,
-    base::StyledExt as _,
-    canvas, div, point,
-    prelude::*,
-    px, svg,
+    assets::IconName, base::StyledExt as _, canvas, div, point, prelude::*, px, svg,
 };
 
 type OpenChangeCallback = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
@@ -203,7 +199,10 @@ pub fn format_announcement_countdown(parts: AnnouncementCountdownParts) -> Strin
             parts.days, parts.hours, parts.minutes, parts.seconds
         )
     } else {
-        format!("{:02}:{:02}:{:02}", parts.hours, parts.minutes, parts.seconds)
+        format!(
+            "{:02}:{:02}:{:02}",
+            parts.hours, parts.minutes, parts.seconds
+        )
     }
 }
 
@@ -248,10 +247,7 @@ pub struct AnnouncementBar {
 }
 
 impl AnnouncementBar {
-    pub fn new(
-        id: impl Into<ElementId>,
-        messages: impl IntoIterator<Item = Announcement>,
-    ) -> Self {
+    pub fn new(id: impl Into<ElementId>, messages: impl IntoIterator<Item = Announcement>) -> Self {
         Self {
             id: id.into(),
             messages: messages.into_iter().collect(),
@@ -469,27 +465,23 @@ impl RenderOnce for AnnouncementBar {
         let init_idx = announcement_wrap_index(self.default_index, 0, total);
 
         let state_cell = window
-            .use_keyed_state(
-                (self.id.clone(), "announcement-bar-state"),
-                cx,
-                |_, cx| {
-                    Rc::new(RefCell::new(AnnouncementInternalState {
-                        open: init_open,
-                        index: init_idx,
-                        prev_index: None,
-                        direction: 1,
-                        user_paused: false,
-                        hovered: false,
-                        progress: 0.0,
-                        last_tick_at: now,
-                        slide_started_at: now - 1.0,
-                        ended_countdowns: HashSet::new(),
-                        measured_viewport_height: Rc::new(RefCell::new(34.0)),
-                        measured_bar_height: Rc::new(RefCell::new(48.0)),
-                        focus_handle: cx.focus_handle(),
-                    }))
-                },
-            )
+            .use_keyed_state((self.id.clone(), "announcement-bar-state"), cx, |_, cx| {
+                Rc::new(RefCell::new(AnnouncementInternalState {
+                    open: init_open,
+                    index: init_idx,
+                    prev_index: None,
+                    direction: 1,
+                    user_paused: false,
+                    hovered: false,
+                    progress: 0.0,
+                    last_tick_at: now,
+                    slide_started_at: now - 1.0,
+                    ended_countdowns: HashSet::new(),
+                    measured_viewport_height: Rc::new(RefCell::new(34.0)),
+                    measured_bar_height: Rc::new(RefCell::new(48.0)),
+                    focus_handle: cx.focus_handle(),
+                }))
+            })
             .read(cx)
             .clone();
 
@@ -541,19 +533,18 @@ impl RenderOnce for AnnouncementBar {
             }
 
             // Check live countdown on current message
-            if st.open {
-                if let Some(current_msg) = self.messages.get(st.index) {
-                    if let Some(ref cd) = current_msg.countdown {
-                        let rem = cd.target_epoch_secs - wall_now;
-                        if rem <= 0.0 {
-                            if !st.ended_countdowns.contains(&current_msg.id) {
-                                st.ended_countdowns.insert(current_msg.id.clone());
-                                countdown_ended_item = Some(current_msg.clone());
-                            }
-                        } else {
-                            request_anim = true;
-                        }
+            if st.open
+                && let Some(current_msg) = self.messages.get(st.index)
+                && let Some(ref cd) = current_msg.countdown
+            {
+                let rem = cd.target_epoch_secs - wall_now;
+                if rem <= 0.0 {
+                    if !st.ended_countdowns.contains(&current_msg.id) {
+                        st.ended_countdowns.insert(current_msg.id.clone());
+                        countdown_ended_item = Some(current_msg.clone());
                     }
+                } else {
+                    request_anim = true;
                 }
             }
 
@@ -564,19 +555,19 @@ impl RenderOnce for AnnouncementBar {
             }
         }
 
-        if let Some(next_idx) = index_advanced_to {
-            if let Some(cb) = self.on_index_change.clone() {
-                window.defer(cx, move |window, cx| {
-                    cb(&next_idx, window, cx);
-                });
-            }
+        if let Some(next_idx) = index_advanced_to
+            && let Some(cb) = self.on_index_change.clone()
+        {
+            window.defer(cx, move |window, cx| {
+                cb(&next_idx, window, cx);
+            });
         }
-        if let Some(ended_msg) = countdown_ended_item {
-            if let Some(cb) = self.on_countdown_end.clone() {
-                window.defer(cx, move |window, cx| {
-                    cb(&ended_msg, window, cx);
-                });
-            }
+        if let Some(ended_msg) = countdown_ended_item
+            && let Some(cb) = self.on_countdown_end.clone()
+        {
+            window.defer(cx, move |window, cx| {
+                cb(&ended_msg, window, cx);
+            });
         }
         if request_anim {
             window.request_animation_frame();
@@ -644,12 +635,7 @@ impl RenderOnce for AnnouncementBar {
                     .when_some(cd.label.clone(), |el, lbl| {
                         el.child(div().text_color(muted_color).child(lbl))
                     })
-                    .child(
-                        div()
-                            .font_medium()
-                            .text_color(fg_color)
-                            .child(formatted),
-                    )
+                    .child(div().font_medium().text_color(fg_color).child(formatted))
                     .into_any_element()
             });
 
@@ -942,7 +928,9 @@ impl RenderOnce for AnnouncementBar {
         } else if let Some(tr) = self.top_radius {
             bar_surface = bar_surface.rounded_tl(tr).rounded_tr(tr);
         } else {
-            bar_surface = bar_surface.rounded_tl(Radii::PANEL).rounded_tr(Radii::PANEL);
+            bar_surface = bar_surface
+                .rounded_tl(Radii::PANEL)
+                .rounded_tr(Radii::PANEL);
         }
 
         let vp_h_ref = snapshot.measured_viewport_height.clone();

@@ -73,19 +73,31 @@ static ACTIVITY_HEATMAP_DOC: ComponentDoc = ComponentDoc {
     keyboard: &[
         KeyBindingDoc {
             key: "ArrowUp / ArrowDown",
-            action: Bilingual::new("在同一周内上下切换相邻日期。", "Move day focus up or down within the week."),
+            action: Bilingual::new(
+                "在同一周内上下切换相邻日期。",
+                "Move day focus up or down within the week.",
+            ),
         },
         KeyBindingDoc {
             key: "ArrowLeft / ArrowRight",
-            action: Bilingual::new("向左或向右切换相邻周的同一星期几。", "Move focus backward or forward by one week."),
+            action: Bilingual::new(
+                "向左或向右切换相邻周的同一星期几。",
+                "Move focus backward or forward by one week.",
+            ),
         },
         KeyBindingDoc {
             key: "Enter / Space",
-            action: Bilingual::new("选中当前聚焦日期并触发回调。", "Select the focused calendar day."),
+            action: Bilingual::new(
+                "选中当前聚焦日期并触发回调。",
+                "Select the focused calendar day.",
+            ),
         },
         KeyBindingDoc {
             key: "Escape",
-            action: Bilingual::new("解除图例等级锁定与清除焦点。", "Unpin active intensity filter and clear focus."),
+            action: Bilingual::new(
+                "解除图例等级锁定与清除焦点。",
+                "Unpin active intensity filter and clear focus.",
+            ),
         },
     ],
     accessibility: &[Bilingual::new(

@@ -21,10 +21,11 @@ use std::{
 use arc_tokens::{ActiveArcTheme as _, Radii, Typography, oklab_mix};
 use gpui_kit::{
     AnyElement, App, ElementId, Entity, Hsla, IntoElement, KeyDownEvent, MouseButton,
-    ParentElement, PathBuilder, RenderOnce, Role, SharedString, Styled, Window,
-    canvas,
+    ParentElement, PathBuilder, RenderOnce, Role, SharedString, Styled, Window, canvas,
     component::input::{Input as KitInput, InputState},
-    div, point, prelude::*, px,
+    div, point,
+    prelude::*,
+    px,
 };
 
 use super::avatar::initials_for;
@@ -126,7 +127,11 @@ pub fn count_comment_tree(list: &[ThreadComment]) -> usize {
 pub fn collect_comment_authors(list: &[ThreadComment]) -> Vec<CommentAuthor> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
-    fn walk(list: &[ThreadComment], seen: &mut HashSet<SharedString>, out: &mut Vec<CommentAuthor>) {
+    fn walk(
+        list: &[ThreadComment],
+        seen: &mut HashSet<SharedString>,
+        out: &mut Vec<CommentAuthor>,
+    ) {
         for c in list {
             if !c.deleted && seen.insert(c.author.id.clone()) {
                 out.push(c.author.clone());
@@ -284,23 +289,24 @@ pub fn split_comment_mentions(text: &str, people: &[CommentAuthor]) -> Vec<(Stri
         return vec![(text.to_string(), false)];
     }
     let mut names: Vec<&str> = people.iter().map(|p| p.name.as_ref()).collect();
-    names.sort_by(|a, b| b.len().cmp(&a.len()));
+    names.sort_by_key(|name| std::cmp::Reverse(name.len()));
     let mut out = Vec::new();
     let mut rest = text;
     let mut plain_buf = String::new();
 
     while !rest.is_empty() {
-        if rest.starts_with('@') {
-            if let Some(matched) = names.iter().find(|&&n| !n.is_empty() && rest[1..].starts_with(n))
-            {
-                if !plain_buf.is_empty() {
-                    out.push((std::mem::take(&mut plain_buf), false));
-                }
-                let token_len = 1 + matched.len();
-                out.push((rest[..token_len].to_string(), true));
-                rest = &rest[token_len..];
-                continue;
+        if rest.starts_with('@')
+            && let Some(matched) = names
+                .iter()
+                .find(|&&n| !n.is_empty() && rest[1..].starts_with(n))
+        {
+            if !plain_buf.is_empty() {
+                out.push((std::mem::take(&mut plain_buf), false));
             }
+            let token_len = 1 + matched.len();
+            out.push((rest[..token_len].to_string(), true));
+            rest = &rest[token_len..];
+            continue;
         }
         let mut chars = rest.chars();
         if let Some(ch) = chars.next() {
@@ -451,11 +457,7 @@ struct RenderCtx<'a> {
     on_comments_change: &'a Option<CommentsCallback>,
 }
 
-fn render_avatar_badge(
-    name: &str,
-    size: f32,
-    theme: &arc_tokens::ArcTheme,
-) -> AnyElement {
+fn render_avatar_badge(name: &str, size: f32, theme: &arc_tokens::ArcTheme) -> AnyElement {
     div()
         .w(px(size))
         .h(px(size))
@@ -471,12 +473,7 @@ fn render_avatar_badge(
         .into_any_element()
 }
 
-fn render_comment_node(
-    comment: &ThreadComment,
-    depth: usize,
-    ctx: &RenderCtx<'_>,
-    cx: &App,
-) -> AnyElement {
+fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -> AnyElement {
     let theme = ctx.theme;
     let mine = comment.author.id == ctx.current_user.id;
     let st = ctx.shared.borrow().clone();
@@ -620,11 +617,8 @@ fn render_comment_node(
                 .text_color(theme.colors.text_secondary);
             for (seg, is_mention) in segments {
                 if is_mention {
-                    body_row = body_row.child(
-                        div()
-                            .text_color(theme.colors.accent_strong)
-                            .child(seg),
-                    );
+                    body_row =
+                        body_row.child(div().text_color(theme.colors.accent_strong).child(seg));
                 } else {
                     body_row = body_row.child(seg);
                 }
@@ -660,11 +654,8 @@ fn render_comment_node(
                 footer = footer.child(
                     div()
                         .id(ElementId::Name(
-                            format!(
-                                "arc-cm-rx-{:?}-{}-{}",
-                                ctx.root_id, comment.id, rx.emoji
-                            )
-                            .into(),
+                            format!("arc-cm-rx-{:?}-{}-{}", ctx.root_id, comment.id, rx.emoji)
+                                .into(),
                         ))
                         .role(Role::Button)
                         .h(px(26.0))
@@ -750,7 +741,9 @@ fn render_comment_node(
                                 .h(px(26.0))
                                 .px(px(8.0))
                                 .rounded(Radii::PILL)
-                                .hover(|s| s.bg(oklab_mix(theme.colors.surface, theme.colors.danger, 0.12)))
+                                .hover(|s| {
+                                    s.bg(oklab_mix(theme.colors.surface, theme.colors.danger, 0.12))
+                                })
                                 .cursor_pointer()
                                 .flex()
                                 .items_center()
@@ -779,11 +772,8 @@ fn render_comment_node(
                     picker = picker.child(
                         div()
                             .id(ElementId::Name(
-                                format!(
-                                    "arc-cm-pick-{:?}-{}-{}",
-                                    ctx.root_id, comment.id, emoji
-                                )
-                                .into(),
+                                format!("arc-cm-pick-{:?}-{}-{}", ctx.root_id, comment.id, emoji)
+                                    .into(),
                             ))
                             .role(Role::Button)
                             .w(px(26.0))
@@ -855,7 +845,10 @@ fn render_comment_node(
                             .h(px(26.0))
                             .px(px(8.0))
                             .rounded(Radii::PILL)
-                            .hover(|s| s.bg(theme.colors.surface_muted).text_color(theme.colors.foreground))
+                            .hover(|s| {
+                                s.bg(theme.colors.surface_muted)
+                                    .text_color(theme.colors.foreground)
+                            })
                             .cursor_pointer()
                             .flex()
                             .items_center()
@@ -878,7 +871,10 @@ fn render_comment_node(
                             .h(px(26.0))
                             .px(px(8.0))
                             .rounded(Radii::PILL)
-                            .hover(|s| s.bg(theme.colors.surface_muted).text_color(theme.colors.foreground))
+                            .hover(|s| {
+                                s.bg(theme.colors.surface_muted)
+                                    .text_color(theme.colors.foreground)
+                            })
                             .cursor_pointer()
                             .flex()
                             .items_center()
@@ -911,7 +907,10 @@ fn render_comment_node(
                                 .h(px(26.0))
                                 .px(px(8.0))
                                 .rounded(Radii::PILL)
-                                .hover(|s| s.bg(theme.colors.surface_muted).text_color(theme.colors.foreground))
+                                .hover(|s| {
+                                    s.bg(theme.colors.surface_muted)
+                                        .text_color(theme.colors.foreground)
+                                })
                                 .cursor_pointer()
                                 .flex()
                                 .items_center()
@@ -939,7 +938,10 @@ fn render_comment_node(
                                 .h(px(26.0))
                                 .px(px(8.0))
                                 .rounded(Radii::PILL)
-                                .hover(|s| s.bg(theme.colors.surface_muted).text_color(theme.colors.danger))
+                                .hover(|s| {
+                                    s.bg(theme.colors.surface_muted)
+                                        .text_color(theme.colors.danger)
+                                })
                                 .cursor_pointer()
                                 .flex()
                                 .items_center()
@@ -1042,20 +1044,16 @@ fn render_comment_node(
         render_avatar_badge(comment.author.name.as_ref(), 28.0, theme)
     };
 
-    let mut wrapper = div()
-        .w_full()
-        .flex()
-        .flex_col()
-        .child(
-            div()
-                .w_full()
-                .p(px(10.0))
-                .flex()
-                .items_start()
-                .gap(px(10.0))
-                .child(avatar_el)
-                .child(main_col),
-        );
+    let mut wrapper = div().w_full().flex().flex_col().child(
+        div()
+            .w_full()
+            .p(px(10.0))
+            .flex()
+            .items_start()
+            .gap(px(10.0))
+            .child(avatar_el)
+            .child(main_col),
+    );
 
     if !comment.replies.is_empty() && !collapsed {
         let mut replies_col = div()
@@ -1066,7 +1064,7 @@ fn render_comment_node(
             .flex()
             .flex_col();
         for reply in &comment.replies {
-            replies_col = replies_col.child(render_comment_node(reply, depth + 1, ctx, cx));
+            replies_col = replies_col.child(render_comment_node(reply, ctx, cx));
         }
         wrapper = wrapper.child(replies_col);
     }
@@ -1083,12 +1081,10 @@ impl RenderOnce for CommentThread {
             ElementId::Name(format!("arc-comment-thread-state-{:?}", self.id).into()),
             cx,
             |window, cx| {
-                let composer_state = cx.new(|cx| {
-                    InputState::new(window, cx).placeholder(placeholder_str.clone())
-                });
-                let edit_state = cx.new(|cx| {
-                    InputState::new(window, cx).placeholder("Edit comment")
-                });
+                let composer_state =
+                    cx.new(|cx| InputState::new(window, cx).placeholder(placeholder_str.clone()));
+                let edit_state =
+                    cx.new(|cx| InputState::new(window, cx).placeholder("Edit comment"));
                 Rc::new(RefCell::new(CommentThreadInternal {
                     editing_id: None,
                     confirming_id: None,
@@ -1167,11 +1163,8 @@ impl RenderOnce for CommentThread {
 
             let mut avatar_stack = div().flex().items_center().gap(px(2.0));
             for author in participants.iter().take(3) {
-                avatar_stack = avatar_stack.child(render_avatar_badge(
-                    author.name.as_ref(),
-                    22.0,
-                    &theme,
-                ));
+                avatar_stack =
+                    avatar_stack.child(render_avatar_badge(author.name.as_ref(), 22.0, &theme));
             }
 
             root = root.child(
@@ -1195,10 +1188,10 @@ impl RenderOnce for CommentThread {
                                 canvas(
                                     |b, _, _| b,
                                     move |b, _, window, _| {
-                                        let cx = f32::from(b.origin.x)
-                                            + f32::from(b.size.width) * 0.5;
-                                        let cy = f32::from(b.origin.y)
-                                            + f32::from(b.size.height) * 0.5;
+                                        let cx =
+                                            f32::from(b.origin.x) + f32::from(b.size.width) * 0.5;
+                                        let cy =
+                                            f32::from(b.origin.y) + f32::from(b.size.height) * 0.5;
                                         paint_check(cx, cy, success_color, window);
                                     },
                                 )
@@ -1296,16 +1289,15 @@ impl RenderOnce for CommentThread {
                     .bg(theme.colors.surface)
                     .opacity(if can_resolve { 1.0 } else { 0.45 })
                     .when(can_resolve, |el| {
-                        el.cursor_pointer().hover(|s| s.bg(theme.colors.surface_muted))
+                        el.cursor_pointer()
+                            .hover(|s| s.bg(theme.colors.surface_muted))
                     })
                     .flex()
                     .items_center()
                     .gap(px(6.0))
                     .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                        if can_resolve {
-                            if let Some(cb) = &on_resolve {
-                                cb(true, window, cx);
-                            }
+                        if can_resolve && let Some(cb) = &on_resolve {
+                            cb(true, window, cx);
                         }
                     })
                     .child(
@@ -1352,7 +1344,7 @@ impl RenderOnce for CommentThread {
         } else {
             let mut list = div().px(px(8.0)).flex().flex_col();
             for comment in &self.comments {
-                list = list.child(render_comment_node(comment, 0, &rctx, cx));
+                list = list.child(render_comment_node(comment, &rctx, cx));
             }
             list.into_any_element()
         };
@@ -1362,17 +1354,15 @@ impl RenderOnce for CommentThread {
         let can_send = !current_draft.trim().is_empty();
 
         // Detect trailing `@query` for lightweight mention autocomplete bar
-        let active_mention_query = current_draft
-            .rsplit_once('@')
-            .and_then(|(before, after)| {
-                if (before.is_empty() || before.ends_with(char::is_whitespace))
-                    && !after.contains(char::is_whitespace)
-                {
-                    Some(after.to_lowercase())
-                } else {
-                    None
-                }
-            });
+        let active_mention_query = current_draft.rsplit_once('@').and_then(|(before, after)| {
+            if (before.is_empty() || before.ends_with(char::is_whitespace))
+                && !after.contains(char::is_whitespace)
+            {
+                Some(after.to_lowercase())
+            } else {
+                None
+            }
+        });
         let mention_matches: Vec<&CommentAuthor> = if let Some(q) = &active_mention_query {
             mentionable
                 .iter()
@@ -1458,7 +1448,11 @@ impl RenderOnce for CommentThread {
                     .text_size(Typography::TEXT_XS)
                     .text_color(theme.colors.text_secondary)
                     .child("Replying to")
-                    .child(div().text_color(theme.colors.foreground).child(target_name.clone()))
+                    .child(
+                        div()
+                            .text_color(theme.colors.foreground)
+                            .child(target_name.clone()),
+                    )
                     .child(
                         div()
                             .id(ElementId::Name(
@@ -1483,11 +1477,7 @@ impl RenderOnce for CommentThread {
         }
 
         if !mention_matches.is_empty() {
-            let mut bar = div()
-                .pl(px(38.0))
-                .flex()
-                .flex_wrap()
-                .gap(px(6.0));
+            let mut bar = div().pl(px(38.0)).flex().flex_wrap().gap(px(6.0));
             for person in mention_matches {
                 let pname = person.name.clone();
                 let cst = composer_state.clone();
@@ -1565,9 +1555,7 @@ impl RenderOnce for CommentThread {
                 )
                 .child(
                     div()
-                        .id(ElementId::Name(
-                            format!("arc-cm-send-{:?}", self.id).into(),
-                        ))
+                        .id(ElementId::Name(format!("arc-cm-send-{:?}", self.id).into()))
                         .role(Role::Button)
                         .h(px(36.0))
                         .px(px(14.0))
@@ -1606,15 +1594,17 @@ mod tests {
     fn comment_thread_tree_operations_and_mentions() {
         let alice = CommentAuthor::new("a", "Alice Chen");
         let bob = CommentAuthor::new("b", "Bob Lin");
-        let root_comment = ThreadComment::new("c1", alice.clone(), "Ping @Bob Lin on hero copy", "2h")
-            .reply(ThreadComment::new("c2", bob.clone(), "Looks crisp!", "1h"));
+        let root_comment =
+            ThreadComment::new("c1", alice.clone(), "Ping @Bob Lin on hero copy", "2h")
+                .reply(ThreadComment::new("c2", bob.clone(), "Looks crisp!", "1h"));
 
         let tree = vec![root_comment];
         assert_eq!(count_comment_tree(&tree), 2);
         assert_eq!(collect_comment_authors(&tree).len(), 2);
 
         // Mention splitting highlights @Bob Lin
-        let parts = split_comment_mentions("Ping @Bob Lin on hero copy", &[alice.clone(), bob.clone()]);
+        let parts =
+            split_comment_mentions("Ping @Bob Lin on hero copy", &[alice.clone(), bob.clone()]);
         assert_eq!(
             parts,
             vec![

@@ -29,14 +29,9 @@ use arc_tokens::{ActiveArcTheme as _, ControlHeights, Radii, SpringSpec, Typogra
 use gpui_kit::{
     App, Bounds, Corners, Edges, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderOnce,
-    Role, SharedString, Styled, TestSupportExt as _, Window,
-    assets::IconName,
-    base::StyledExt as _,
-    canvas,
-    component::Icon,
-    deferred, div, point,
-    prelude::*,
-    px, quad, size,
+    Role, SharedString, Styled, TestSupportExt as _, Window, assets::IconName,
+    base::StyledExt as _, canvas, component::Icon, deferred, div, point, prelude::*, px, quad,
+    size,
 };
 
 type ScrubValueChangeHandler = Rc<dyn Fn(&f64, &mut Window, &mut App)>;
@@ -640,7 +635,13 @@ impl RenderOnce for ScrubInput {
         let state_id =
             ElementId::NamedChild(self.id.clone().into(), "__arc-scrub-input-state".into());
         let internal = window.use_keyed_state(state_id, cx, |_, cx| {
-            ScrubInputInternal::new(initial_val, initial_text, initial_unit, now, cx.focus_handle())
+            ScrubInputInternal::new(
+                initial_val,
+                initial_text,
+                initial_unit,
+                now,
+                cx.focus_handle(),
+            )
         });
 
         let current = constrain_scrub_value(
@@ -1430,13 +1431,22 @@ impl RenderOnce for ScrubInput {
                             .keystroke
                             .key_char
                             .as_deref()
-                            .and_then(|kc| (kc.chars().count() == 1).then(|| kc.chars().next()).flatten())
-                            .or_else(|| (k.chars().count() == 1).then(|| k.chars().next()).flatten());
+                            .and_then(|kc| {
+                                (kc.chars().count() == 1)
+                                    .then(|| kc.chars().next())
+                                    .flatten()
+                            })
+                            .or_else(|| {
+                                (k.chars().count() == 1).then(|| k.chars().next()).flatten()
+                            });
                         if let Some(ch) = ch_opt
                             && !event.keystroke.modifiers.control
                             && !event.keystroke.modifiers.platform
                             && (ch.is_ascii_alphanumeric()
-                                || matches!(ch, '.' | '+' | '-' | '*' | '/' | '(' | ')' | '%' | '°' | ' '))
+                                || matches!(
+                                    ch,
+                                    '.' | '+' | '-' | '*' | '/' | '(' | ')' | '%' | '°' | ' '
+                                ))
                         {
                             int_key.update(cx, |s, _| {
                                 if s.select_all {
@@ -1467,8 +1477,7 @@ impl RenderOnce for ScrubInput {
                             gpui_kit::BorderStyle::Solid,
                         ));
                         if show_track && fill_fraction > 0.001 {
-                            let fill_w =
-                                f32::from(rect.size.width) * fill_fraction.clamp(0.0, 1.0);
+                            let fill_w = f32::from(rect.size.width) * fill_fraction.clamp(0.0, 1.0);
                             if fill_w > 0.5 {
                                 let mask = gpui_kit::ContentMask {
                                     bounds: Bounds {
@@ -1555,38 +1564,40 @@ impl RenderOnce for ScrubInput {
                                     .items_center()
                                     .px(px(2.0))
                                     .rounded(px(4.0))
-                                    .when(is_input_focused && snap.select_all && !shown_text.is_empty(), |this| {
-                                        this.bg(select_bg)
-                                    })
+                                    .when(
+                                        is_input_focused
+                                            && snap.select_all
+                                            && !shown_text.is_empty(),
+                                        |this| this.bg(select_bg),
+                                    )
                                     .child(shown_text)
                                     .when(is_input_focused && !snap.select_all, |this| {
                                         this.child(
-                                            div()
-                                                .ml(px(1.0))
-                                                .w(px(1.5))
-                                                .h(px(14.0))
-                                                .child(
-                                                    canvas(
-                                                        |_, _, _| {},
-                                                        move |rect, _, window, _| {
-                                                            window.paint_quad(quad(
-                                                                Bounds {
-                                                                    origin: point(
-                                                                        rect.origin.x,
-                                                                        rect.origin.y,
-                                                                    ),
-                                                                    size: size(px(1.5), rect.size.height),
-                                                                },
-                                                                Corners::all(px(0.75)),
-                                                                caret_color,
-                                                                Edges::default(),
-                                                                Hsla::transparent_black(),
-                                                                gpui_kit::BorderStyle::Solid,
-                                                            ));
-                                                        },
-                                                    )
-                                                    .size_full(),
-                                                ),
+                                            div().ml(px(1.0)).w(px(1.5)).h(px(14.0)).child(
+                                                canvas(
+                                                    |_, _, _| {},
+                                                    move |rect, _, window, _| {
+                                                        window.paint_quad(quad(
+                                                            Bounds {
+                                                                origin: point(
+                                                                    rect.origin.x,
+                                                                    rect.origin.y,
+                                                                ),
+                                                                size: size(
+                                                                    px(1.5),
+                                                                    rect.size.height,
+                                                                ),
+                                                            },
+                                                            Corners::all(px(0.75)),
+                                                            caret_color,
+                                                            Edges::default(),
+                                                            Hsla::transparent_black(),
+                                                            gpui_kit::BorderStyle::Solid,
+                                                        ));
+                                                    },
+                                                )
+                                                .size_full(),
+                                            ),
                                         )
                                     }),
                             ),

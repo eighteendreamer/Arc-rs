@@ -21,12 +21,8 @@ use arc_tokens::{ActiveArcTheme as _, Radii, Spacing, Typography, oklab_mix};
 use gpui_kit::{
     AnyElement, App, Bounds, ContentMask, Corners, Edges, ElementId, FocusHandle, Hsla,
     IntoElement, KeyDownEvent, MouseButton, MouseMoveEvent, ParentElement, PathBuilder, RenderOnce,
-    Role, SharedString, Styled, Window,
-    assets::IconName,
-    base::StyledExt as _,
-    canvas, div, point,
-    prelude::*,
-    px, quad, svg,
+    Role, SharedString, Styled, Window, assets::IconName, base::StyledExt as _, canvas, div, point,
+    prelude::*, px, quad, svg,
 };
 
 use crate::text::animated_counter::AnimatedCounter;
@@ -46,11 +42,7 @@ pub struct UsageMeterSegment {
 }
 
 impl UsageMeterSegment {
-    pub fn new(
-        id: impl Into<SharedString>,
-        label: impl Into<SharedString>,
-        value: f64,
-    ) -> Self {
+    pub fn new(id: impl Into<SharedString>, label: impl Into<SharedString>, value: f64) -> Self {
         Self {
             id: id.into(),
             label: label.into(),
@@ -313,10 +305,7 @@ impl RenderOnce for UsageMeter {
         } else {
             let target = self.limit as f32;
             let s = arc_spring(
-                ElementId::NamedChild(
-                    self.id.clone().into(),
-                    SharedString::from("shown-limit"),
-                ),
+                ElementId::NamedChild(self.id.clone().into(), SharedString::from("shown-limit")),
                 target,
                 motion.spring.smooth,
                 window,
@@ -337,10 +326,7 @@ impl RenderOnce for UsageMeter {
             over_marker_target
         } else {
             let s = arc_spring(
-                ElementId::NamedChild(
-                    self.id.clone().into(),
-                    SharedString::from("over-marker-op"),
-                ),
+                ElementId::NamedChild(self.id.clone().into(), SharedString::from("over-marker-op")),
                 over_marker_target,
                 motion.spring.snappy,
                 window,
@@ -360,7 +346,13 @@ impl RenderOnce for UsageMeter {
         let mut legend_items: Vec<(SharedString, SharedString, f64)> = self
             .segments
             .iter()
-            .map(|s| (s.id.clone(), s.label.clone(), round_to_decimals(s.value, self.decimals)))
+            .map(|s| {
+                (
+                    s.id.clone(),
+                    s.label.clone(),
+                    round_to_decimals(s.value, self.decimals),
+                )
+            })
             .collect();
         let trailing_id = SharedString::from("free");
         let trailing_label = if status == UsageMeterStatus::Over {
@@ -434,7 +426,11 @@ impl RenderOnce for UsageMeter {
         };
 
         let (badge_bg, badge_fg, badge_icon_color) = match status {
-            UsageMeterStatus::Ok => (colors.surface_muted, colors.text_secondary, colors.text_secondary),
+            UsageMeterStatus::Ok => (
+                colors.surface_muted,
+                colors.text_secondary,
+                colors.text_secondary,
+            ),
             UsageMeterStatus::Near => (
                 oklab_mix(colors.warning, colors.surface, 0.14),
                 colors.foreground,
@@ -483,78 +479,85 @@ impl RenderOnce for UsageMeter {
 
                 let geom = usage_meter_bar_geometry(&animated_amounts, shown_limit, bar_w);
 
-                window.with_content_mask(Some(ContentMask { bounds: track_bounds }), |window| {
-                    // 2. Segments
-                    for (idx, (seg_x, seg_w)) in geom.segments.iter().copied().enumerate() {
-                        if seg_w <= 0.1 {
-                            continue;
-                        }
-                        let mut c = segment_swatch_color(idx, accent_c, surface_c);
-                        if let Some(active) = &active_for_canvas {
-                            if seg_ids.get(idx) != Some(active) {
+                window.with_content_mask(
+                    Some(ContentMask {
+                        bounds: track_bounds,
+                    }),
+                    |window| {
+                        // 2. Segments
+                        for (idx, (seg_x, seg_w)) in geom.segments.iter().copied().enumerate() {
+                            if seg_w <= 0.1 {
+                                continue;
+                            }
+                            let mut c = segment_swatch_color(idx, accent_c, surface_c);
+                            if let Some(active) = &active_for_canvas
+                                && seg_ids.get(idx) != Some(active)
+                            {
                                 c.a *= 0.28;
                             }
+                            window.paint_quad(quad(
+                                Bounds::new(
+                                    point(bounds.origin.x + px(seg_x), bar_y),
+                                    gpui_kit::size(px(seg_w), px(bar_h)),
+                                ),
+                                Corners::all(px(2.0)),
+                                c,
+                                Edges::all(px(0.0)),
+                                gpui_kit::transparent_black(),
+                                gpui_kit::BorderStyle::default(),
+                            ));
                         }
-                        window.paint_quad(quad(
-                            Bounds::new(
-                                point(bounds.origin.x + px(seg_x), bar_y),
-                                gpui_kit::size(px(seg_w), px(bar_h)),
-                            ),
-                            Corners::all(px(2.0)),
-                            c,
-                            Edges::all(px(0.0)),
-                            gpui_kit::transparent_black(),
-                            gpui_kit::BorderStyle::default(),
-                        ));
-                    }
 
-                    // 3. Overflow diagonal hatch + optional danger highlight past `limit_x`
-                    if marker_opacity > 0.01 && geom.limit_x < bar_w {
-                        let over_x = (geom.limit_x + USAGE_METER_SEGMENT_GAP_PX).min(bar_w);
-                        let over_w = (bar_w - over_x).max(0.0);
-                        if over_w > 0.5 {
-                            let over_bounds = Bounds::new(
-                                point(bounds.origin.x + px(over_x), bar_y),
-                                gpui_kit::size(px(over_w), px(bar_h)),
-                            );
+                        // 3. Overflow diagonal hatch + optional danger highlight past `limit_x`
+                        if marker_opacity > 0.01 && geom.limit_x < bar_w {
+                            let over_x = (geom.limit_x + USAGE_METER_SEGMENT_GAP_PX).min(bar_w);
+                            let over_w = (bar_w - over_x).max(0.0);
+                            if over_w > 0.5 {
+                                let over_bounds = Bounds::new(
+                                    point(bounds.origin.x + px(over_x), bar_y),
+                                    gpui_kit::size(px(over_w), px(bar_h)),
+                                );
 
-                            if active_for_canvas.as_deref() == Some("free") {
-                                let mut tint = danger_c;
-                                tint.a *= marker_opacity;
-                                window.paint_quad(quad(
-                                    over_bounds,
-                                    Corners::all(px(0.0)),
-                                    tint,
-                                    Edges::all(px(0.0)),
-                                    gpui_kit::transparent_black(),
-                                    gpui_kit::BorderStyle::default(),
-                                ));
-                            }
+                                if active_for_canvas.as_deref() == Some("free") {
+                                    let mut tint = danger_c;
+                                    tint.a *= marker_opacity;
+                                    window.paint_quad(quad(
+                                        over_bounds,
+                                        Corners::all(px(0.0)),
+                                        tint,
+                                        Edges::all(px(0.0)),
+                                        gpui_kit::transparent_black(),
+                                        gpui_kit::BorderStyle::default(),
+                                    ));
+                                }
 
-                            window.with_content_mask(
-                                Some(ContentMask { bounds: over_bounds }),
-                                |window| {
-                                    let mut hatch_c = surface_c;
-                                    hatch_c.a *= 0.72 * marker_opacity;
-                                    let mut step = -bar_h;
-                                    while step < over_w + bar_h {
-                                        let x0 = bounds.origin.x + px(over_x + step);
-                                        let y0 = bar_y + px(bar_h);
-                                        let x1 = bounds.origin.x + px(over_x + step + bar_h);
-                                        let y1 = bar_y;
-                                        let mut builder = PathBuilder::stroke(px(2.2));
-                                        builder.move_to(point(x0, y0));
-                                        builder.line_to(point(x1, y1));
-                                        if let Ok(path) = builder.build() {
-                                            window.paint_path(path, hatch_c);
+                                window.with_content_mask(
+                                    Some(ContentMask {
+                                        bounds: over_bounds,
+                                    }),
+                                    |window| {
+                                        let mut hatch_c = surface_c;
+                                        hatch_c.a *= 0.72 * marker_opacity;
+                                        let mut step = -bar_h;
+                                        while step < over_w + bar_h {
+                                            let x0 = bounds.origin.x + px(over_x + step);
+                                            let y0 = bar_y + px(bar_h);
+                                            let x1 = bounds.origin.x + px(over_x + step + bar_h);
+                                            let y1 = bar_y;
+                                            let mut builder = PathBuilder::stroke(px(2.2));
+                                            builder.move_to(point(x0, y0));
+                                            builder.line_to(point(x1, y1));
+                                            if let Ok(path) = builder.build() {
+                                                window.paint_path(path, hatch_c);
+                                            }
+                                            step += 6.0;
                                         }
-                                        step += 6.0;
-                                    }
-                                },
-                            );
+                                    },
+                                );
+                            }
                         }
-                    }
-                });
+                    },
+                );
 
                 // 4. Vertical 2px limit marker extending 5px above and below the track
                 if marker_opacity > 0.01 {
@@ -904,7 +907,10 @@ mod tests {
     fn usage_meter_status_and_bar_geometry_handle_under_near_and_over_limit() {
         assert_eq!(usage_meter_status(40.0, 100.0, 0.9), UsageMeterStatus::Ok);
         assert_eq!(usage_meter_status(92.0, 100.0, 0.9), UsageMeterStatus::Near);
-        assert_eq!(usage_meter_status(115.0, 100.0, 0.9), UsageMeterStatus::Over);
+        assert_eq!(
+            usage_meter_status(115.0, 100.0, 0.9),
+            UsageMeterStatus::Over
+        );
 
         // Under limit: span == 100, limit_x == 200
         let g_under = usage_meter_bar_geometry(&[30.0, 20.0], 100.0, 200.0);

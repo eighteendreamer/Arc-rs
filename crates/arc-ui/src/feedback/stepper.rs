@@ -19,10 +19,7 @@ use arc_tokens::{ActiveArcTheme as _, Radii, Spacing, Typography, oklab_mix};
 use gpui_kit::{
     AnyElement, App, Bounds, Corners, Edges, ElementId, FocusHandle, IntoElement, KeyDownEvent,
     MouseButton, ParentElement, PathBuilder, RenderOnce, Role, SharedString, Styled, Window,
-    base::StyledExt as _,
-    canvas, div, point,
-    prelude::*,
-    px, quad,
+    base::StyledExt as _, canvas, div, point, prelude::*, px, quad,
 };
 
 type StepSelectCallback = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
@@ -266,10 +263,7 @@ impl RenderOnce for Stepper {
 
         let state_cell = window
             .use_keyed_state(
-                ElementId::NamedChild(
-                    self.id.clone().into(),
-                    SharedString::from("stepper-travel"),
-                ),
+                ElementId::NamedChild(self.id.clone().into(), SharedString::from("stepper-travel")),
                 cx,
                 |_, cx| {
                     Rc::new(RefCell::new(StepperTravelState {
@@ -795,10 +789,10 @@ impl RenderOnce for Stepper {
                     "enter" | " " | "space" => {
                         let target = st.focused_index;
                         drop(st);
-                        if target < active {
-                            if let Some(cb) = &key_cb {
-                                cb(&target, window, cx);
-                            }
+                        if target < active
+                            && let Some(cb) = &key_cb
+                        {
+                            cb(&target, window, cx);
                         }
                         window.refresh();
                         return;

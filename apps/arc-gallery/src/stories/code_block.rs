@@ -80,12 +80,10 @@ CodeBlock::new("hello-rs", "pub fn greet(name: &str) -> String {\n    format!(\"
             "Focuses the integrated Copy button to write source to the clipboard with drawn-check confirmation.",
         ),
     }],
-    accessibility: &[
-        Bilingual::new(
-            "外层标记 `Role::Region`，所有语法高亮色均基于主题语义色与 Oklab 混色计算，兼顾亮暗双主题可读性。",
-            "Uses `Role::Region` and derives all token colors from theme semantic tokens and Oklab mixes for light/dark legibility.",
-        ),
-    ],
+    accessibility: &[Bilingual::new(
+        "外层标记 `Role::Region`，所有语法高亮色均基于主题语义色与 Oklab 混色计算，兼顾亮暗双主题可读性。",
+        "Uses `Role::Region` and derives all token colors from theme semantic tokens and Oklab mixes for light/dark legibility.",
+    )],
     motion: &[Bilingual::new(
         "底部展开栏箭头通过 `0.22s` 临界阻尼弹簧在 `0°` 与 `180°` 间平滑翻转，复制按钮自带 `0.22s` 宽度变形与手绘对勾。",
         "The collapse chevron rotates on a `0.22s` critically damped spring, paired with `CopyButton`'s width morph and self-drawing checkmark.",
@@ -166,7 +164,11 @@ impl Render for CodeBlockStory {
                     .gap(Spacing::S2)
                     .child(
                         Button::new("cb-tab-rs")
-                            .label(if is_zh { "Rust 示例（可折叠）" } else { "Rust (collapsible)" })
+                            .label(if is_zh {
+                                "Rust 示例（可折叠）"
+                            } else {
+                                "Rust (collapsible)"
+                            })
                             .variant(if self.tab == 0 {
                                 ButtonVariant::Primary
                             } else {

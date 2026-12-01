@@ -7,12 +7,8 @@ use arc_ui::{
     SwipeActions, SwipeActionsRow,
 };
 use gpui_kit::{
-    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window,
-    assets::IconName,
-    base::StyledExt as _,
-    div,
-    prelude::FluentBuilder as _,
-    px,
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, assets::IconName,
+    base::StyledExt as _, div, prelude::FluentBuilder as _, px,
 };
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
@@ -207,8 +203,12 @@ impl SwipeActionsStory {
     pub fn new() -> Self {
         Self {
             items: Self::default_items(),
-            last_action_zh: SharedString::from("向右滑动行切换未读/置顶，向左滑动归档或删除，或点击右侧 ⋯ 菜单"),
-            last_action_en: SharedString::from("Swipe right for unread/pin, swipe left to archive or delete, or click ⋯"),
+            last_action_zh: SharedString::from(
+                "向右滑动行切换未读/置顶，向左滑动归档或删除，或点击右侧 ⋯ 菜单",
+            ),
+            last_action_en: SharedString::from(
+                "Swipe right for unread/pin, swipe left to archive or delete, or click ⋯",
+            ),
         }
     }
 
@@ -411,7 +411,11 @@ impl Render for SwipeActionsStory {
                                 found.pinned = !found.pinned;
                                 this.last_action_zh = SharedString::from(format!(
                                     "已{}「{}」",
-                                    if found.pinned { "置顶" } else { "取消置顶" },
+                                    if found.pinned {
+                                        "置顶"
+                                    } else {
+                                        "取消置顶"
+                                    },
                                     found.subject_zh
                                 ));
                                 this.last_action_en = SharedString::from(format!(
@@ -429,10 +433,8 @@ impl Render for SwipeActionsStory {
                         .on_select(cx.listener(move |this, _, _, cx| {
                             if let Some(pos) = this.items.iter().position(|it| it.id == item_id) {
                                 let removed = this.items.remove(pos);
-                                this.last_action_zh = SharedString::from(format!(
-                                    "已归档「{}」",
-                                    removed.subject_zh
-                                ));
+                                this.last_action_zh =
+                                    SharedString::from(format!("已归档「{}」", removed.subject_zh));
                                 this.last_action_en = SharedString::from(format!(
                                     "Archived \"{}\"",
                                     removed.subject_en
@@ -445,10 +447,8 @@ impl Render for SwipeActionsStory {
                         .on_select(cx.listener(move |this, _, _, cx| {
                             if let Some(pos) = this.items.iter().position(|it| it.id == item_id) {
                                 let removed = this.items.remove(pos);
-                                this.last_action_zh = SharedString::from(format!(
-                                    "已删除「{}」",
-                                    removed.subject_zh
-                                ));
+                                this.last_action_zh =
+                                    SharedString::from(format!("已删除「{}」", removed.subject_zh));
                                 this.last_action_en = SharedString::from(format!(
                                     "Deleted \"{}\"",
                                     removed.subject_en

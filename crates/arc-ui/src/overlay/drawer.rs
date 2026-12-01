@@ -433,8 +433,10 @@ impl RenderOnce for Drawer {
             };
             (f32::from(viewport.width) - 16.0).clamp(220.0_f32.min(max_w), max_w)
         } else {
-            (f32::from(viewport.height) - 32.0)
-                .clamp(200.0_f32.min(DRAWER_MAX_VERTICAL_SIZE), DRAWER_MAX_VERTICAL_SIZE)
+            (f32::from(viewport.height) - 32.0).clamp(
+                200.0_f32.min(DRAWER_MAX_VERTICAL_SIZE),
+                DRAWER_MAX_VERTICAL_SIZE,
+            )
         };
 
         // Slide spring (`0.0` when open, `edge_sign * base_extent` when closed) plus active drag offset.

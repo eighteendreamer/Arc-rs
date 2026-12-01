@@ -50,31 +50,46 @@ LineChart::new("traffic", "Requests", series, data).unit("req/s")"#,
             name: "series",
             ty: "Vec<LineChartSeries>",
             default: "required",
-            description: Bilingual::new("序列定义（key、标签、颜色、虚线与面积填充）。", "Series descriptors with key, label, color, dashed, and area flags."),
+            description: Bilingual::new(
+                "序列定义（key、标签、颜色、虚线与面积填充）。",
+                "Series descriptors with key, label, color, dashed, and area flags.",
+            ),
         },
         ApiPropDoc {
             name: "data",
             ty: "Vec<LineChartDatum>",
             default: "required",
-            description: Bilingual::new("时间点数组，每项包含各序列数值映射。", "Ordered data points mapping series keys to numeric values."),
+            description: Bilingual::new(
+                "时间点数组，每项包含各序列数值映射。",
+                "Ordered data points mapping series keys to numeric values.",
+            ),
         },
         ApiPropDoc {
             name: "curve",
             ty: "LineCurve",
             default: "Smooth",
-            description: Bilingual::new("单调三次平滑曲线 (`Smooth`) 或直线段 (`Linear`)。", "Monotone cubic smooth curve or straight segments."),
+            description: Bilingual::new(
+                "单调三次平滑曲线 (`Smooth`) 或直线段 (`Linear`)。",
+                "Monotone cubic smooth curve or straight segments.",
+            ),
         },
         ApiPropDoc {
             name: "legend / loading",
             ty: "bool",
             default: "auto / false",
-            description: Bilingual::new("是否显示交互图例以及加载暗淡态。", "Show interactive legend chips and dimmed loading state."),
+            description: Bilingual::new(
+                "是否显示交互图例以及加载暗淡态。",
+                "Show interactive legend chips and dimmed loading state.",
+            ),
         },
     ],
     keyboard: &[
         KeyBindingDoc {
             key: "ArrowLeft / ArrowRight",
-            action: Bilingual::new("沿时间轴逐点移动十字准星与提示浮窗。", "Move crosshair and tooltip along points."),
+            action: Bilingual::new(
+                "沿时间轴逐点移动十字准星与提示浮窗。",
+                "Move crosshair and tooltip along points.",
+            ),
         },
         KeyBindingDoc {
             key: "Home / End",
@@ -82,7 +97,10 @@ LineChart::new("traffic", "Requests", series, data).unit("req/s")"#,
         },
         KeyBindingDoc {
             key: "Escape",
-            action: Bilingual::new("隐藏十字准星与浮窗。", "Dismiss crosshair and floating tooltip."),
+            action: Bilingual::new(
+                "隐藏十字准星与浮窗。",
+                "Dismiss crosshair and floating tooltip.",
+            ),
         },
     ],
     accessibility: &[Bilingual::new(
@@ -129,19 +147,53 @@ impl Render for LineChartStory {
 
         let series = vec![
             LineChartSeries::new("cur", "This cycle").area(true),
-            LineChartSeries::new("prev", "Prior cycle").dashed(true).area(false),
+            LineChartSeries::new("prev", "Prior cycle")
+                .dashed(true)
+                .area(false),
             LineChartSeries::new("target", "Forecast").area(false),
         ];
 
         let data = vec![
-            LineChartDatum::new("d1", "Sep 1").axis_label("Sep 1").value("cur", 1180.0).value("prev", 960.0).value("target", 1100.0),
-            LineChartDatum::new("d2", "Sep 3").axis_label("Sep 3").value("cur", 1340.0).value("prev", 1040.0).value("target", 1220.0),
-            LineChartDatum::new("d3", "Sep 5").axis_label("Sep 5").value("cur", 1290.0).value("prev", 1110.0).value("target", 1310.0),
-            LineChartDatum::new("d4", "Sep 7").axis_label("Sep 7").value("cur", 1560.0).value("prev", 1180.0).value("target", 1420.0),
-            LineChartDatum::new("d5", "Sep 9").axis_label("Sep 9").value("cur", 1710.0).value("prev", 1290.0).value("target", 1550.0),
-            LineChartDatum::new("d6", "Sep 11").axis_label("Sep 11").value("cur", 1640.0).value("prev", 1360.0).value("target", 1660.0),
-            LineChartDatum::new("d7", "Sep 13").axis_label("Sep 13").value("cur", 1920.0).value("prev", 1410.0).value("target", 1780.0),
-            LineChartDatum::new("d8", "Sep 15").axis_label("Sep 15").value("cur", 2140.0).value("prev", 1520.0).value("target", 1900.0),
+            LineChartDatum::new("d1", "Sep 1")
+                .axis_label("Sep 1")
+                .value("cur", 1180.0)
+                .value("prev", 960.0)
+                .value("target", 1100.0),
+            LineChartDatum::new("d2", "Sep 3")
+                .axis_label("Sep 3")
+                .value("cur", 1340.0)
+                .value("prev", 1040.0)
+                .value("target", 1220.0),
+            LineChartDatum::new("d3", "Sep 5")
+                .axis_label("Sep 5")
+                .value("cur", 1290.0)
+                .value("prev", 1110.0)
+                .value("target", 1310.0),
+            LineChartDatum::new("d4", "Sep 7")
+                .axis_label("Sep 7")
+                .value("cur", 1560.0)
+                .value("prev", 1180.0)
+                .value("target", 1420.0),
+            LineChartDatum::new("d5", "Sep 9")
+                .axis_label("Sep 9")
+                .value("cur", 1710.0)
+                .value("prev", 1290.0)
+                .value("target", 1550.0),
+            LineChartDatum::new("d6", "Sep 11")
+                .axis_label("Sep 11")
+                .value("cur", 1640.0)
+                .value("prev", 1360.0)
+                .value("target", 1660.0),
+            LineChartDatum::new("d7", "Sep 13")
+                .axis_label("Sep 13")
+                .value("cur", 1920.0)
+                .value("prev", 1410.0)
+                .value("target", 1780.0),
+            LineChartDatum::new("d8", "Sep 15")
+                .axis_label("Sep 15")
+                .value("cur", 2140.0)
+                .value("prev", 1520.0)
+                .value("target", 1900.0),
         ];
 
         let preview = div()
@@ -157,7 +209,11 @@ impl Render for LineChartStory {
                     .child(
                         Button::new("story-line-curve")
                             .label(if self.curve == LineCurve::Smooth {
-                                if locale == Locale::ZhCn { "切换为折线 Linear" } else { "Switch to Linear" }
+                                if locale == Locale::ZhCn {
+                                    "切换为折线 Linear"
+                                } else {
+                                    "Switch to Linear"
+                                }
                             } else if locale == Locale::ZhCn {
                                 "切换为平滑 Smooth"
                             } else {
@@ -179,7 +235,11 @@ impl Render for LineChartStory {
                     .child(
                         Button::new("story-line-loading")
                             .label(if self.loading {
-                                if locale == Locale::ZhCn { "结束加载态" } else { "Clear loading" }
+                                if locale == Locale::ZhCn {
+                                    "结束加载态"
+                                } else {
+                                    "Clear loading"
+                                }
                             } else if locale == Locale::ZhCn {
                                 "模拟加载态"
                             } else {

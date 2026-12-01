@@ -29,11 +29,7 @@ pub struct BarChartDatum {
 }
 
 impl BarChartDatum {
-    pub fn new(
-        key: impl Into<SharedString>,
-        label: impl Into<SharedString>,
-        value: f64,
-    ) -> Self {
+    pub fn new(key: impl Into<SharedString>, label: impl Into<SharedString>, value: f64) -> Self {
         Self {
             key: key.into(),
             label: label.into(),
@@ -54,10 +50,7 @@ pub fn bar_chart_stats(data: &[BarChartDatum]) -> (f64, f64) {
         return (0.0, 0.0);
     }
     let sum: f64 = data.iter().map(|d| d.value.max(0.0)).sum();
-    let peak = data
-        .iter()
-        .map(|d| d.value.max(0.0))
-        .fold(0.0f64, f64::max);
+    let peak = data.iter().map(|d| d.value.max(0.0)).fold(0.0f64, f64::max);
     (sum / data.len() as f64, peak)
 }
 
@@ -75,7 +68,7 @@ pub fn bar_chart_visible_axis_indices(data: &[BarChartDatum], plot_width: f32) -
         return Vec::new();
     }
     let max_labels = (plot_width / 46.0).floor().max(2.0) as usize;
-    let stride = ((labeled.len() + max_labels - 1) / max_labels).max(1);
+    let stride = labeled.len().div_ceil(max_labels).max(1);
     let mut picked: Vec<usize> = labeled
         .into_iter()
         .rev()
@@ -184,10 +177,7 @@ impl RenderOnce for BarChart {
         let (active_idx, focus_handle, plot_w) = {
             let st = st_rc.borrow();
             let idx = st.active.filter(|_| count > 0).map(|i| i.min(last));
-            let w: f32 = st
-                .plot_bounds
-                .map(|b| b.size.width.into())
-                .unwrap_or(480.0);
+            let w: f32 = st.plot_bounds.map(|b| b.size.width.into()).unwrap_or(480.0);
             (idx, st.focus.clone(), w)
         };
 
@@ -311,7 +301,7 @@ impl RenderOnce for BarChart {
                 // Bars with rounded top corners
                 if count > 0 {
                     let slot_w = w / count as f32;
-                    let bar_w = (slot_w * BAR_CHART_FILL_RATIO).min(BAR_CHART_MAX_BAR_W).max(3.0);
+                    let bar_w = (slot_w * BAR_CHART_FILL_RATIO).clamp(3.0, BAR_CHART_MAX_BAR_W);
                     for (i, &val) in anim_values.iter().enumerate() {
                         let bar_h = ((val / anim_top) * usable_h).clamp(0.0, usable_h);
                         if bar_h <= 0.5 {
@@ -328,13 +318,16 @@ impl RenderOnce for BarChart {
                             bar_color
                         };
                         window.paint_quad(
-                            fill(Bounds::new(point(px(x), px(y)), size(px(bar_w), px(bar_h))), col)
-                                .corner_radii(Corners {
-                                    top_left: px(r),
-                                    top_right: px(r),
-                                    bottom_right: px(0.0),
-                                    bottom_left: px(0.0),
-                                }),
+                            fill(
+                                Bounds::new(point(px(x), px(y)), size(px(bar_w), px(bar_h))),
+                                col,
+                            )
+                            .corner_radii(Corners {
+                                top_left: px(r),
+                                top_right: px(r),
+                                bottom_right: px(0.0),
+                                bottom_left: px(0.0),
+                            }),
                         );
                     }
                 }
@@ -362,11 +355,7 @@ impl RenderOnce for BarChart {
         let visible_axis = bar_chart_visible_axis_indices(&self.data, plot_w);
 
         // Y-axis tick labels column on right
-        let mut y_axis = div()
-            .w(px(44.0))
-            .h(px(plot_height))
-            .flex_none()
-            .relative();
+        let mut y_axis = div().w(px(44.0)).h(px(plot_height)).flex_none().relative();
         let usable_h = (plot_height - BAR_CHART_TOP_PAD).max(8.0);
         for &t in &scale.ticks {
             let y = (plot_height - (t as f32 / anim_top) * usable_h - 7.0)
@@ -383,15 +372,13 @@ impl RenderOnce for BarChart {
         }
 
         // X-axis label row
-        let mut x_axis = div()
-            .w_full()
-            .h(px(20.0))
-            .relative();
+        let mut x_axis = div().w_full().h(px(20.0)).relative();
         if count > 0 {
             let slot_w = plot_w / count as f32;
             for idx in visible_axis {
                 if let Some(ref text) = self.data[idx].axis_label {
-                    let left_px = ((idx as f32 + 0.5) * slot_w - 22.0).clamp(0.0, (plot_w - 44.0).max(0.0));
+                    let left_px =
+                        ((idx as f32 + 0.5) * slot_w - 22.0).clamp(0.0, (plot_w - 44.0).max(0.0));
                     x_axis = x_axis.child(
                         div()
                             .absolute()

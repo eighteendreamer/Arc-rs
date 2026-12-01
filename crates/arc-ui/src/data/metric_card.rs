@@ -374,7 +374,13 @@ impl RenderOnce for MetricCard {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(render_swapped_text(&change_track, now, pill_fg, reduced, true))
+                .child(render_swapped_text(
+                    &change_track,
+                    now,
+                    pill_fg,
+                    reduced,
+                    true,
+                ))
                 .on_children_prepainted(move |bounds, window, _| {
                     if let Some(b) = bounds.first() {
                         let w = f32::from(b.size.width) + 18.0;
@@ -424,33 +430,23 @@ impl RenderOnce for MetricCard {
                     .items_center()
                     .justify_between()
                     .gap(Spacing::S3)
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .child(render_swapped_text(
-                                &label_track,
-                                now,
-                                colors.text_secondary,
-                                reduced,
-                                false,
-                            )),
-                    )
+                    .child(div().flex_1().min_w(px(0.0)).child(render_swapped_text(
+                        &label_track,
+                        now,
+                        colors.text_secondary,
+                        reduced,
+                        false,
+                    )))
                     .when_some(change_pill, |el, pill| el.child(pill)),
             )
             .child(counter)
-            .child(
-                div()
-                    .w_full()
-                    .mt(Spacing::S4)
-                    .child(render_swapped_text(
-                        &context_track,
-                        now,
-                        colors.text_muted,
-                        reduced,
-                        false,
-                    )),
-            )
+            .child(div().w_full().mt(Spacing::S4).child(render_swapped_text(
+                &context_track,
+                now,
+                colors.text_muted,
+                reduced,
+                false,
+            )))
             .into_any_element()
     }
 }

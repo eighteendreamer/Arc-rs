@@ -10,9 +10,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use arc_motion::{
-    ArcPresence, ArcPresenceConfig, CubicBezier, is_reduced_motion, motion_now,
-};
+use arc_motion::{ArcPresence, ArcPresenceConfig, CubicBezier, is_reduced_motion, motion_now};
 use arc_tokens::{ActiveArcTheme as _, Radii, Shadows, Spacing, Typography, oklab_mix};
 use gpui_kit::{
     AnyElement, App, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent, MouseButton,
@@ -202,10 +200,7 @@ pub struct FilterToolbar {
 }
 
 impl FilterToolbar {
-    pub fn new(
-        id: impl Into<ElementId>,
-        filters: impl IntoIterator<Item = FilterChip>,
-    ) -> Self {
+    pub fn new(id: impl Into<ElementId>, filters: impl IntoIterator<Item = FilterChip>) -> Self {
         Self {
             id: id.into(),
             label: SharedString::from("Active filters"),
@@ -349,7 +344,11 @@ impl RenderOnce for FilterToolbar {
                     .items_center()
                     .gap(px(5.0))
                     .text_size(Typography::TEXT_XS)
-                    .child(div().text_color(colors.text_muted).child(chip.label.clone()))
+                    .child(
+                        div()
+                            .text_color(colors.text_muted)
+                            .child(chip.label.clone()),
+                    )
                     .when_some(chip.value.clone(), |el, val| {
                         el.child(div().font_medium().text_color(colors.foreground).child(val))
                     })
@@ -486,11 +485,7 @@ impl RenderOnce for FilterToolbar {
                         .find(|c| c.id == field.id)
                         .and_then(|c| c.value.clone());
 
-                    let mut list_box = div()
-                        .opacity(step_t)
-                        .flex()
-                        .flex_col()
-                        .gap(px(2.0));
+                    let mut list_box = div().opacity(step_t).flex().flex_col().gap(px(2.0));
 
                     for (idx, opt) in field.options.iter().enumerate() {
                         let is_checked = current_val.as_ref() == Some(&opt.value);
@@ -564,10 +559,14 @@ impl RenderOnce for FilterToolbar {
                                                         |_, _, _| {},
                                                         move |bounds, _, window, _| {
                                                             let cx_p = f32::from(bounds.origin.x)
-                                                                + f32::from(bounds.size.width) * 0.5;
+                                                                + f32::from(bounds.size.width)
+                                                                    * 0.5;
                                                             let cy_p = f32::from(bounds.origin.y)
-                                                                + f32::from(bounds.size.height) * 0.5;
-                                                            paint_check(cx_p, cy_p, chk_col, window);
+                                                                + f32::from(bounds.size.height)
+                                                                    * 0.5;
+                                                            paint_check(
+                                                                cx_p, cy_p, chk_col, window,
+                                                            );
                                                         },
                                                     )
                                                     .size_full(),
@@ -580,11 +579,7 @@ impl RenderOnce for FilterToolbar {
                     panel = panel.child(list_box);
                 } else {
                     // Step 1: choose field
-                    let mut list_box = div()
-                        .opacity(step_t)
-                        .flex()
-                        .flex_col()
-                        .gap(px(2.0));
+                    let mut list_box = div().opacity(step_t).flex().flex_col().gap(px(2.0));
                     for (idx, field) in self.fields.iter().enumerate() {
                         let is_hi = idx == highlighted_idx;
                         let active_val = self
@@ -702,8 +697,9 @@ impl RenderOnce for FilterToolbar {
                             if let Some(field) = cur_field {
                                 if key == "enter" {
                                     let opt = &field.options[idx];
-                                    let chip = FilterChip::new(field.id.clone(), field.label.clone())
-                                        .value(opt.display_label());
+                                    let chip =
+                                        FilterChip::new(field.id.clone(), field.label.clone())
+                                            .value(opt.display_label());
                                     {
                                         let mut st = st_k.borrow_mut();
                                         st.menu_open = false;
@@ -791,31 +787,31 @@ impl RenderOnce for FilterToolbar {
             );
         }
 
-        if self.filters.len() >= 2 {
-            if let Some(cb_clear) = self.on_clear_all {
-                let clear_hover = oklab_mix(colors.foreground, colors.surface, 0.05);
-                chips_row = chips_row.child(
-                    div()
-                        .id(ElementId::NamedChild(
-                            self.id.clone().into(),
-                            SharedString::from("ft-clear-all"),
-                        ))
-                        .h(px(30.0))
-                        .px(Spacing::S2)
-                        .rounded(Radii::CONTROL)
-                        .hover(move |s| s.bg(clear_hover))
-                        .cursor_pointer()
-                        .flex()
-                        .items_center()
-                        .text_size(Typography::TEXT_XS)
-                        .text_color(colors.text_muted)
-                        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                            cb_clear(window, cx);
-                            window.refresh();
-                        })
-                        .child(self.clear_label),
-                );
-            }
+        if self.filters.len() >= 2
+            && let Some(cb_clear) = self.on_clear_all
+        {
+            let clear_hover = oklab_mix(colors.foreground, colors.surface, 0.05);
+            chips_row = chips_row.child(
+                div()
+                    .id(ElementId::NamedChild(
+                        self.id.clone().into(),
+                        SharedString::from("ft-clear-all"),
+                    ))
+                    .h(px(30.0))
+                    .px(Spacing::S2)
+                    .rounded(Radii::CONTROL)
+                    .hover(move |s| s.bg(clear_hover))
+                    .cursor_pointer()
+                    .flex()
+                    .items_center()
+                    .text_size(Typography::TEXT_XS)
+                    .text_color(colors.text_muted)
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        cb_clear(window, cx);
+                        window.refresh();
+                    })
+                    .child(self.clear_label),
+            );
         }
 
         let trailing_el = self.trailing.as_ref().map(|t| t(window, cx));

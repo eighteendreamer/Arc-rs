@@ -173,6 +173,9 @@ struct WaffleState {
     last_tick: f64,
 }
 
+type ValueFormatter = Rc<dyn Fn(f64, &WaffleCategory) -> String>;
+type ActiveChangeHandler = Rc<dyn Fn(Option<SharedString>, &mut Window, &mut App)>;
+
 /// Interactive unit grid `WaffleChart`.
 #[derive(IntoElement)]
 pub struct WaffleChart {
@@ -180,13 +183,13 @@ pub struct WaffleChart {
     data: Vec<WaffleCategory>,
     label: SharedString,
     unit: SharedString,
-    format_value: Option<Rc<dyn Fn(f64, &WaffleCategory) -> String>>,
+    format_value: Option<ValueFormatter>,
     rows: usize,
     columns: usize,
     accent_key: Option<Option<SharedString>>,
     active_key: Option<Option<SharedString>>,
     default_active_key: Option<SharedString>,
-    on_active_change: Option<Rc<dyn Fn(Option<SharedString>, &mut Window, &mut App)>>,
+    on_active_change: Option<ActiveChangeHandler>,
     legend: bool,
     decimals: usize,
     empty_label: SharedString,
@@ -221,10 +224,7 @@ impl WaffleChart {
         self
     }
 
-    pub fn format_value(
-        mut self,
-        f: impl Fn(f64, &WaffleCategory) -> String + 'static,
-    ) -> Self {
+    pub fn format_value(mut self, f: impl Fn(f64, &WaffleCategory) -> String + 'static) -> Self {
         self.format_value = Some(Rc::new(f));
         self
     }
@@ -322,33 +322,34 @@ impl RenderOnce for WaffleChart {
             ElementId::NamedChild(self.id.clone().into(), "__waffle-state".into()),
             cx,
             |_w, cx| {
-            let init_base: Vec<WaffleCell> = (0..cell_count)
-                .map(|id| WaffleCell {
-                    id,
-                    key: None,
-                    slot: id,
-                })
-                .collect();
-            let cells = waffle_reassign(&init_base, &keys, &counts);
-            let prev_slots = cells.iter().map(|c| c.slot).collect();
-            WaffleState {
-                focus_handle: cx.focus_handle(),
-                signature: signature.clone(),
-                cells,
-                prev_slots,
-                own_pinned: default_pinned.clone(),
-                preview_key: None,
-                pointer: None,
-                grid_bounds: Bounds::default(),
-                reveal_spring: {
-                    let mut sp = ChartSpring::new(if reduced { 1.0 } else { 0.0 });
-                    sp.set_target(1.0);
-                    sp
-                },
-                morph_spring: ChartSpring::new(1.0),
-                last_tick: now,
-            }
-        });
+                let init_base: Vec<WaffleCell> = (0..cell_count)
+                    .map(|id| WaffleCell {
+                        id,
+                        key: None,
+                        slot: id,
+                    })
+                    .collect();
+                let cells = waffle_reassign(&init_base, &keys, &counts);
+                let prev_slots = cells.iter().map(|c| c.slot).collect();
+                WaffleState {
+                    focus_handle: cx.focus_handle(),
+                    signature: signature.clone(),
+                    cells,
+                    prev_slots,
+                    own_pinned: default_pinned.clone(),
+                    preview_key: None,
+                    pointer: None,
+                    grid_bounds: Bounds::default(),
+                    reveal_spring: {
+                        let mut sp = ChartSpring::new(if reduced { 1.0 } else { 0.0 });
+                        sp.set_target(1.0);
+                        sp
+                    },
+                    morph_spring: ChartSpring::new(1.0),
+                    last_tick: now,
+                }
+            },
+        );
 
         // Reconcile dataset updates with minimal cell travel
         if state.read(cx).signature != signature {
@@ -430,10 +431,7 @@ impl RenderOnce for WaffleChart {
             if accent.as_deref() == Some(k) {
                 return colors.series.series_1;
             }
-            let rank = non_accent_order
-                .iter()
-                .position(|x| x == k)
-                .unwrap_or(0);
+            let rank = non_accent_order.iter().position(|x| x == k).unwrap_or(0);
             if rank < 3 {
                 chart_series_color(&colors, rank + 1)
             } else {
@@ -449,10 +447,7 @@ impl RenderOnce for WaffleChart {
             if accent.as_deref() == Some(k) {
                 return WaffleCellShape::Square;
             }
-            let rank = non_accent_order
-                .iter()
-                .position(|x| x == k)
-                .unwrap_or(0);
+            let rank = non_accent_order.iter().position(|x| x == k).unwrap_or(0);
             match rank % 3 {
                 0 => WaffleCellShape::Square,
                 1 => WaffleCellShape::Round,
@@ -471,8 +466,8 @@ impl RenderOnce for WaffleChart {
         // Grid sizing: square cells filling container width up to 240px side when legend sits beside it
         let measured_w: f32 = snap.grid_bounds.size.width.into();
         let grid_w = if measured_w > 40.0 { measured_w } else { 220.0 };
-        let cell_size = ((grid_w - CELL_GAP * (columns.saturating_sub(1) as f32)) / columns as f32)
-            .max(6.0);
+        let cell_size =
+            ((grid_w - CELL_GAP * (columns.saturating_sub(1) as f32)) / columns as f32).max(6.0);
         let grid_h = cell_size * rows as f32 + CELL_GAP * (rows.saturating_sub(1) as f32);
 
         let place = |slot: usize| -> (f32, f32) {
@@ -518,7 +513,8 @@ impl RenderOnce for WaffleChart {
         let key_state = state.clone();
 
         let slot_at = move |lx: f32, ly: f32, w: f32| -> Option<usize> {
-            let sz = ((w - CELL_GAP * (columns.saturating_sub(1) as f32)) / columns as f32).max(1.0);
+            let sz =
+                ((w - CELL_GAP * (columns.saturating_sub(1) as f32)) / columns as f32).max(1.0);
             let step = sz + CELL_GAP;
             let col = (lx / step).floor() as isize;
             let row = (ly / step).floor() as isize;
@@ -695,22 +691,19 @@ impl RenderOnce for WaffleChart {
         }
 
         // Floating tooltip anchored to hovered/keyboard-focused cell
-        let reading = snap
-            .pointer
-            .as_ref()
-            .and_then(|(k, sl)| {
-                self.data
-                    .iter()
-                    .find(|d| d.key.as_ref() == k)
-                    .map(|item| (item, *sl))
-            });
+        let reading = snap.pointer.as_ref().and_then(|(k, sl)| {
+            self.data
+                .iter()
+                .find(|d| d.key.as_ref() == k)
+                .map(|item| (item, *sl))
+        });
         let mut board = div().relative().child(grid_el);
         if let Some((item, slot)) = reading {
             let (cx_px, cy_px) = place(slot);
             let tip_w = 176.0f32;
             let tip_h = 52.0f32;
-            let left = (cx_px + cell_size * 0.5 - tip_w * 0.5)
-                .clamp(0.0, (grid_w - tip_w).max(0.0));
+            let left =
+                (cx_px + cell_size * 0.5 - tip_w * 0.5).clamp(0.0, (grid_w - tip_w).max(0.0));
             let top = if cy_px - tip_h - 8.0 >= 0.0 {
                 cy_px - tip_h - 8.0
             } else {
@@ -811,7 +804,12 @@ impl RenderOnce for WaffleChart {
 
         if self.legend && !empty {
             let on_active = self.on_active_change.clone();
-            let mut legend_col = div().flex_1().min_w(px(160.0)).flex().flex_col().gap(px(4.0));
+            let mut legend_col = div()
+                .flex_1()
+                .min_w(px(160.0))
+                .flex()
+                .flex_col()
+                .gap(px(4.0));
 
             for item in &self.data {
                 let k = item.key.to_string();
@@ -868,7 +866,11 @@ impl RenderOnce for WaffleChart {
                             });
                         })
                         .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                            let next = if is_pinned { None } else { Some(click_key.clone()) };
+                            let next = if is_pinned {
+                                None
+                            } else {
+                                Some(click_key.clone())
+                            };
                             if !is_controlled {
                                 click_st.update(cx, |s, cx| {
                                     s.own_pinned = next.clone();
@@ -898,11 +900,7 @@ impl RenderOnce for WaffleChart {
                                 .text_size(px(13.0))
                                 .font_medium()
                                 .text_color(colors.text_muted)
-                                .child(format!(
-                                    "{:.prec$}%",
-                                    share_of(item),
-                                    prec = self.decimals
-                                )),
+                                .child(format!("{:.prec$}%", share_of(item), prec = self.decimals)),
                         ),
                 );
             }

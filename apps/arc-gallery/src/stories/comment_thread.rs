@@ -198,7 +198,11 @@ impl Render for CommentThreadStory {
                             "story-comment-count",
                             format!(
                                 "{}: {}",
-                                if locale == Locale::ZhCn { "活跃评论" } else { "Comments" },
+                                if locale == Locale::ZhCn {
+                                    "活跃评论"
+                                } else {
+                                    "Comments"
+                                },
                                 total
                             ),
                         )
@@ -208,7 +212,11 @@ impl Render for CommentThreadStory {
                         Badge::new(
                             "story-comment-status",
                             if self.resolved {
-                                if locale == Locale::ZhCn { "已解决" } else { "Resolved" }
+                                if locale == Locale::ZhCn {
+                                    "已解决"
+                                } else {
+                                    "Resolved"
+                                }
                             } else if locale == Locale::ZhCn {
                                 "讨论中"
                             } else {

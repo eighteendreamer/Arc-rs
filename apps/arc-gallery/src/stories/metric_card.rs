@@ -168,7 +168,11 @@ impl Render for MetricCardStory {
         let locale = cx.arc_locale();
         let is_zh = matches!(locale, Locale::ZhCn);
         let snap = &PERIODS[self.period_idx % PERIODS.len()];
-        let vs_label = if is_zh { snap.context_zh } else { snap.context_en };
+        let vs_label = if is_zh {
+            snap.context_zh
+        } else {
+            snap.context_en
+        };
 
         let mut toolbar = div()
             .flex()
@@ -215,7 +219,11 @@ impl Render for MetricCardStory {
                         div().flex_1().min_w(px(210.0)).child(
                             MetricCard::new(
                                 "metric-rev",
-                                if is_zh { "月度经常性收入" } else { "Monthly Revenue" },
+                                if is_zh {
+                                    "月度经常性收入"
+                                } else {
+                                    "Monthly Revenue"
+                                },
                                 snap.revenue,
                                 vs_label,
                             )
@@ -227,7 +235,11 @@ impl Render for MetricCardStory {
                         div().flex_1().min_w(px(210.0)).child(
                             MetricCard::new(
                                 "metric-users",
-                                if is_zh { "活跃团队数" } else { "Active Teams" },
+                                if is_zh {
+                                    "活跃团队数"
+                                } else {
+                                    "Active Teams"
+                                },
                                 snap.users,
                                 vs_label,
                             )
@@ -259,9 +271,17 @@ impl Render for MetricCardStory {
                         div().flex_1().min_w(px(240.0)).child(
                             MetricCard::new(
                                 "metric-ex-neutral",
-                                if is_zh { "平均响应时间" } else { "Median Latency" },
+                                if is_zh {
+                                    "平均响应时间"
+                                } else {
+                                    "Median Latency"
+                                },
                                 38.4,
-                                if is_zh { "与昨日持平" } else { "flat vs yesterday" },
+                                if is_zh {
+                                    "与昨日持平"
+                                } else {
+                                    "flat vs yesterday"
+                                },
                             )
                             .suffix(" ms")
                             .decimals(1)
@@ -272,9 +292,17 @@ impl Render for MetricCardStory {
                         div().flex_1().min_w(px(240.0)).child(
                             MetricCard::new(
                                 "metric-ex-plain",
-                                if is_zh { "已移植组件数" } else { "Ported Components" },
+                                if is_zh {
+                                    "已移植组件数"
+                                } else {
+                                    "Ported Components"
+                                },
                                 97.0,
-                                if is_zh { "P6 批次 1 已完成" } else { "P6 batch 1 complete" },
+                                if is_zh {
+                                    "P6 批次 1 已完成"
+                                } else {
+                                    "P6 batch 1 complete"
+                                },
                             )
                             .suffix(" / 121")
                             .change("+4"),

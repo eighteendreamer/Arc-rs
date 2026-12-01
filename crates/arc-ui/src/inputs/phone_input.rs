@@ -1501,36 +1501,42 @@ impl RenderOnce for PhoneInput {
                         )
                         .child(div().mx(px(14.0)).h(px(1.0)).bg(colors.border))
                         .child(
-                            div().flex_none().flex().flex_col().px(px(6.0)).pb(px(6.0)).child(
-                                div()
-                                    .id(ElementId::NamedChild(
-                                        self.id.clone().into(),
-                                        "country-scroll".into(),
-                                    ))
-                                    .test_support()
-                                    .relative()
-                                    .w_full()
-                                    .pt(px(6.0))
-                                    .h(px(PHONE_LIST_MAX_H))
-                                    .max_h(px(PHONE_LIST_MAX_H))
-                                    .overflow_y_scroll()
-                                    .on_scroll(|_, _, cx| cx.stop_propagation())
-                                    .flex()
-                                    .flex_col()
-                                    .gap(px(2.0))
-                                    .child(
-                                        div()
-                                            .absolute()
-                                            .left_0()
-                                            .right_0()
-                                            .top(px(pill_y))
-                                            .h(px(36.0))
-                                            .rounded(px(6.0))
-                                            .bg(highlight_bg),
-                                    )
-                                    .children(section_els)
-                                    .children(empty_el),
-                            ),
+                            div()
+                                .flex_none()
+                                .flex()
+                                .flex_col()
+                                .px(px(6.0))
+                                .pb(px(6.0))
+                                .child(
+                                    div()
+                                        .id(ElementId::NamedChild(
+                                            self.id.clone().into(),
+                                            "country-scroll".into(),
+                                        ))
+                                        .test_support()
+                                        .relative()
+                                        .w_full()
+                                        .pt(px(6.0))
+                                        .h(px(PHONE_LIST_MAX_H))
+                                        .max_h(px(PHONE_LIST_MAX_H))
+                                        .overflow_y_scroll()
+                                        .on_scroll(|_, _, cx| cx.stop_propagation())
+                                        .flex()
+                                        .flex_col()
+                                        .gap(px(2.0))
+                                        .child(
+                                            div()
+                                                .absolute()
+                                                .left_0()
+                                                .right_0()
+                                                .top(px(pill_y))
+                                                .h(px(36.0))
+                                                .rounded(px(6.0))
+                                                .bg(highlight_bg),
+                                        )
+                                        .children(section_els)
+                                        .children(empty_el),
+                                ),
                         )
                         .child(
                             canvas(

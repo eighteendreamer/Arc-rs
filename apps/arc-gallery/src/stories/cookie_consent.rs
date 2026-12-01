@@ -7,7 +7,9 @@ use arc_ui::{
     CookieConsentAction, CookieConsentLabels, CookieConsentPosition, CookieConsentValue,
     clear_cookie_consent,
 };
-use gpui_kit::{Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px};
+use gpui_kit::{
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
+};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
 
@@ -200,7 +202,9 @@ impl CookieConsentStory {
         };
 
         let consent_summary = match &self.saved_value {
-            None => locale.text("尚未做出选择（显示横条）", "Undecided (Bar shown)").to_string(),
+            None => locale
+                .text("尚未做出选择（显示横条）", "Undecided (Bar shown)")
+                .to_string(),
             Some(map) => {
                 let enabled: Vec<&str> = map
                     .iter()
@@ -221,21 +225,26 @@ impl CookieConsentStory {
             .preferences_open(self.preferences_open)
             .position(self.position)
             .container_width_hint(760.0)
-            .on_change(move |value: &Option<CookieConsentValue>, action: CookieConsentAction, _window, cx| {
-                let next_val = value.clone();
-                entity_change.update(cx, |this, cx| {
-                    this.saved_value = next_val;
-                    this.preferences_open = false;
-                    this.last_action = match action {
-                        CookieConsentAction::AcceptAll => "AcceptAll",
-                        CookieConsentAction::RejectAll => "RejectAll",
-                        CookieConsentAction::Save => "Save",
-                        CookieConsentAction::Reset => "Reset",
-                    }
-                    .into();
-                    cx.notify();
-                });
-            })
+            .on_change(
+                move |value: &Option<CookieConsentValue>,
+                      action: CookieConsentAction,
+                      _window,
+                      cx| {
+                    let next_val = value.clone();
+                    entity_change.update(cx, |this, cx| {
+                        this.saved_value = next_val;
+                        this.preferences_open = false;
+                        this.last_action = match action {
+                            CookieConsentAction::AcceptAll => "AcceptAll",
+                            CookieConsentAction::RejectAll => "RejectAll",
+                            CookieConsentAction::Save => "Save",
+                            CookieConsentAction::Reset => "Reset",
+                        }
+                        .into();
+                        cx.notify();
+                    });
+                },
+            )
             .on_preferences_open_change(cx.listener(|this, open: &bool, _window, cx| {
                 this.preferences_open = *open;
                 cx.notify();

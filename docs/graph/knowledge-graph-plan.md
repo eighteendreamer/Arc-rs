@@ -12,7 +12,7 @@ title: knowledge-graph 方案
 
 1. **整体可行**。架构沿用 arc-flow 已验证的 `core（无 gpui）+ view（gpui）` 分层；三端后端确认：Linux (wgpu) / macOS (Metal) / Windows (Direct3D 11)（gpui-fast 0.1.19 `src/fast/layers/mod.rs:29-33`）。
 2. **可复用 arc-flow 的已验证资产**（直接引依赖或照结构重写，见 §3）：`SpatialGrid` 裁剪与命中、`Viewport` 视口数学、`paint_edge_batch` 边批量绘制、`FlowMotion` 动效组织、a11y 描述模式、`bench_frame_times` 无窗口帧基准。
-3. **2D 路线成立**：quad 批量（`window.paint_quad`）+ `PathBuilder` stroke/fill 批量已是 arc-flow 生产路径；5,000 节点 / 10,000 边 ≤ 16 ms 的目标靠「视口裁剪 + 同色同宽路径合并 + 低倍缩放直线化 + 纯平移路径复用」达成，无技术死角。
+3. **2D 绘制 API 可用，性能目标尚未达成**：quad 批量（`window.paint_quad`）+ `PathBuilder` stroke/fill 批量已有实现，但不能据此保证 5,000 节点 / 10,000 边 ≤ 16 ms。2026-11-29 补查当前锁定的 gpui-pre 0.3.14：`PaintedPath::new` 每次调用 `path.bin(scale_factor)`；10,000 边 CPU 分箱约 26–30 ms，缓存世界坐标或原始 Path 不能免除该步骤。后续须验证可重用绘制结果或专用线段通道，不能把 Canvas 合并策略直接视为本后端的达标证据。
 4. **3D 路线限定 CPU 投影**：**GPU 着色器探针结论为「不通」**——gpui-fast 0.1.19 的 `Primitive` 枚举封闭（`src/scene.rs:509-520`，仅 Quad/Path/Sprite/Surface/NativeView），无自定义 wgpu 绘制入口；`paint_surface` 仅 macOS/iOS 可用（`src/window.rs:5703`）。fork gpui 不在本组件线范围。**因此 3D 停在第 1 步（CPU 投影），原 G6 取消**，替代方向见 §5 的动态纹理探针（公开 API，可选）。
 5. 跨平台截图回归环境（Xvfb + 软件 Vulkan）已在仓库内跑通，直接沿用。
 
@@ -57,10 +57,12 @@ title: knowledge-graph 方案
 
 ### 2D
 
-- **节点**：缩小时 quad 批量画圆点（便宜）；放大到阈值才用 div 渲染卡片（沿用 LOD 外壳思路）。
+- **节点**：按用户 2026-11-30 的外观要求，所有 LOD 均显示圆点，名称在圆点上方居中，不再使用包住文字的方形卡片。缩小时 quad 批量画圆点；详细级使用 div 圆点 + 独立上方标签，沿用交互中心、LOD 上限与主题令牌。
 - **边**：同色同宽合并成一条路径；缩小时只画直线——直线进一步退化为细长 quad（两三角），比 path 更省。F8 实测路径是主要开销（8,000 边约 13 ms）。
-- **纯平移复用**：视口只平移时复用上一帧路径——具体为缓存世界坐标点集，绘制期仅做统一平移重投影（逐点加偏移，拷贝级开销）；缩放变化必须重建。
-- **标签**：按度数和缩放分级显示，网格内碰撞剔除，同屏最多 200 个。
+- **纯平移复用（待验证）**：内容版本与相机版本分离，优先复用几何或栅格缓存。仅缓存世界坐标点集 / 原始 Path，仍会在 `paint_path` 中重新 CPU 分箱，不应称为完整的路径绘制复用。PhotoCraft 的常驻纹理 + 相机 uniform 可作架构参考，但当前 GPUI 无同等公开自定义绘制回调；需单独验证可行接入与图谱动态布局下的失效成本，不自动 fork 或替换 UI 框架。
+- **GPU 快速绘制原型（已验证，2026-11-29）**：`crates/arc-graph-gpu`（wgpu 30 离屏原型）证实「实例化边/节点 + 相机 uniform 分离」路径成立——5,000 节点 / 10,000 边、1920×1200，CPU 提交耗时：相机平移 p50 0.17ms、相机缩放 p50 0.17ms、每帧全量重建 10,000 边实例 p50 0.31ms、内容全量重建 p50 0.31ms（RTX 4060 Laptop，Vulkan）。对照 arc-graph PathBuilder 基线（10,000 边 GPUI CPU 分箱 ~26-30ms、完整视图 52-65ms）低两个数量级，远优于 ≤16ms 目标。口径：CPU 提交（实例重建 + write_buffer + 编码 + submit），不含 GPU 执行与 present。像素验收（边/节点/选中描边/剔除断言）通过。
+- **GPUI 集成路径（已落地，2026-11-29）**：gpui-pre 0.3.14 在 Windows/Linux 无跨平台自定义 wgpu 绘制回调（`paint_surface` 仅 Apple），公开上屏通道为 `Window::paint_image(Arc<RenderImage>)`。已实现 `GraphGpuSnapshot`（快照渲染器：离屏渲染 → readback → BGRA `Frame`，字节序与 GPUI 图片加载一致）与 gallery 知识图谱页的 GPU 快路径对照面板（`stories/graph_gpu.rs`，拖拽平移 + 滚轮光标锚缩放，实例缓冲仅构建一次）。集成路径端到端基准（`bench_gpui_snapshot_path`）：平移 avg 8.32ms、缩放 avg 8.31ms、内容全量重建 avg 8.23ms（含 GPU 光栅化等待 + readback + BGRA 转换，不含 `paint_image` 图集上传与窗口合成），仍低于 ≤16ms 目标。剩余：实机窗口 present 帧率测量；卡片/文本 LOD 仍走 GPUI 覆盖层（本面板未接）。
+- **标签**：按度数和缩放分级显示，网格内碰撞剔除，同屏最多 200 个。按用户 2026-11-30 要求，实际拖拽平移或节点后隐藏所有 LOD 的文字，跳过标签候选筛选、文字测宽及元素构建；拖动中停住或回到起点仍保持隐藏，松开鼠标（含画布外）才恢复。仅按下未拖动不隐藏；框选与滚轮缩放保持原行为。
 
 ### 3D（CPU 投影，主线）
 

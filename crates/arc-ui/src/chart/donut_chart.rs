@@ -41,11 +41,7 @@ pub struct DonutChartDatum {
 }
 
 impl DonutChartDatum {
-    pub fn new(
-        key: impl Into<SharedString>,
-        label: impl Into<SharedString>,
-        value: f64,
-    ) -> Self {
+    pub fn new(key: impl Into<SharedString>, label: impl Into<SharedString>, value: f64) -> Self {
         Self {
             key: key.into(),
             label: label.into(),
@@ -91,7 +87,11 @@ pub fn donut_group_slices(
         .filter(|&(rank, d)| d.value / total >= group_below && rank < limit)
         .map(|(_, d)| d.key.clone())
         .collect();
-    let rest: Vec<&DonutChartDatum> = parts.iter().copied().filter(|d| !keep.contains(&d.key)).collect();
+    let rest: Vec<&DonutChartDatum> = parts
+        .iter()
+        .copied()
+        .filter(|d| !keep.contains(&d.key))
+        .collect();
     if rest.len() < 2 {
         return parts
             .into_iter()
@@ -381,7 +381,8 @@ impl RenderOnce for DonutChart {
         let st_click = st_rc.clone();
         let st_leave = st_rc.clone();
         let st_key = st_rc.clone();
-        let visible_keys: Vec<SharedString> = visible_slices.iter().map(|s| s.key.clone()).collect();
+        let visible_keys: Vec<SharedString> =
+            visible_slices.iter().map(|s| s.key.clone()).collect();
 
         let ring_canvas = canvas(
             move |bounds, _w, _cx| {
@@ -405,7 +406,11 @@ impl RenderOnce for DonutChart {
                     let dy = mid_angle.sin() * rs.lift * DONUT_LIFT_PX;
                     let r_out = outer_r + rs.lift * DONUT_GROW_PX;
                     let r_in = (inner_r - rs.lift * DONUT_GROW_PX * 0.5).max(8.0);
-                    let alpha = if has_active && rs.lift < 0.2 { 0.55 } else { 1.0 };
+                    let alpha = if has_active && rs.lift < 0.2 {
+                        0.55
+                    } else {
+                        1.0
+                    };
                     if let Some(path) = build_annular_sector_fill(
                         cx_px + dx,
                         cy_px + dy,
@@ -432,7 +437,11 @@ impl RenderOnce for DonutChart {
             Some(s) => (
                 s.label.clone(),
                 format!("{}{}", format_grouped(s.value, 1), unit_suffix),
-                Some(format_share(if total > 0.0 { s.value / total } else { 0.0 })),
+                Some(format_share(if total > 0.0 {
+                    s.value / total
+                } else {
+                    0.0
+                })),
             ),
             None => (
                 self.total_label.clone(),
@@ -473,33 +482,36 @@ impl RenderOnce for DonutChart {
                     }
                 }
             })
-            .on_mouse_down(MouseButton::Left, move |ev: &MouseDownEvent, window, _cx| {
-                let bounds = st_click.borrow().ring_bounds;
-                if let Some(b) = bounds {
-                    let cx_px: f32 = b.origin.x.into();
-                    let cy_px: f32 = b.origin.y.into();
-                    let w: f32 = b.size.width.into();
-                    let h: f32 = b.size.height.into();
-                    let hit = donut_hit_test(
-                        ev.position.x.into(),
-                        ev.position.y.into(),
-                        cx_px + w * 0.5,
-                        cy_px + h * 0.5,
-                        inner_r,
-                        outer_r,
-                        &arcs_for_click,
-                    );
-                    let mut st = st_click.borrow_mut();
-                    if let Some(k) = hit {
-                        if st.selected.as_ref() == Some(&k) {
-                            st.selected = None;
-                        } else {
-                            st.selected = Some(k);
+            .on_mouse_down(
+                MouseButton::Left,
+                move |ev: &MouseDownEvent, window, _cx| {
+                    let bounds = st_click.borrow().ring_bounds;
+                    if let Some(b) = bounds {
+                        let cx_px: f32 = b.origin.x.into();
+                        let cy_px: f32 = b.origin.y.into();
+                        let w: f32 = b.size.width.into();
+                        let h: f32 = b.size.height.into();
+                        let hit = donut_hit_test(
+                            ev.position.x.into(),
+                            ev.position.y.into(),
+                            cx_px + w * 0.5,
+                            cy_px + h * 0.5,
+                            inner_r,
+                            outer_r,
+                            &arcs_for_click,
+                        );
+                        let mut st = st_click.borrow_mut();
+                        if let Some(k) = hit {
+                            if st.selected.as_ref() == Some(&k) {
+                                st.selected = None;
+                            } else {
+                                st.selected = Some(k);
+                            }
+                            window.refresh();
                         }
-                        window.refresh();
                     }
-                }
-            })
+                },
+            )
             .on_hover(move |hovered, window, _cx| {
                 if !*hovered {
                     let mut st = st_leave.borrow_mut();
@@ -605,7 +617,10 @@ impl RenderOnce for DonutChart {
 
                 list = list.child(
                     div()
-                        .id(SharedString::from(format!("arc-donut-leg-{:?}-{}", self.id, idx)))
+                        .id(SharedString::from(format!(
+                            "arc-donut-leg-{:?}-{}",
+                            self.id, idx
+                        )))
                         .w_full()
                         .px(Spacing::S2)
                         .py(px(6.0))
@@ -778,6 +793,9 @@ mod tests {
         let hit = donut_hit_test(140.0, 60.0, 100.0, 100.0, 40.0, 90.0, &arcs);
         assert_eq!(hit.as_deref(), Some("org"));
         // Inside the inner hole -> None
-        assert_eq!(donut_hit_test(100.0, 100.0, 100.0, 100.0, 40.0, 90.0, &arcs), None);
+        assert_eq!(
+            donut_hit_test(100.0, 100.0, 100.0, 100.0, 40.0, 90.0, &arcs),
+            None
+        );
     }
 }

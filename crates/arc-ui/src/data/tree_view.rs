@@ -110,7 +110,13 @@ pub fn flatten_tree(nodes: &[TreeNode], expanded: &HashSet<SharedString>) -> Vec
                 set_size,
             });
             if !node.children.is_empty() && expanded.contains(&node.id) {
-                walk(&node.children, expanded, depth + 1, Some(node.id.clone()), out);
+                walk(
+                    &node.children,
+                    expanded,
+                    depth + 1,
+                    Some(node.id.clone()),
+                    out,
+                );
             }
         }
     }
@@ -159,13 +165,7 @@ pub fn tree_row_reveal_sample(
     (eased.clamp(0.0, 1.0), -6.0 * (1.0 - eased))
 }
 
-fn paint_rotating_chevron(
-    cx: f32,
-    cy: f32,
-    angle_rad: f32,
-    color: Hsla,
-    window: &mut Window,
-) {
+fn paint_rotating_chevron(cx: f32, cy: f32, angle_rad: f32, color: Hsla, window: &mut Window) {
     let cos = angle_rad.cos();
     let sin = angle_rad.sin();
     let rot = |dx: f32, dy: f32| point(px(cx + dx * cos - dy * sin), px(cy + dx * sin + dy * cos));
@@ -221,10 +221,7 @@ impl TreeView {
         self
     }
 
-    pub fn expanded_ids(
-        mut self,
-        ids: impl IntoIterator<Item = impl Into<SharedString>>,
-    ) -> Self {
+    pub fn expanded_ids(mut self, ids: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.expanded_ids = Some(ids.into_iter().map(Into::into).collect());
         self
     }
@@ -242,10 +239,7 @@ impl TreeView {
         self
     }
 
-    pub fn on_select(
-        mut self,
-        cb: impl Fn(&TreeNode, &mut Window, &mut App) + 'static,
-    ) -> Self {
+    pub fn on_select(mut self, cb: impl Fn(&TreeNode, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(Rc::new(cb));
         self
     }
@@ -259,7 +253,8 @@ impl RenderOnce for TreeView {
         let reduced = is_reduced_motion(cx);
         let now = motion_now(cx);
 
-        let default_exp: HashSet<SharedString> = self.default_expanded_ids.iter().cloned().collect();
+        let default_exp: HashSet<SharedString> =
+            self.default_expanded_ids.iter().cloned().collect();
         let first_id = self.nodes.first().map(|n| n.id.clone());
 
         let state_cell = window
@@ -399,9 +394,13 @@ impl RenderOnce for TreeView {
                     colors.text_secondary
                 }
             } else {
-                tree_file_tone_color(item.node.label.as_ref(), colors.foreground, colors.text_muted)
+                tree_file_tone_color(
+                    item.node.label.as_ref(),
+                    colors.foreground,
+                    colors.text_muted,
+                )
             };
-            let icon_name = item.node.icon.unwrap_or_else(|| {
+            let icon_name = item.node.icon.unwrap_or({
                 if has_children {
                     if is_expanded {
                         IconName::FolderOpen
@@ -635,10 +634,10 @@ impl RenderOnce for TreeView {
                                 let mut v: Vec<SharedString> = next_set.into_iter().collect();
                                 v.sort();
                                 exp_to_notify = Some(v);
-                            } else if let Some(child) = key_visible.get(cur_idx + 1) {
-                                if child.parent_id.as_ref() == Some(&cur_item.node.id) {
-                                    st.focused_id = Some(child.node.id.clone());
-                                }
+                            } else if let Some(child) = key_visible.get(cur_idx + 1)
+                                && child.parent_id.as_ref() == Some(&cur_item.node.id)
+                            {
+                                st.focused_id = Some(child.node.id.clone());
                             }
                             handled = true;
                         }

@@ -1,14 +1,15 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
 //! Arc UI components for GPUI Kit, organized by Arc category.
 
-/// Re-exported design tokens (`arc-tokens`) so consumers can access theme, colors, radii,
-/// spacing, typography, i18n, and spring specs without adding a separate dependency.
-pub use arc_tokens as tokens;
 /// Re-exported physics & animation primitives (`arc-motion`) for springs, presence, FLIP layout,
 /// drag/inertia, and motion clock controls.
 pub use arc_motion as motion;
+/// Re-exported design tokens (`arc-tokens`) so consumers can access theme, colors, radii,
+/// spacing, typography, i18n, and spring specs without adding a separate dependency.
+pub use arc_tokens as tokens;
 
 pub mod actions;
+pub mod blocks;
 pub mod chart;
 pub mod data;
 pub mod disclosure;
@@ -59,6 +60,20 @@ pub use actions::swipe_actions::{
     swipe_constrain_x, swipe_full_threshold, swipe_rubber_band,
 };
 pub use actions::theme_switch::{ThemeSwitch, ThemeSwitchVariant};
+pub use blocks::changelog_feed::{ChangelogEntry, ChangelogFeed, ChangelogKind, ChangelogMedia};
+pub use blocks::comparison_table::{
+    ComparisonColumn, ComparisonRow, ComparisonSection, ComparisonTable, ComparisonValue,
+};
+pub use blocks::empty_states::{EmptyScene, EmptyStates};
+pub use blocks::file_upload::{FileUpload, FileUploadItem, UploadRequest, file_upload_accepts};
+pub use blocks::notification_center::{
+    NotificationActor, NotificationCenter, NotificationItem, NotificationTone,
+};
+pub use blocks::otp_input::{OtpInput, OtpInputMode, sanitize_otp};
+pub use blocks::page_header::{
+    PageActivity, PageFile, PageHeader, PageIssue, PageMilestone, PagePerson, PageSection,
+    PageUpdate,
+};
 pub use chart::activity_heatmap::{
     ActivityDay, ActivityHeatmap, ActivityHeatmapModel, ActivityUnit, build_activity_heatmap_model,
     civil_from_day, format_iso_day, parse_iso_day, weekday_of_day,
@@ -94,9 +109,7 @@ pub use chart::ridgeline::{
     Ridgeline, RidgelineSeries, RidgelineStats, ridgeline_kde, ridgeline_quantile,
     ridgeline_silverman_bandwidth, ridgeline_stats,
 };
-pub use chart::slope_chart::{
-    SlopeChart, SlopeItem, slope_ranks, slope_spread_labels,
-};
+pub use chart::slope_chart::{SlopeChart, SlopeItem, slope_ranks, slope_spread_labels};
 pub use chart::sparkline::{SPARKLINE_INSET_PX, Sparkline, sparkline_curve, sparkline_index_at};
 pub use chart::streamgraph::{
     Streamgraph, StreamgraphDatum, StreamgraphOffset, StreamgraphSeries, streamgraph_axis_picks,
@@ -131,6 +144,7 @@ pub use data::chat_thread::{
     ChatMessage, ChatMessageStatus, ChatParticipant, ChatReaction, ChatRow, ChatThread,
     build_chat_rows, format_chat_bytes, format_chat_day, format_chat_time, toggle_chat_reaction,
 };
+pub use data::code_block::{CodeBlock, CodeSpan, CodeTokenKind, tokenize_code_line};
 pub use data::comment_thread::{
     COMMENT_DEFAULT_REACTIONS, CommentAuthor, CommentReaction, CommentThread, ThreadComment,
     append_comment_reply, collect_comment_authors, count_comment_tree, delete_comment_in_tree,
@@ -139,6 +153,13 @@ pub use data::comment_thread::{
 pub use data::empty_state::{EmptyState, empty_state_copy_sample, empty_state_icon_sample};
 pub use data::filter_toolbar::{
     FilterChip, FilterField, FilterOption, FilterToolbar, upsert_filter_chip,
+};
+pub use data::image_compare::{
+    ImageCompare, ImageCompareOrientation, clamp_compare_position, image_compare_rubber,
+};
+pub use data::json_viewer::{
+    JsonFlatRow, JsonValue, JsonViewer, flatten_json_rows, json_all_branches,
+    json_branches_to_depth, json_child_path, search_json_tree,
 };
 pub use data::metric_card::{
     MetricCard, MetricTrend, metric_card_extract_number, metric_card_swap_direction,
@@ -150,14 +171,6 @@ pub use data::reorderable_list::{
 pub use data::sortable_data_table::{
     DataCellValue, DataColumn, DataTableRow, SortDirection, SortState, SortableDataTable,
     sort_data_table_rows,
-};
-pub use data::code_block::{CodeBlock, CodeSpan, CodeTokenKind, tokenize_code_line};
-pub use data::image_compare::{
-    ImageCompare, ImageCompareOrientation, clamp_compare_position, image_compare_rubber,
-};
-pub use data::json_viewer::{
-    JsonFlatRow, JsonValue, JsonViewer, flatten_json_rows, json_all_branches,
-    json_branches_to_depth, json_child_path, search_json_tree,
 };
 pub use data::timeline::{
     Timeline, TimelineDayGroup, TimelineEvent, TimelineTone, format_timeline_relative,
@@ -206,8 +219,8 @@ pub use feedback::announcement_bar::{
 };
 pub use feedback::badge::{Badge, BadgeColor, BadgeSize, BadgeTone};
 pub use feedback::cookie_consent::{
-    COOKIE_CONSENT_BAR_MAX_W, COOKIE_CONSENT_CHIP_SIZE, COOKIE_CONSENT_PANEL_MAX_W,
-    CookieCategory, CookieConsent, CookieConsentAction, CookieConsentLabels, CookieConsentMode,
+    COOKIE_CONSENT_BAR_MAX_W, COOKIE_CONSENT_CHIP_SIZE, COOKIE_CONSENT_PANEL_MAX_W, CookieCategory,
+    CookieConsent, CookieConsentAction, CookieConsentLabels, CookieConsentMode,
     CookieConsentPosition, CookieConsentSide, CookieConsentValue, StoredCookieConsent,
     clear_cookie_consent, cookie_consent_baseline, cookie_consent_surface_metrics,
     default_cookie_categories, read_cookie_consent, write_cookie_consent,
@@ -267,6 +280,10 @@ pub use inputs::combobox::{
     COMBOBOX_EMPTY_HEIGHT_PX, COMBOBOX_MAX_LISTBOX_HEIGHT_PX, COMBOBOX_OPTION_HEIGHT_PX,
     COMBOBOX_TEXT_EM_PX, Combobox, ComboboxOption, combobox_empty_sample, combobox_settle_sample,
     combobox_target_height, filter_combobox_options, next_enabled_combobox_match,
+};
+pub use inputs::command_palette::{
+    CommandItem, CommandPalette, command_palette_group_by, command_palette_rank,
+    command_palette_shortcut_keys,
 };
 pub use inputs::date_picker::{DATE_PICKER_CLOSE_DELAY_SECS, DatePicker};
 pub use inputs::date_range_picker::{

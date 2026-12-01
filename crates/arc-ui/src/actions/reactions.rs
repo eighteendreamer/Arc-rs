@@ -20,17 +20,12 @@ use arc_motion::{
     CubicBezier, arc_spring, arc_spring_with_options, is_reduced_motion, motion_now,
     spring::SpringOptions,
 };
-use arc_tokens::{
-    ActiveArcTheme as _, Radii, Shadows, Spacing, SpringSpec, Typography, oklab_mix,
-};
+use arc_tokens::{ActiveArcTheme as _, Radii, Shadows, Spacing, SpringSpec, Typography, oklab_mix};
 use gpui_kit::{
     AnyElement, App, Bounds, ElementId, FocusHandle, IntoElement, KeyDownEvent, MouseButton,
     MouseMoveEvent, ParentElement, Pixels, RenderOnce, Role, SharedString, Styled, Window,
-    assets::IconName,
-    base::StyledExt as _,
-    canvas, deferred, div, point,
-    prelude::*,
-    px, size, svg,
+    assets::IconName, base::StyledExt as _, canvas, deferred, div, point, prelude::*, px, size,
+    svg,
 };
 
 /// Change payload emitted by [`Reactions`] when a reaction is added or removed.
@@ -40,8 +35,7 @@ pub struct ReactionChange {
     pub reacted: bool,
 }
 
-type ReactionChangeCallback =
-    Rc<dyn Fn(&(Vec<Reaction>, ReactionChange), &mut Window, &mut App)>;
+type ReactionChangeCallback = Rc<dyn Fn(&(Vec<Reaction>, ReactionChange), &mut Window, &mut App)>;
 
 /// Spring preset (`stiffness: 420, damping: 39`) for the additive icon kick impulse.
 pub const REACTION_KICK_SPRING: SpringSpec = SpringSpec::physics(420.0, 39.0);
@@ -283,13 +277,7 @@ impl RenderOnce for Reactions {
             .use_keyed_state(
                 ElementId::NamedChild(self.id.clone().into(), SharedString::from("reactions-st")),
                 cx,
-                |_, cx| {
-                    RefCell::new(ReactionsInternal::new(
-                        default_init,
-                        now,
-                        cx.focus_handle(),
-                    ))
-                },
+                |_, cx| RefCell::new(ReactionsInternal::new(default_init, now, cx.focus_handle())),
             )
             .read(cx)
             .clone();
@@ -388,13 +376,7 @@ impl RenderOnce for Reactions {
             let count_w = if reduced {
                 target_count_w
             } else {
-                arc_spring(
-                    count_w_key,
-                    target_count_w,
-                    motion.spring.morph,
-                    window,
-                    cx,
-                )
+                arc_spring(count_w_key, target_count_w, motion.spring.morph, window, cx)
             };
 
             let count_elapsed = (now - count_changed_at).max(0.0);
@@ -505,9 +487,11 @@ impl RenderOnce for Reactions {
                         } else {
                             st.uncontrolled.as_slice()
                         };
-                        if let Some((next_list, change)) =
-                            toggle_reaction_list(base_list, click_opts.as_slice(), click_id.as_ref())
-                        {
+                        if let Some((next_list, change)) = toggle_reaction_list(
+                            base_list,
+                            click_opts.as_slice(),
+                            click_id.as_ref(),
+                        ) {
                             if change.reacted {
                                 let entry = st
                                     .pills
@@ -521,10 +505,10 @@ impl RenderOnce for Reactions {
                             result = Some((next_list, change));
                         }
                     }
-                    if let Some(payload) = result {
-                        if let Some(cb) = &click_cb {
-                            cb(&payload, window, cx);
-                        }
+                    if let Some(payload) = result
+                        && let Some(cb) = &click_cb
+                    {
+                        cb(&payload, window, cx);
                     }
                     window.refresh();
                 })
@@ -582,8 +566,14 @@ impl RenderOnce for Reactions {
         }
 
         // Build `+` / `×` Add reaction trigger button (`38px × 32px` pill)
-        let (picker_open, add_hovered, add_bounds, picker_focus_idx, picker_hover_idx, focus_handle) =
-        {
+        let (
+            picker_open,
+            add_hovered,
+            add_bounds,
+            picker_focus_idx,
+            picker_hover_idx,
+            focus_handle,
+        ) = {
             let st = state_cell.borrow();
             (
                 st.picker_open,
@@ -814,10 +804,10 @@ impl RenderOnce for Reactions {
                                 result = Some((next_list, change));
                             }
                         }
-                        if let Some(payload) = result {
-                            if let Some(cb) = &pick_cb {
-                                cb(&payload, window, cx);
-                            }
+                        if let Some(payload) = result
+                            && let Some(cb) = &pick_cb
+                        {
+                            cb(&payload, window, cx);
                         }
                         window.refresh();
                     })

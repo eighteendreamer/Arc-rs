@@ -3,7 +3,9 @@
 
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing};
 use arc_ui::{Badge, BadgeTone, Button, ButtonSize, ButtonVariant, TreeNode, TreeView};
-use gpui_kit::{Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px};
+use gpui_kit::{
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
+};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
 
@@ -274,7 +276,11 @@ impl Render for TreeViewStory {
                             )
                             .child(
                                 Button::new("tree-collapse-all")
-                                    .label(if is_zh { "全部收起" } else { "Collapse all" })
+                                    .label(if is_zh {
+                                        "全部收起"
+                                    } else {
+                                        "Collapse all"
+                                    })
                                     .variant(ButtonVariant::Ghost)
                                     .size(ButtonSize::Sm)
                                     .on_click(move |_, _, cx| {

@@ -7,10 +7,8 @@ use arc_ui::{
     ReactionOption, Reactions,
 };
 use gpui_kit::{
-    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window,
-    assets::IconName,
-    base::StyledExt as _,
-    div, px,
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, assets::IconName,
+    base::StyledExt as _, div, px,
 };
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
@@ -178,8 +176,12 @@ impl ReactionsStory {
     pub fn new() -> Self {
         Self {
             reactions: Self::default_reactions(),
-            last_event_zh: SharedString::from("点击已有回应胶囊或点击 + 从选择器添加新回应（体验 9 ↔ 10 位数弹簧变形）"),
-            last_event_en: SharedString::from("Click any pill to toggle your reaction, or click + to pick from the tray (try crossing 9 ↔ 10)"),
+            last_event_zh: SharedString::from(
+                "点击已有回应胶囊或点击 + 从选择器添加新回应（体验 9 ↔ 10 位数弹簧变形）",
+            ),
+            last_event_en: SharedString::from(
+                "Click any pill to toggle your reaction, or click + to pick from the tray (try crossing 9 ↔ 10)",
+            ),
         }
     }
 
@@ -206,11 +208,7 @@ impl Render for ReactionsStory {
                 IconName::ThumbsUp,
             ),
             ReactionOption::new("star", locale.text("星标收藏", "Star"), IconName::Star),
-            ReactionOption::new(
-                "bell",
-                locale.text("订阅跟进", "Subscribe"),
-                IconName::Bell,
-            ),
+            ReactionOption::new("bell", locale.text("订阅跟进", "Subscribe"), IconName::Bell),
             ReactionOption::new(
                 "check",
                 locale.text("已验证通过", "Verified"),

@@ -150,11 +150,11 @@ pub fn format_grouped(value: f64, max_decimals: usize) -> String {
         }
         out.push(b as char);
     }
-    if let Some(f) = frac_part {
-        if !f.is_empty() {
-            out.push('.');
-            out.push_str(f);
-        }
+    if let Some(f) = frac_part
+        && !f.is_empty()
+    {
+        out.push('.');
+        out.push_str(f);
     }
     out
 }
@@ -522,7 +522,10 @@ pub fn build_annular_sector_fill(
     if ia1 > ia0 + 1e-4 {
         for i in (0..=steps).rev() {
             let a = ia0 + (ia1 - ia0) * (i as f32 / steps as f32);
-            pb.line_to(point(px(cx + inner_r * a.cos()), px(cy + inner_r * a.sin())));
+            pb.line_to(point(
+                px(cx + inner_r * a.cos()),
+                px(cy + inner_r * a.sin()),
+            ));
         }
     } else {
         let mid = (a0 + a1) * 0.5;

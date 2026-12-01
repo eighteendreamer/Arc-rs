@@ -144,6 +144,8 @@ pub trait LayoutSim: Send + 'static {
     /// 增量并入：保留已有节点位置，新节点放在邻居附近。
     fn incremental(&mut self, payload: &GraphPayload);
     fn set_pinned(&mut self, id: NodeId, pinned: bool);
+    /// 直接设置节点位置（拖动节点）；同时清零速度。
+    fn move_node(&mut self, id: NodeId, pos: Self::Pos);
     fn step(&mut self);
     fn is_cooled(&self) -> bool;
     fn snapshot(&self) -> LayoutSnapshot<Self::Pos>;
@@ -172,6 +174,18 @@ struct SimCore {
 }
 
 impl SimCore {
+    /// 节点 id → 槽位（线性扫描；拖动是低频交互，不值得维护反查表）。
+    fn slot_of(&self, id: NodeId) -> Option<u32> {
+        self.nodes.iter().position(|n| n.id == id).map(|i| i as u32)
+    }
+
+    /// 交互回温沿用增量布局的 0.25 起点，并重置本轮迭代预算。
+    fn reheat(&mut self) {
+        self.alpha = self.alpha.max(0.25);
+        self.iteration = 0;
+        self.cooled = false;
+    }
+
     fn new(config: LayoutConfig) -> Self {
         let alpha = 1.0;
         Self {
@@ -272,6 +286,11 @@ impl ForceLayout2D {
         <Self as LayoutSim>::set_pinned(self, id, pinned)
     }
 
+    /// 便捷形式（拖动节点），调用方无需 import [`LayoutSim`]。
+    pub fn move_node(&mut self, id: NodeId, pos: Vec2) {
+        <Self as LayoutSim>::move_node(self, id, pos)
+    }
+
     fn place(i: u32, n: u32, rng: &mut Rng) -> Vec2 {
         // 黄金角螺旋：均匀铺开 + 确定性抖动，避免初始重叠。
         let golden = 2.399_963_2;
@@ -317,6 +336,19 @@ impl ForceLayout2D {
 }
 
 impl LayoutSim for ForceLayout2D {
+    fn move_node(&mut self, id: NodeId, pos: Vec2) {
+        let Some(slot) = self.core.slot_of(id) else {
+            return;
+        };
+        if self.positions.get(slot as usize).is_none() {
+            return;
+        }
+        self.positions[slot as usize] = pos;
+        if let Some(v) = self.velocities.get_mut(slot as usize) {
+            *v = Vec2::ZERO;
+        }
+        self.core.reheat();
+    }
     type Pos = Vec2;
 
     fn new(config: LayoutConfig) -> Self {
@@ -546,6 +578,11 @@ impl ForceLayout3D {
         <Self as LayoutSim>::set_pinned(self, id, pinned)
     }
 
+    /// 便捷形式（拖动节点），调用方无需 import [`LayoutSim`]。
+    pub fn move_node(&mut self, id: NodeId, pos: Vec3) {
+        <Self as LayoutSim>::move_node(self, id, pos)
+    }
+
     fn place(i: u32, n: u32, rng: &mut Rng) -> Vec3 {
         let golden = 2.399_963_2;
         let radius = 12.0 * (i as f32 + 0.5).sqrt() * (n as f32).max(1.0).sqrt().recip().max(0.05);
@@ -560,6 +597,20 @@ impl ForceLayout3D {
 }
 
 impl LayoutSim for ForceLayout3D {
+    fn move_node(&mut self, id: NodeId, pos: Vec3) {
+        let Some(slot) = self.core.slot_of(id) else {
+            return;
+        };
+        if self.positions.get(slot as usize).is_none() {
+            return;
+        }
+        self.positions[slot as usize] = pos;
+        if let Some(v) = self.velocities.get_mut(slot as usize) {
+            *v = Vec3::ZERO;
+        }
+        self.core.reheat();
+    }
+
     type Pos = Vec3;
 
     fn new(config: LayoutConfig) -> Self {

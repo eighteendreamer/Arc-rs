@@ -47,19 +47,28 @@ BarChart::new("activity", "Active minutes", "Sep 15–21", data).unit("min")"#,
             name: "data",
             ty: "Vec<BarChartDatum>",
             default: "required",
-            description: Bilingual::new("柱体数组（含稳定 key、完整标签、短轴标签与数值）。", "Bar items with stable key, label, optional axis label, and value."),
+            description: Bilingual::new(
+                "柱体数组（含稳定 key、完整标签、短轴标签与数值）。",
+                "Bar items with stable key, label, optional axis label, and value.",
+            ),
         },
         ApiPropDoc {
             name: "period / unit",
             ty: "SharedString",
             default: "required / \"\"",
-            description: Bilingual::new("区间副标题与数值单位后缀。", "Period subtitle and value unit suffix."),
+            description: Bilingual::new(
+                "区间副标题与数值单位后缀。",
+                "Period subtitle and value unit suffix.",
+            ),
         },
         ApiPropDoc {
             name: "show_average",
             ty: "bool",
             default: "true",
-            description: Bilingual::new("是否绘制虚线均值参考线。", "Draw the dashed average reference line."),
+            description: Bilingual::new(
+                "是否绘制虚线均值参考线。",
+                "Draw the dashed average reference line.",
+            ),
         },
         ApiPropDoc {
             name: "height",
@@ -71,7 +80,10 @@ BarChart::new("activity", "Active minutes", "Sep 15–21", data).unit("min")"#,
     keyboard: &[
         KeyBindingDoc {
             key: "ArrowLeft / ArrowRight",
-            action: Bilingual::new("在各柱体间逐项移动搓动焦点。", "Step active bar backward or forward."),
+            action: Bilingual::new(
+                "在各柱体间逐项移动搓动焦点。",
+                "Step active bar backward or forward.",
+            ),
         },
         KeyBindingDoc {
             key: "Home / End",
@@ -79,7 +91,10 @@ BarChart::new("activity", "Active minutes", "Sep 15–21", data).unit("min")"#,
         },
         KeyBindingDoc {
             key: "Escape",
-            action: Bilingual::new("退出搓动并恢复区间均值读数。", "Exit scrubbing and restore the average readout."),
+            action: Bilingual::new(
+                "退出搓动并恢复区间均值读数。",
+                "Exit scrubbing and restore the average readout.",
+            ),
         },
     ],
     accessibility: &[Bilingual::new(
@@ -160,7 +175,11 @@ impl Render for BarChartStory {
                     .gap(Spacing::S2)
                     .child(
                         Button::new("story-bar-7d")
-                            .label(if locale == Locale::ZhCn { "近 7 天" } else { "7 days" })
+                            .label(if locale == Locale::ZhCn {
+                                "近 7 天"
+                            } else {
+                                "7 days"
+                            })
                             .variant(if self.range_days == 7 {
                                 ButtonVariant::Primary
                             } else {
@@ -176,7 +195,11 @@ impl Render for BarChartStory {
                     )
                     .child(
                         Button::new("story-bar-14d")
-                            .label(if locale == Locale::ZhCn { "近 14 天" } else { "14 days" })
+                            .label(if locale == Locale::ZhCn {
+                                "近 14 天"
+                            } else {
+                                "14 days"
+                            })
                             .variant(if self.range_days == 14 {
                                 ButtonVariant::Primary
                             } else {
@@ -193,7 +216,11 @@ impl Render for BarChartStory {
                     .child(
                         Button::new("story-bar-avg")
                             .label(if self.show_average {
-                                if locale == Locale::ZhCn { "隐藏均值线" } else { "Hide average" }
+                                if locale == Locale::ZhCn {
+                                    "隐藏均值线"
+                                } else {
+                                    "Hide average"
+                                }
                             } else if locale == Locale::ZhCn {
                                 "显示均值线"
                             } else {

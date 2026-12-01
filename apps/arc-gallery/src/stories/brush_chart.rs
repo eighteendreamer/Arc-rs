@@ -76,15 +76,24 @@ static BRUSH_CHART_DOC: ComponentDoc = ComponentDoc {
     keyboard: &[
         KeyBindingDoc {
             key: "ArrowLeft / ArrowRight",
-            action: Bilingual::new("在当前聚焦窗口内平移或移动数据游标。", "Pan the window or scrub the active datum."),
+            action: Bilingual::new(
+                "在当前聚焦窗口内平移或移动数据游标。",
+                "Pan the window or scrub the active datum.",
+            ),
         },
         KeyBindingDoc {
             key: "+ / -",
-            action: Bilingual::new("以窗口中心为基准放大或缩小时间跨度。", "Zoom the focus window in or out around its center."),
+            action: Bilingual::new(
+                "以窗口中心为基准放大或缩小时间跨度。",
+                "Zoom the focus window in or out around its center.",
+            ),
         },
         KeyBindingDoc {
             key: "0 / Escape",
-            action: Bilingual::new("重置至完整时间范围并清除焦点。", "Reset to the full span and clear focus."),
+            action: Bilingual::new(
+                "重置至完整时间范围并清除焦点。",
+                "Reset to the full span and clear focus.",
+            ),
         },
     ],
     accessibility: &[Bilingual::new(

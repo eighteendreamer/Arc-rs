@@ -54,9 +54,7 @@ impl JsonValue {
         Self::Array(items.into_iter().collect())
     }
 
-    pub fn object(
-        entries: impl IntoIterator<Item = (impl Into<SharedString>, JsonValue)>,
-    ) -> Self {
+    pub fn object(entries: impl IntoIterator<Item = (impl Into<SharedString>, JsonValue)>) -> Self {
         Self::Object(entries.into_iter().map(|(k, v)| (k.into(), v)).collect())
     }
 
@@ -164,9 +162,19 @@ pub fn json_child_path(parent: &str, key: &str, is_index: bool) -> SharedString 
 }
 
 /// Collects all branch paths up to `max_depth` (`1` expands only the root).
-pub fn json_branches_to_depth(value: &JsonValue, root_name: &str, max_depth: usize) -> Vec<SharedString> {
+pub fn json_branches_to_depth(
+    value: &JsonValue,
+    root_name: &str,
+    max_depth: usize,
+) -> Vec<SharedString> {
     let mut out = Vec::new();
-    fn walk(v: &JsonValue, path: &str, depth: usize, max_depth: usize, out: &mut Vec<SharedString>) {
+    fn walk(
+        v: &JsonValue,
+        path: &str,
+        depth: usize,
+        max_depth: usize,
+        out: &mut Vec<SharedString>,
+    ) {
         if depth >= max_depth || !v.is_branch() {
             return;
         }
@@ -270,18 +278,27 @@ pub fn flatten_json_rows(
     page_size: usize,
 ) -> Vec<JsonFlatRow> {
     let mut out = Vec::new();
+    struct WalkOptions<'a> {
+        expanded: &'a HashSet<SharedString>,
+        auto_open: &'a HashSet<SharedString>,
+        pages: &'a HashMap<SharedString, usize>,
+        page_size: usize,
+    }
     fn walk(
         v: &JsonValue,
         path: SharedString,
         key_label: Option<SharedString>,
         depth: usize,
         parent: Option<SharedString>,
-        expanded: &HashSet<SharedString>,
-        auto_open: &HashSet<SharedString>,
-        pages: &HashMap<SharedString, usize>,
-        page_size: usize,
+        options: &WalkOptions<'_>,
         out: &mut Vec<JsonFlatRow>,
     ) {
+        let WalkOptions {
+            expanded,
+            auto_open,
+            pages,
+            page_size,
+        } = options;
         let is_branch = v.is_branch();
         let count = match v {
             JsonValue::Array(a) => a.len(),
@@ -303,7 +320,7 @@ pub fn flatten_json_rows(
         if !is_open {
             return;
         }
-        let limit = (pages.get(&path).copied().unwrap_or(1) * page_size.max(1)).max(1);
+        let limit = (pages.get(&path).copied().unwrap_or(1) * (*page_size).max(1)).max(1);
         match v {
             JsonValue::Array(items) => {
                 let take = items.len().min(limit);
@@ -316,10 +333,7 @@ pub fn flatten_json_rows(
                         Some(idx_s),
                         depth + 1,
                         Some(path.clone()),
-                        expanded,
-                        auto_open,
-                        pages,
-                        page_size,
+                        options,
                         out,
                     );
                 }
@@ -347,10 +361,7 @@ pub fn flatten_json_rows(
                         Some(k.clone()),
                         depth + 1,
                         Some(path.clone()),
-                        expanded,
-                        auto_open,
-                        pages,
-                        page_size,
+                        options,
                         out,
                     );
                 }
@@ -377,10 +388,12 @@ pub fn flatten_json_rows(
         Some(SharedString::from(root_name.to_string())),
         0,
         None,
-        expanded,
-        auto_open,
-        pages,
-        page_size,
+        &WalkOptions {
+            expanded,
+            auto_open,
+            pages,
+            page_size,
+        },
         &mut out,
     );
     out
@@ -469,10 +482,7 @@ impl JsonViewer {
         self
     }
 
-    pub fn on_copy(
-        mut self,
-        cb: impl Fn(&str, &str, &mut Window, &mut App) + 'static,
-    ) -> Self {
+    pub fn on_copy(mut self, cb: impl Fn(&str, &str, &mut Window, &mut App) + 'static) -> Self {
         self.on_copy = Some(Rc::new(cb));
         self
     }
@@ -484,10 +494,13 @@ impl RenderOnce for JsonViewer {
         let colors = theme.colors;
         let _reduced = is_reduced_motion(cx);
 
-        let init_expanded: HashSet<SharedString> =
-            json_branches_to_depth(&self.data, self.root_name.as_ref(), self.default_expand_depth)
-                .into_iter()
-                .collect();
+        let init_expanded: HashSet<SharedString> = json_branches_to_depth(
+            &self.data,
+            self.root_name.as_ref(),
+            self.default_expand_depth,
+        )
+        .into_iter()
+        .collect();
         let init_root = self.root_name.clone();
 
         let state_cell = window
@@ -734,7 +747,10 @@ impl RenderOnce for JsonViewer {
             let is_match = matches.contains(&row.path);
             let chev_deg = if row.is_branch {
                 arc_spring_with_options(
-                    (self.id.clone(), SharedString::from(format!("jv-c-{}", row.path))),
+                    (
+                        self.id.clone(),
+                        SharedString::from(format!("jv-c-{}", row.path)),
+                    ),
                     if row.is_open { 90.0 } else { 0.0 },
                     SpringOptions::new(SpringSpec::visual(0.22, 0.0)),
                     window,
@@ -809,10 +825,8 @@ impl RenderOnce for JsonViewer {
                     window.focus(&fh_row, cx);
                     let mut st = st_row.borrow_mut();
                     st.selected_path = row_path.clone();
-                    if row_is_branch {
-                        if !st.expanded.remove(&row_path) {
-                            st.expanded.insert(row_path.clone());
-                        }
+                    if row_is_branch && !st.expanded.remove(&row_path) {
+                        st.expanded.insert(row_path.clone());
                     }
                     window.refresh();
                 });
@@ -827,24 +841,20 @@ impl RenderOnce for JsonViewer {
 
             if row.is_branch {
                 left = left.child(
-                    div()
-                        .w(px(14.0))
-                        .h(px(14.0))
-                        .flex_none()
-                        .child(
-                            canvas(
-                                |_, _, _| {},
-                                move |bounds, _, window, _| {
-                                    let cx_p = f32::from(bounds.origin.x)
-                                        + f32::from(bounds.size.width) * 0.5;
-                                    let cy_p = f32::from(bounds.origin.y)
-                                        + f32::from(bounds.size.height) * 0.5;
-                                    paint_chevron_right(cx_p, cy_p, chev_deg, chev_col, window);
-                                },
-                            )
-                            .w_full()
-                            .h_full(),
-                        ),
+                    div().w(px(14.0)).h(px(14.0)).flex_none().child(
+                        canvas(
+                            |_, _, _| {},
+                            move |bounds, _, window, _| {
+                                let cx_p =
+                                    f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
+                                let cy_p = f32::from(bounds.origin.y)
+                                    + f32::from(bounds.size.height) * 0.5;
+                                paint_chevron_right(cx_p, cy_p, chev_deg, chev_col, window);
+                            },
+                        )
+                        .w_full()
+                        .h_full(),
+                    ),
                 );
             } else {
                 left = left.child(div().w(px(14.0)).h(px(14.0)).flex_none());
@@ -855,7 +865,11 @@ impl RenderOnce for JsonViewer {
                     div()
                         .text_size(px(13.0))
                         .font_medium()
-                        .text_color(if is_match { colors.accent } else { colors.foreground })
+                        .text_color(if is_match {
+                            colors.accent
+                        } else {
+                            colors.foreground
+                        })
                         .child(format!("{key_lbl}:")),
                 );
             }
@@ -894,8 +908,9 @@ impl RenderOnce for JsonViewer {
                                     cx.write_to_clipboard(ClipboardItem::new_string(
                                         copy_val_text.clone(),
                                     ));
-                                    st_cv.borrow_mut().last_copied =
-                                        Some(SharedString::from(format!("value @ {copy_val_path}")));
+                                    st_cv.borrow_mut().last_copied = Some(SharedString::from(
+                                        format!("value @ {copy_val_path}"),
+                                    ));
                                     if let Some(cb) = &cb_cv {
                                         cb("value", copy_val_path.as_ref(), window, cx);
                                     }
@@ -1007,13 +1022,18 @@ mod tests {
         assert!(ancestors.contains(&SharedString::from("root.items")));
         assert!(ancestors.contains(&SharedString::from("root.items[3]")));
 
-        let expanded: HashSet<SharedString> = [
-            SharedString::from("root"),
-            SharedString::from("root.items"),
-        ]
-        .into_iter()
-        .collect();
-        let rows = flatten_json_rows(&data, "root", &expanded, &HashSet::new(), &HashMap::new(), 2);
+        let expanded: HashSet<SharedString> =
+            [SharedString::from("root"), SharedString::from("root.items")]
+                .into_iter()
+                .collect();
+        let rows = flatten_json_rows(
+            &data,
+            "root",
+            &expanded,
+            &HashSet::new(),
+            &HashMap::new(),
+            2,
+        );
         assert!(rows.iter().any(|r| r.more_hidden == Some(2)));
     }
 }

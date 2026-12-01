@@ -13,5 +13,8 @@ pub use motion::{
     ArcMotionTokens, BlurTokens, CubicBezierSpec, DurationTokens, EaseTokens, SpringPhysics,
     SpringSpec, SpringTokens, StaggerTokens, resolve_visual_spring,
 };
-pub use scale::{ControlHeights, FocusTokens, Radii, Shadows, Spacing, Typography};
+pub use scale::{
+    BlockTokens, CommandPaletteTokens, ControlHeights, FocusTokens, NotificationTokens, Radii,
+    Shadows, Spacing, Typography,
+};
 pub use theme::{ActiveArcTheme, ArcTheme, install_arc_theme};

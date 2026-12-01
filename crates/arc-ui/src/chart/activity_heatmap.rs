@@ -268,6 +268,8 @@ struct HeatmapState {
     last_tick: f64,
 }
 
+type DateSelectHandler = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
+
 /// Interactive GitHub-style `ActivityHeatmap`.
 #[derive(IntoElement)]
 pub struct ActivityHeatmap {
@@ -279,7 +281,7 @@ pub struct ActivityHeatmap {
     thresholds: Option<[u32; 3]>,
     week_starts_on: u8,
     selected_date: Option<SharedString>,
-    on_select_date: Option<Rc<dyn Fn(SharedString, &mut Window, &mut App)>>,
+    on_select_date: Option<DateSelectHandler>,
     actions: Option<AnyElement>,
 }
 
@@ -351,18 +353,19 @@ impl RenderOnce for ActivityHeatmap {
             ElementId::NamedChild(self.id.clone().into(), "__heatmap-state".into()),
             cx,
             |_w, cx| HeatmapState {
-            focus_handle: cx.focus_handle(),
-            hover_index: None,
-            preview_level: None,
-            pinned_level: None,
-            grid_bounds: Bounds::default(),
-            reveal_spring: {
-                let mut sp = ChartSpring::new(if reduced { 1.0 } else { 0.0 });
-                sp.set_target(1.0);
-                sp
+                focus_handle: cx.focus_handle(),
+                hover_index: None,
+                preview_level: None,
+                pinned_level: None,
+                grid_bounds: Bounds::default(),
+                reveal_spring: {
+                    let mut sp = ChartSpring::new(if reduced { 1.0 } else { 0.0 });
+                    sp.set_target(1.0);
+                    sp
+                },
+                last_tick: now,
             },
-            last_tick: now,
-        });
+        );
 
         let mut running = false;
         state.update(cx, |s, _cx| {
@@ -466,7 +469,11 @@ impl RenderOnce for ActivityHeatmap {
         }
 
         // Weekday labels column (odd rows: Mon / Wed / Fri when week starts on Sun)
-        let mut weekdays_col = div().relative().w(px(WEEKDAY_W)).h(px(grid_h)).flex_shrink_0();
+        let mut weekdays_col = div()
+            .relative()
+            .w(px(WEEKDAY_W))
+            .h(px(grid_h))
+            .flex_shrink_0();
         for row in 0..7 {
             let dow = (row + self.week_starts_on as usize) % 7;
             if dow % 2 == 1 {
@@ -504,7 +511,7 @@ impl RenderOnce for ActivityHeatmap {
         let cell_at = move |lx: f32, ly: f32| -> Option<usize> {
             let col = (lx / CELL_STEP).floor() as isize;
             let row = (ly / CELL_STEP).floor() as isize;
-            if col < 0 || col >= weeks as isize || row < 0 || row >= 7 {
+            if col < 0 || col >= weeks as isize || !(0..7).contains(&row) {
                 return None;
             }
             let raw = (col as usize) * 7 + (row as usize);
@@ -564,7 +571,11 @@ impl RenderOnce for ActivityHeatmap {
                     cx.notify();
                 });
                 if let (Some(idx), Some(cb)) = (hit, &down_cb) {
-                    cb(SharedString::from(format_iso_day(start_day + idx as i64)), window, cx);
+                    cb(
+                        SharedString::from(format_iso_day(start_day + idx as i64)),
+                        window,
+                        cx,
+                    );
                 }
             })
             .on_key_down(move |ev: &KeyDownEvent, window, cx| {
@@ -733,16 +744,13 @@ impl RenderOnce for ActivityHeatmap {
         }
 
         // Scrollable calendar body
-        let calendar = div()
-            .w_full()
-            .overflow_hidden()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .child(months_row)
-                    .child(div().flex().items_start().child(weekdays_col).child(grid)),
-            );
+        let calendar = div().w_full().overflow_hidden().child(
+            div()
+                .flex()
+                .flex_col()
+                .child(months_row)
+                .child(div().flex().items_start().child(weekdays_col).child(grid)),
+        );
 
         // Interactive legend footer with caption ("N days with X–Y contributions")
         let [t1, t2, t3] = model.thresholds;

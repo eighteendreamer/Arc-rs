@@ -15,14 +15,13 @@
 use std::{cell::RefCell, rc::Rc};
 
 use arc_motion::{arc_spring, is_reduced_motion, motion_now};
-use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing, Typography, oklab_mix};
+use arc_tokens::{
+    ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing, Typography, oklab_mix,
+};
 use gpui_kit::{
     AnyElement, App, Bounds, Corners, Edges, ElementId, IntoElement, ParentElement, RenderOnce,
-    Role, SharedString, Styled, Window,
-    base::StyledExt as _,
-    canvas, div, point,
-    prelude::*,
-    px, quad,
+    Role, SharedString, Styled, Window, base::StyledExt as _, canvas, div, point, prelude::*, px,
+    quad,
 };
 
 type CompleteCallback = Rc<dyn Fn(&(), &mut Window, &mut App)>;
@@ -132,7 +131,11 @@ pub fn countdown_split_units(
 /// - For non-largest two-digit groups, the tens column uses base `3` for `Hours` (`0..=2`) and
 ///   base `6` for `Minutes`/`Seconds` (`0..=5`), so `00 -> 59` wraps in a single step.
 /// - All other columns use base `10`.
-pub fn countdown_wheel_bases(unit: CountdownUnit, is_largest: bool, digit_count: usize) -> Vec<u32> {
+pub fn countdown_wheel_bases(
+    unit: CountdownUnit,
+    is_largest: bool,
+    digit_count: usize,
+) -> Vec<u32> {
     (0..digit_count)
         .map(|index| {
             let is_tens = digit_count == 2 && index == 0 && !is_largest;
@@ -176,8 +179,8 @@ pub fn countdown_wheel_shortest_target(
 #[inline]
 pub fn countdown_wheel_digit_offset(wheel_pos: f32, digit: u32, base: u32) -> f32 {
     let b = (base.max(1)) as f32;
-    let raw = ((digit as f32 - wheel_pos) % b + b * 1.5) % b - b * 0.5;
-    raw
+
+    ((digit as f32 - wheel_pos) % b + b * 1.5) % b - b * 0.5
 }
 
 #[derive(Clone)]
@@ -261,10 +264,7 @@ impl Countdown {
         self
     }
 
-    pub fn on_complete(
-        mut self,
-        callback: impl Fn(&(), &mut Window, &mut App) + 'static,
-    ) -> Self {
+    pub fn on_complete(mut self, callback: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
         self.on_complete = Some(Rc::new(callback));
         self
     }
@@ -332,12 +332,10 @@ impl RenderOnce for Countdown {
             (left, fire)
         };
 
-        if should_fire_complete {
-            if let Some(cb) = self.on_complete.clone() {
-                window.defer(cx, move |window, cx| {
-                    cb(&(), window, cx);
-                });
-            }
+        if should_fire_complete && let Some(cb) = self.on_complete.clone() {
+            window.defer(cx, move |window, cx| {
+                cb(&(), window, cx);
+            });
         }
 
         let is_complete = seconds_left == 0;
@@ -563,13 +561,7 @@ impl RenderOnce for Countdown {
                         .flex_row()
                         .items_baseline()
                         .gap(px(1.0))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_row()
-                                .items_center()
-                                .children(wheel_els),
-                        )
+                        .child(div().flex().flex_row().items_center().children(wheel_els))
                         .child(
                             div()
                                 .text_size(Typography::TEXT_SM)
@@ -605,13 +597,7 @@ impl RenderOnce for Countdown {
                                 .flex_col()
                                 .items_center()
                                 .gap(px(6.0))
-                                .child(
-                                    div()
-                                        .flex()
-                                        .flex_row()
-                                        .items_center()
-                                        .children(wheel_els),
-                                )
+                                .child(div().flex().flex_row().items_center().children(wheel_els))
                                 .child(
                                     div()
                                         .text_size(Typography::TEXT_XS)

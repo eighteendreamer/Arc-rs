@@ -155,11 +155,11 @@ pub fn treemap_flatten(root: &TreemapNode) -> (HashMap<String, TreemapFlatNode>,
             }
         } else {
             value = node.value.unwrap_or(0.0).max(0.0);
-            if let Some(c) = node.color {
-                if c.is_finite() {
-                    weighted = c * value;
-                    colored = value;
-                }
+            if let Some(c) = node.color
+                && c.is_finite()
+            {
+                weighted = c * value;
+                colored = value;
             }
         }
 
@@ -191,7 +191,10 @@ pub fn treemap_flatten(root: &TreemapNode) -> (HashMap<String, TreemapFlatNode>,
 
 /// Squarified treemap layout (Bruls, Huizing, van Wijk): packs descending tiles along
 /// the shorter side, closing each row once appending another tile worsens the worst aspect ratio.
-pub fn treemap_squarify(items: &[(String, f64)], rect: TreemapRect) -> HashMap<String, TreemapRect> {
+pub fn treemap_squarify(
+    items: &[(String, f64)],
+    rect: TreemapRect,
+) -> HashMap<String, TreemapRect> {
     let mut out = HashMap::new();
     let mut list: Vec<(String, f64)> = items
         .iter()
@@ -251,14 +254,10 @@ pub fn treemap_squarify(items: &[(String, f64)], rect: TreemapRect) -> HashMap<S
         if w >= h {
             let cw = if h > 1e-6 { sum / h } else { 0.0 };
             let mut cy = y;
-            for k in i..j {
-                let th = if cw > 1e-6 {
-                    (list[k].1 * scale) / cw
-                } else {
-                    0.0
-                };
+            for (id, value) in &list[i..j] {
+                let th = if cw > 1e-6 { (value * scale) / cw } else { 0.0 };
                 out.insert(
-                    list[k].0.clone(),
+                    id.clone(),
                     TreemapRect::new(x as f32, cy as f32, cw as f32, th as f32),
                 );
                 cy += th;
@@ -268,14 +267,10 @@ pub fn treemap_squarify(items: &[(String, f64)], rect: TreemapRect) -> HashMap<S
         } else {
             let rh = if w > 1e-6 { sum / w } else { 0.0 };
             let mut cx = x;
-            for k in i..j {
-                let tw = if rh > 1e-6 {
-                    (list[k].1 * scale) / rh
-                } else {
-                    0.0
-                };
+            for (id, value) in &list[i..j] {
+                let tw = if rh > 1e-6 { (value * scale) / rh } else { 0.0 };
                 out.insert(
-                    list[k].0.clone(),
+                    id.clone(),
                     TreemapRect::new(cx as f32, y as f32, tw as f32, rh as f32),
                 );
                 cx += tw;
@@ -438,6 +433,8 @@ struct TreemapState {
     last_tick: f64,
 }
 
+type FocusChangeHandler = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
+
 /// Interactive hierarchical squarified `Treemap`.
 #[derive(IntoElement)]
 pub struct Treemap {
@@ -448,7 +445,7 @@ pub struct Treemap {
     color_domain: Option<(f64, f64)>,
     focus: Option<SharedString>,
     default_focus: Option<SharedString>,
-    on_focus_change: Option<Rc<dyn Fn(SharedString, &mut Window, &mut App)>>,
+    on_focus_change: Option<FocusChangeHandler>,
     format_value: Option<Rc<dyn Fn(f64) -> String>>,
     format_color: Option<Rc<dyn Fn(f64) -> String>>,
     height: f32,
@@ -456,7 +453,11 @@ pub struct Treemap {
 }
 
 impl Treemap {
-    pub fn new(id: impl Into<ElementId>, data: TreemapNode, label: impl Into<SharedString>) -> Self {
+    pub fn new(
+        id: impl Into<ElementId>,
+        data: TreemapNode,
+        label: impl Into<SharedString>,
+    ) -> Self {
         Self {
             id: id.into(),
             data,
@@ -558,21 +559,22 @@ impl RenderOnce for Treemap {
             ElementId::NamedChild(self.id.clone().into(), "__treemap-state".into()),
             cx,
             |_w, cx| TreemapState {
-            focus_handle: cx.focus_handle(),
-            own_focus: default_focus_id.clone(),
-            active_id: None,
-            pointer_xy: None,
-            stage_bounds: Bounds::default(),
-            drawn: HashMap::new(),
-            from_tiles: HashMap::new(),
-            to_tiles: HashMap::new(),
-            last_focus_id: None,
-            last_layout: HashMap::new(),
-            last_size: (0, 0),
-            transition_spring: ChartSpring::new(if reduced { 1.0 } else { 0.0 }),
-            first_reveal: true,
-            last_tick: now,
-        });
+                focus_handle: cx.focus_handle(),
+                own_focus: default_focus_id.clone(),
+                active_id: None,
+                pointer_xy: None,
+                stage_bounds: Bounds::default(),
+                drawn: HashMap::new(),
+                from_tiles: HashMap::new(),
+                to_tiles: HashMap::new(),
+                last_focus_id: None,
+                last_layout: HashMap::new(),
+                last_size: (0, 0),
+                transition_spring: ChartSpring::new(if reduced { 1.0 } else { 0.0 }),
+                first_reveal: true,
+                last_tick: now,
+            },
+        );
 
         let snap = state.read(cx).clone();
         let wanted_focus = self
@@ -618,10 +620,7 @@ impl RenderOnce for Treemap {
             if colored_leaves.is_empty() {
                 (0.0, 1.0)
             } else {
-                let lo = colored_leaves
-                    .iter()
-                    .copied()
-                    .fold(f64::INFINITY, f64::min);
+                let lo = colored_leaves.iter().copied().fold(f64::INFINITY, f64::min);
                 let hi = colored_leaves
                     .iter()
                     .copied()
@@ -681,19 +680,20 @@ impl RenderOnce for Treemap {
 
                 let mut to_old: Option<(TreemapRect, TreemapRect)> = None;
                 let mut to_new: Option<(TreemapRect, TreemapRect)> = None;
-                if let Some(prev_id) = s.last_focus_id.as_deref() {
-                    if prev_id != center_id_clone && !first {
-                        if is_under(flat_ref, &center_id_clone, prev_id) {
-                            if let Some(&in_old) = s.last_layout.get(&center_id_clone) {
-                                to_old = Some((view, in_old));
-                                to_new = Some((in_old, view));
-                            }
-                        } else if is_under(flat_ref, prev_id, &center_id_clone) {
-                            if let Some(&in_new) = target_ref.get(prev_id) {
-                                to_old = Some((in_new, view));
-                                to_new = Some((view, in_new));
-                            }
+                if let Some(prev_id) = s.last_focus_id.as_deref()
+                    && prev_id != center_id_clone
+                    && !first
+                {
+                    if is_under(flat_ref, &center_id_clone, prev_id) {
+                        if let Some(&in_old) = s.last_layout.get(&center_id_clone) {
+                            to_old = Some((view, in_old));
+                            to_new = Some((in_old, view));
                         }
+                    } else if is_under(flat_ref, prev_id, &center_id_clone)
+                        && let Some(&in_new) = target_ref.get(prev_id)
+                    {
+                        to_old = Some((in_new, view));
+                        to_new = Some((view, in_new));
                     }
                 }
 
@@ -751,21 +751,19 @@ impl RenderOnce for Treemap {
                                 );
                             }
                         }
-                    } else if in_prev {
-                        if let Some(d) = now_drawn {
-                            from_map.insert(id.clone(), d);
-                            let mapped = match to_new {
-                                Some((f, t)) => treemap_carry(d.rect, f, t),
-                                None => d.rect,
-                            };
-                            to_map.insert(
-                                id.clone(),
-                                DrawnTile {
-                                    rect: mapped,
-                                    opacity: 0.0,
-                                },
-                            );
-                        }
+                    } else if in_prev && let Some(d) = now_drawn {
+                        from_map.insert(id.clone(), d);
+                        let mapped = match to_new {
+                            Some((f, t)) => treemap_carry(d.rect, f, t),
+                            None => d.rect,
+                        };
+                        to_map.insert(
+                            id.clone(),
+                            DrawnTile {
+                                rect: mapped,
+                                opacity: 0.0,
+                            },
+                        );
                     }
                 }
 
@@ -855,7 +853,7 @@ impl RenderOnce for Treemap {
             }
             None
         };
-        let focus_top = active_node.and_then(|n| top_of(n));
+        let focus_top = active_node.and_then(&top_of);
 
         // Breadcrumb trail from root to center
         let mut trail = Vec::new();
@@ -1061,24 +1059,23 @@ impl RenderOnce for Treemap {
                         }
                         cur = n.parent.as_deref().and_then(|p| click_flat.get(p));
                     }
-                    if let Some(tid) = top_child_id {
-                        if click_flat
+                    if let Some(tid) = top_child_id
+                        && click_flat
                             .get(&tid)
                             .map(|n| !n.children.is_empty())
                             .unwrap_or(false)
-                        {
-                            if !is_controlled {
-                                click_state.update(cx, |s, cx| {
-                                    s.own_focus = tid.clone();
-                                    s.active_id = None;
-                                    cx.notify();
-                                });
-                            }
-                            if let Some(cb) = &click_cb {
-                                cb(SharedString::from(tid), window, cx);
-                            }
-                            return;
+                    {
+                        if !is_controlled {
+                            click_state.update(cx, |s, cx| {
+                                s.own_focus = tid.clone();
+                                s.active_id = None;
+                                cx.notify();
+                            });
                         }
+                        if let Some(cb) = &click_cb {
+                            cb(SharedString::from(tid), window, cx);
+                        }
+                        return;
                     }
                     click_state.update(cx, |s, cx| {
                         s.active_id = Some(id);
@@ -1135,23 +1132,22 @@ impl RenderOnce for Treemap {
                         cx.notify();
                     });
                 } else if key == "enter" || key == "space" {
-                    if let Some(cid) = current_top {
-                        if let Some(node) = key_flat.get(&cid) {
-                            if !node.children.is_empty() {
-                                cx.stop_propagation();
-                                let first_kid = node.children.first().cloned();
-                                if !is_controlled {
-                                    key_state.update(cx, |s, cx| {
-                                        s.own_focus = cid.clone();
-                                        s.active_id = first_kid;
-                                        s.pointer_xy = None;
-                                        cx.notify();
-                                    });
-                                }
-                                if let Some(cb) = &key_cb {
-                                    cb(SharedString::from(cid), window, cx);
-                                }
-                            }
+                    if let Some(cid) = current_top
+                        && let Some(node) = key_flat.get(&cid)
+                        && !node.children.is_empty()
+                    {
+                        cx.stop_propagation();
+                        let first_kid = node.children.first().cloned();
+                        if !is_controlled {
+                            key_state.update(cx, |s, cx| {
+                                s.own_focus = cid.clone();
+                                s.active_id = first_kid;
+                                s.pointer_xy = None;
+                                cx.notify();
+                            });
+                        }
+                        if let Some(cb) = &key_cb {
+                            cb(SharedString::from(cid), window, cx);
                         }
                     }
                 } else if key == "escape" || key == "backspace" {
@@ -1365,15 +1361,13 @@ impl RenderOnce for Treemap {
                         .child(format!("{:.1}% of {}", share_pct, parent.label)),
                 );
 
-            if colored {
-                if let (Some(clabel), Some(cval)) = (&self.color_label, node.color) {
-                    tip_box = tip_box.child(
-                        div()
-                            .text_size(px(11.0))
-                            .text_color(colors.text_muted)
-                            .child(format!("{} {}", clabel, self.fmt_color(cval))),
-                    );
-                }
+            if colored && let (Some(clabel), Some(cval)) = (&self.color_label, node.color) {
+                tip_box = tip_box.child(
+                    div()
+                        .text_size(px(11.0))
+                        .text_color(colors.text_muted)
+                        .child(format!("{} {}", clabel, self.fmt_color(cval))),
+                );
             }
 
             stage = stage.child(tip_box);
@@ -1390,13 +1384,12 @@ impl RenderOnce for Treemap {
             let mut swatches = div().flex().items_center().gap(px(3.0));
             for i in 0..COLOR_STEPS {
                 let weight = 0.14 + (i as f32 / (COLOR_STEPS - 1) as f32) * 0.44;
-                swatches = swatches.child(
-                    div()
-                        .w(px(16.0))
-                        .h(px(10.0))
-                        .rounded(px(2.0))
-                        .bg(oklab_mix(scale_hue, colors.surface, weight)),
-                );
+                swatches =
+                    swatches.child(div().w(px(16.0)).h(px(10.0)).rounded(px(2.0)).bg(oklab_mix(
+                        scale_hue,
+                        colors.surface,
+                        weight,
+                    )));
             }
             root_el = root_el.child(
                 div()

@@ -416,10 +416,8 @@ impl RenderOnce for Carousel {
                     st.drain_paused_fraction = 0.0;
                     changed
                 };
-                if changed {
-                    if let Some(cb) = &on_change {
-                        cb(clamped, window, cx);
-                    }
+                if changed && let Some(cb) = &on_change {
+                    cb(clamped, window, cx);
                 }
                 window.refresh();
             })
@@ -611,24 +609,27 @@ impl RenderOnce for Carousel {
                 st.hovered = *hovered;
                 window.refresh();
             })
-            .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, window, cx| {
-                if count < 2 {
-                    return;
-                }
-                window.focus(&fh_down, cx);
-                let px_x = f32::from(event.position.x);
-                let px_y = f32::from(event.position.y);
-                let mut st = shared_down.borrow_mut();
-                st.drag_x = shown_x;
-                st.drag = Some(DragSession {
-                    start_x: px_x,
-                    start_y: px_y,
-                    origin_x: shown_x,
-                    from_index: active_index,
-                    locked_x: false,
-                    samples: vec![(Instant::now(), px_x)],
-                });
-            })
+            .on_mouse_down(
+                MouseButton::Left,
+                move |event: &MouseDownEvent, window, cx| {
+                    if count < 2 {
+                        return;
+                    }
+                    window.focus(&fh_down, cx);
+                    let px_x = f32::from(event.position.x);
+                    let px_y = f32::from(event.position.y);
+                    let mut st = shared_down.borrow_mut();
+                    st.drag_x = shown_x;
+                    st.drag = Some(DragSession {
+                        start_x: px_x,
+                        start_y: px_y,
+                        origin_x: shown_x,
+                        from_index: active_index,
+                        locked_x: false,
+                        samples: vec![(Instant::now(), px_x)],
+                    });
+                },
+            )
             .on_scroll(move |event: &ScrollEvent, window, cx| {
                 if count < 2 {
                     return;
@@ -730,8 +731,8 @@ impl RenderOnce for Carousel {
                         canvas(
                             |bounds, _, _| bounds,
                             move |bounds, _, window, _| {
-                                let cx = f32::from(bounds.origin.x)
-                                    + f32::from(bounds.size.width) * 0.5;
+                                let cx =
+                                    f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
                                 let cy = f32::from(bounds.origin.y)
                                     + f32::from(bounds.size.height) * 0.5;
                                 paint_play_pause(cx, cy, is_playing, fg_color, window);
@@ -756,9 +757,14 @@ impl RenderOnce for Carousel {
 
             for i in 0..count {
                 let (dot_w, emphasis) = carousel_dot_metrics(i, last, progress);
-                let fill_color = oklab_mix(theme.colors.border_strong, theme.colors.foreground, emphasis);
+                let fill_color = oklab_mix(
+                    theme.colors.border_strong,
+                    theme.colors.foreground,
+                    emphasis,
+                );
                 let select_dot = select_slide.clone();
-                let show_drain = can_rotate && i == active_index && is_playing && drain_fraction > 0.0;
+                let show_drain =
+                    can_rotate && i == active_index && is_playing && drain_fraction > 0.0;
                 let drain_w = (dot_w * drain_fraction).clamp(0.0, dot_w);
 
                 let mut dot_track = div()
@@ -832,7 +838,8 @@ impl RenderOnce for Carousel {
                 .bg(theme.colors.surface)
                 .opacity(if at_start { 0.45 } else { 1.0 })
                 .when(!at_start, |el| {
-                    el.cursor_pointer().hover(|s| s.bg(theme.colors.surface_muted))
+                    el.cursor_pointer()
+                        .hover(|s| s.bg(theme.colors.surface_muted))
                 })
                 .flex()
                 .items_center()
@@ -846,10 +853,10 @@ impl RenderOnce for Carousel {
                     canvas(
                         |bounds, _, _| bounds,
                         move |bounds, _, window, _| {
-                            let cx = f32::from(bounds.origin.x)
-                                + f32::from(bounds.size.width) * 0.5;
-                            let cy = f32::from(bounds.origin.y)
-                                + f32::from(bounds.size.height) * 0.5;
+                            let cx =
+                                f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
+                            let cy =
+                                f32::from(bounds.origin.y) + f32::from(bounds.size.height) * 0.5;
                             paint_chevron(cx, cy, false, prev_icon_color, window);
                         },
                     )
@@ -871,7 +878,8 @@ impl RenderOnce for Carousel {
                 .bg(theme.colors.surface)
                 .opacity(if at_end { 0.45 } else { 1.0 })
                 .when(!at_end, |el| {
-                    el.cursor_pointer().hover(|s| s.bg(theme.colors.surface_muted))
+                    el.cursor_pointer()
+                        .hover(|s| s.bg(theme.colors.surface_muted))
                 })
                 .flex()
                 .items_center()
@@ -885,10 +893,10 @@ impl RenderOnce for Carousel {
                     canvas(
                         |bounds, _, _| bounds,
                         move |bounds, _, window, _| {
-                            let cx = f32::from(bounds.origin.x)
-                                + f32::from(bounds.size.width) * 0.5;
-                            let cy = f32::from(bounds.origin.y)
-                                + f32::from(bounds.size.height) * 0.5;
+                            let cx =
+                                f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
+                            let cy =
+                                f32::from(bounds.origin.y) + f32::from(bounds.size.height) * 0.5;
                             paint_chevron(cx, cy, true, next_icon_color, window);
                         },
                     )

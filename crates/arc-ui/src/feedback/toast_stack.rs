@@ -233,9 +233,8 @@ impl ToastRecord {
             .map(|a| 12.0 + 24.0 + estimate_copy_line_width(a.label.as_ref(), 8.0))
             .unwrap_or(0.0);
         let copy_w = (card_width - 102.0 - action_w).max(88.0);
-        let title_lines = ((estimate_copy_line_width(self.title.as_ref(), 8.2) / copy_w).ceil()
-            as usize)
-            .max(1);
+        let title_lines =
+            ((estimate_copy_line_width(self.title.as_ref(), 8.2) / copy_w).ceil() as usize).max(1);
         let title_extra = title_lines.saturating_sub(1) as f32 * 20.0;
         let desc_extra = self
             .description

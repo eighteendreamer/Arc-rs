@@ -40,13 +40,7 @@ pub fn clamp_compare_position(pos: f32) -> f32 {
     pos.clamp(0.0, 100.0)
 }
 
-fn paint_split_chevrons(
-    cx: f32,
-    cy: f32,
-    vertical: bool,
-    color: Hsla,
-    window: &mut Window,
-) {
+fn paint_split_chevrons(cx: f32, cy: f32, vertical: bool, color: Hsla, window: &mut Window) {
     let mut paint_pair = |dx1: f32, dy1: f32, dx2: f32, dy2: f32, dx3: f32, dy3: f32| {
         let mut pb = PathBuilder::stroke(px(1.7));
         pb.move_to(point(px(cx + dx1), px(cy + dy1)));
@@ -148,10 +142,7 @@ impl ImageCompare {
         self
     }
 
-    pub fn on_position_change(
-        mut self,
-        cb: impl Fn(f32, &mut Window, &mut App) + 'static,
-    ) -> Self {
+    pub fn on_position_change(mut self, cb: impl Fn(f32, &mut Window, &mut App) + 'static) -> Self {
         self.on_position_change = Some(Rc::new(cb));
         self
     }
@@ -321,10 +312,8 @@ impl RenderOnce for ImageCompare {
                 canvas(
                     |_, _, _| {},
                     move |bounds, _, window, _| {
-                        let cx_p =
-                            f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
-                        let cy_p =
-                            f32::from(bounds.origin.y) + f32::from(bounds.size.height) * 0.5;
+                        let cx_p = f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
+                        let cy_p = f32::from(bounds.origin.y) + f32::from(bounds.size.height) * 0.5;
                         paint_split_chevrons(cx_p, cy_p, vertical, chevron_col, window);
                     },
                 )
@@ -384,7 +373,11 @@ impl RenderOnce for ImageCompare {
                 window.refresh();
             })
             .on_key_down(move |ev: &KeyDownEvent, window, cx| {
-                let step = if ev.keystroke.modifiers.shift { 10.0 } else { 1.0 };
+                let step = if ev.keystroke.modifiers.shift {
+                    10.0
+                } else {
+                    1.0
+                };
                 let key = ev.keystroke.key.as_str();
                 let mut st = st_key.borrow_mut();
                 let cur = st.position;

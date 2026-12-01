@@ -9,7 +9,12 @@
 //! - Optional selection column with header tri-state checkbox, row-click selection with `Shift`
 //!   range extension, `Escape` clear, and animated footer count swap (`N selected` / `N rows`).
 
-use std::{cell::RefCell, cmp::Ordering, collections::{HashMap, HashSet}, rc::Rc};
+use std::{
+    cell::RefCell,
+    cmp::Ordering,
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
 use arc_motion::{
     CubicBezier, arc_spring_with_options, is_reduced_motion, motion_now, spring::SpringOptions,
@@ -589,45 +594,46 @@ impl RenderOnce for SortableDataTable {
                 } else {
                     colors.text_muted.opacity(0.35)
                 };
-                th
-                    .id(ElementId::NamedChild(
-                        self.id.clone().into(),
-                        SharedString::from(format!("sdt-th-{}", col.key)),
-                    ))
-                    .cursor_pointer()
-                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                        let next = {
-                            let cur = st_sort.borrow().sort.clone();
-                            match cur {
-                                Some(ref s) if s.key == col_key && s.direction == SortDirection::Asc => {
-                                    SortState::desc(col_key.clone())
-                                }
-                                _ => SortState::asc(col_key.clone()),
+                th.id(ElementId::NamedChild(
+                    self.id.clone().into(),
+                    SharedString::from(format!("sdt-th-{}", col.key)),
+                ))
+                .cursor_pointer()
+                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    let next = {
+                        let cur = st_sort.borrow().sort.clone();
+                        match cur {
+                            Some(ref s)
+                                if s.key == col_key && s.direction == SortDirection::Asc =>
+                            {
+                                SortState::desc(col_key.clone())
                             }
-                        };
-                        st_sort.borrow_mut().sort = Some(next.clone());
-                        if let Some(ref cb) = cb_sort {
-                            cb(&next, window, cx);
+                            _ => SortState::asc(col_key.clone()),
                         }
-                        window.refresh();
-                    })
-                    .child(col.label.clone())
-                    .child(
-                        div().w(px(14.0)).h(px(14.0)).flex_none().child(
-                            canvas(
-                                |_, _, _| {},
-                                move |bounds, _, window, _| {
-                                    let cx_p = f32::from(bounds.origin.x)
-                                        + f32::from(bounds.size.width) * 0.5;
-                                    let cy_p = f32::from(bounds.origin.y)
-                                        + f32::from(bounds.size.height) * 0.5;
-                                    paint_sort_arrow(cx_p, cy_p, angle, arrow_col, window);
-                                },
-                            )
-                            .size_full(),
-                        ),
-                    )
-                    .into_any_element()
+                    };
+                    st_sort.borrow_mut().sort = Some(next.clone());
+                    if let Some(ref cb) = cb_sort {
+                        cb(&next, window, cx);
+                    }
+                    window.refresh();
+                })
+                .child(col.label.clone())
+                .child(
+                    div().w(px(14.0)).h(px(14.0)).flex_none().child(
+                        canvas(
+                            |_, _, _| {},
+                            move |bounds, _, window, _| {
+                                let cx_p =
+                                    f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
+                                let cy_p = f32::from(bounds.origin.y)
+                                    + f32::from(bounds.size.height) * 0.5;
+                                paint_sort_arrow(cx_p, cy_p, angle, arrow_col, window);
+                            },
+                        )
+                        .size_full(),
+                    ),
+                )
+                .into_any_element()
             } else {
                 th.child(col.label.clone()).into_any_element()
             };
@@ -778,7 +784,12 @@ impl RenderOnce for SortableDataTable {
                                                 let cy_p = f32::from(bounds.origin.y)
                                                     + f32::from(bounds.size.height) * 0.5;
                                                 paint_checkbox_mark(
-                                                    cx_p, cy_p, is_selected, false, fg_acc, window,
+                                                    cx_p,
+                                                    cy_p,
+                                                    is_selected,
+                                                    false,
+                                                    fg_acc,
+                                                    window,
                                                 );
                                             },
                                         )
@@ -820,7 +831,8 @@ impl RenderOnce for SortableDataTable {
                     if col_idx == 0 {
                         td = td.font_medium();
                     }
-                    row_el = row_el.child(td.child(div().truncate().child(cell_val.display_text())));
+                    row_el =
+                        row_el.child(td.child(div().truncate().child(cell_val.display_text())));
                 }
 
                 body = body.child(row_el);

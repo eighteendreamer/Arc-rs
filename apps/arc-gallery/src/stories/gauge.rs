@@ -56,13 +56,19 @@ static GAUGE_DOC: ComponentDoc = ComponentDoc {
             name: "range(min, max)",
             ty: "(f64, f64)",
             default: "(0.0, 100.0)",
-            description: Bilingual::new("仪表盘的最小与最大刻度边界。", "Minimum and maximum bounds for percentage mapping."),
+            description: Bilingual::new(
+                "仪表盘的最小与最大刻度边界。",
+                "Minimum and maximum bounds for percentage mapping.",
+            ),
         },
         ApiPropDoc {
             name: "thresholds",
             ty: "Vec<GaugeThreshold>",
             default: "empty",
-            description: Bilingual::new("按起始值分段的语义色带与状态文案。", "Ordered threshold bands defining tone and status text."),
+            description: Bilingual::new(
+                "按起始值分段的语义色带与状态文案。",
+                "Ordered threshold bands defining tone and status text.",
+            ),
         },
         ApiPropDoc {
             name: "diameter",
@@ -73,7 +79,10 @@ static GAUGE_DOC: ComponentDoc = ComponentDoc {
     ],
     keyboard: &[KeyBindingDoc {
         key: "Read-only meter",
-        action: Bilingual::new("展示型仪表盘，无键盘编辑焦点。", "Display-only meter with no keyboard edit interaction."),
+        action: Bilingual::new(
+            "展示型仪表盘，无键盘编辑焦点。",
+            "Display-only meter with no keyboard edit interaction.",
+        ),
     }],
     accessibility: &[Bilingual::new(
         "暴露 `Role::ProgressIndicator`，并通过阈值状态文字配合颜色表达健康等级。",
@@ -139,7 +148,11 @@ impl Render for GaugeStory {
                     .gap(Spacing::S2)
                     .child(
                         Button::new("story-gauge-low")
-                            .label(if locale == Locale::ZhCn { "轻负载 (38%)" } else { "Low load (38%)" })
+                            .label(if locale == Locale::ZhCn {
+                                "轻负载 (38%)"
+                            } else {
+                                "Low load (38%)"
+                            })
                             .variant(ButtonVariant::Secondary)
                             .size(ButtonSize::Sm)
                             .on_click(move |_, _, cx| {
@@ -152,7 +165,11 @@ impl Render for GaugeStory {
                     )
                     .child(
                         Button::new("story-gauge-mid")
-                            .label(if locale == Locale::ZhCn { "升高 (76%)" } else { "Elevated (76%)" })
+                            .label(if locale == Locale::ZhCn {
+                                "升高 (76%)"
+                            } else {
+                                "Elevated (76%)"
+                            })
                             .variant(ButtonVariant::Secondary)
                             .size(ButtonSize::Sm)
                             .on_click(move |_, _, cx| {
@@ -165,7 +182,11 @@ impl Render for GaugeStory {
                     )
                     .child(
                         Button::new("story-gauge-high")
-                            .label(if locale == Locale::ZhCn { "危急峰值 (95%)" } else { "Critical spike (95%)" })
+                            .label(if locale == Locale::ZhCn {
+                                "危急峰值 (95%)"
+                            } else {
+                                "Critical spike (95%)"
+                            })
                             .variant(ButtonVariant::Secondary)
                             .size(ButtonSize::Sm)
                             .on_click(move |_, _, cx| {

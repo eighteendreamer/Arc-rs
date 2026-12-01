@@ -5,7 +5,9 @@ use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typo
 use arc_ui::{
     Badge, BadgeTone, Button, ButtonSize, ButtonVariant, OnboardingChecklist, OnboardingStep,
 };
-use gpui_kit::{Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px};
+use gpui_kit::{
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
+};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
 

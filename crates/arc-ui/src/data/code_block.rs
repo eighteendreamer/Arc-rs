@@ -40,21 +40,129 @@ pub struct CodeSpan {
 }
 
 const KEYWORDS: &[&str] = &[
-    "abstract", "as", "async", "await", "break", "case", "catch", "class", "const", "continue",
-    "crate", "default", "delete", "do", "else", "enum", "export", "extends", "extern", "false",
-    "finally", "fn", "for", "from", "function", "get", "if", "impl", "implements", "import", "in",
-    "instanceof", "interface", "let", "loop", "match", "mod", "move", "mut", "new", "null", "of",
-    "private", "protected", "pub", "public", "readonly", "ref", "return", "self", "Self", "set",
-    "static", "struct", "super", "switch", "throw", "trait", "true", "try", "type", "typeof",
-    "undefined", "unsafe", "use", "var", "void", "where", "while", "with", "yield", "SELECT",
-    "FROM", "WHERE", "INSERT", "UPDATE", "DELETE",
+    "abstract",
+    "as",
+    "async",
+    "await",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "const",
+    "continue",
+    "crate",
+    "default",
+    "delete",
+    "do",
+    "else",
+    "enum",
+    "export",
+    "extends",
+    "extern",
+    "false",
+    "finally",
+    "fn",
+    "for",
+    "from",
+    "function",
+    "get",
+    "if",
+    "impl",
+    "implements",
+    "import",
+    "in",
+    "instanceof",
+    "interface",
+    "let",
+    "loop",
+    "match",
+    "mod",
+    "move",
+    "mut",
+    "new",
+    "null",
+    "of",
+    "private",
+    "protected",
+    "pub",
+    "public",
+    "readonly",
+    "ref",
+    "return",
+    "self",
+    "Self",
+    "set",
+    "static",
+    "struct",
+    "super",
+    "switch",
+    "throw",
+    "trait",
+    "true",
+    "try",
+    "type",
+    "typeof",
+    "undefined",
+    "unsafe",
+    "use",
+    "var",
+    "void",
+    "where",
+    "while",
+    "with",
+    "yield",
+    "SELECT",
+    "FROM",
+    "WHERE",
+    "INSERT",
+    "UPDATE",
+    "DELETE",
 ];
 
 const TYPES: &[&str] = &[
-    "Array", "Boolean", "Date", "Error", "Map", "Number", "Promise", "Record", "Set", "String",
-    "Vec", "Option", "Result", "Box", "Rc", "Arc", "HashMap", "HashSet", "SharedString", "ElementId",
-    "Window", "App", "Context", "usize", "isize", "u8", "u16", "u32", "u64", "i8", "i16", "i32",
-    "i64", "f32", "f64", "bool", "str", "boolean", "number", "string", "object", "unknown", "never",
+    "Array",
+    "Boolean",
+    "Date",
+    "Error",
+    "Map",
+    "Number",
+    "Promise",
+    "Record",
+    "Set",
+    "String",
+    "Vec",
+    "Option",
+    "Result",
+    "Box",
+    "Rc",
+    "Arc",
+    "HashMap",
+    "HashSet",
+    "SharedString",
+    "ElementId",
+    "Window",
+    "App",
+    "Context",
+    "usize",
+    "isize",
+    "u8",
+    "u16",
+    "u32",
+    "u64",
+    "i8",
+    "i16",
+    "i32",
+    "i64",
+    "f32",
+    "f64",
+    "bool",
+    "str",
+    "boolean",
+    "number",
+    "string",
+    "object",
+    "unknown",
+    "never",
 ];
 
 /// Tokenizes a single line of source code into colored spans (Rust / TS / JS / JSON / SQL / CSS).
@@ -69,11 +177,11 @@ pub fn tokenize_code_line(line: &str, language: &str) -> Vec<CodeSpan> {
         if slice.is_empty() {
             return;
         }
-        if let Some(last) = out.last_mut() {
-            if last.kind == kind {
-                last.text.push_str(slice);
-                return;
-            }
+        if let Some(last) = out.last_mut()
+            && last.kind == kind
+        {
+            last.text.push_str(slice);
+            return;
         }
         out.push(CodeSpan {
             kind,
@@ -84,7 +192,11 @@ pub fn tokenize_code_line(line: &str, language: &str) -> Vec<CodeSpan> {
     while i < len {
         // Line comment `//` or `#` (for toml/py/sh)
         if (i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'/')
-            || (bytes[i] == b'#' && matches!(lang.as_str(), "toml" | "sh" | "bash" | "py" | "python" | "yaml"))
+            || (bytes[i] == b'#'
+                && matches!(
+                    lang.as_str(),
+                    "toml" | "sh" | "bash" | "py" | "python" | "yaml"
+                ))
         {
             push(&mut out, CodeTokenKind::Comment, &line[i..]);
             break;
@@ -356,23 +468,20 @@ impl RenderOnce for CodeBlock {
                     .items_center()
                     .gap(Spacing::S2)
                     .child(
-                        div()
-                            .w(px(16.0))
-                            .h(px(16.0))
-                            .child(
-                                canvas(
-                                    |_, _, _| {},
-                                    move |bounds, _, window, _| {
-                                        let cx_p = f32::from(bounds.origin.x)
-                                            + f32::from(bounds.size.width) * 0.5;
-                                        let cy_p = f32::from(bounds.origin.y)
-                                            + f32::from(bounds.size.height) * 0.5;
-                                        paint_file_code_icon(cx_p, cy_p, icon_col, window);
-                                    },
-                                )
-                                .w_full()
-                                .h_full(),
-                            ),
+                        div().w(px(16.0)).h(px(16.0)).child(
+                            canvas(
+                                |_, _, _| {},
+                                move |bounds, _, window, _| {
+                                    let cx_p = f32::from(bounds.origin.x)
+                                        + f32::from(bounds.size.width) * 0.5;
+                                    let cy_p = f32::from(bounds.origin.y)
+                                        + f32::from(bounds.size.height) * 0.5;
+                                    paint_file_code_icon(cx_p, cy_p, icon_col, window);
+                                },
+                            )
+                            .w_full()
+                            .h_full(),
+                        ),
                     )
                     .child(
                         div()
@@ -498,23 +607,20 @@ impl RenderOnce for CodeBlock {
                             .child(footer_label),
                     )
                     .child(
-                        div()
-                            .w(px(14.0))
-                            .h(px(14.0))
-                            .child(
-                                canvas(
-                                    |_, _, _| {},
-                                    move |bounds, _, window, _| {
-                                        let cx_p = f32::from(bounds.origin.x)
-                                            + f32::from(bounds.size.width) * 0.5;
-                                        let cy_p = f32::from(bounds.origin.y)
-                                            + f32::from(bounds.size.height) * 0.5;
-                                        paint_chevron_down(cx_p, cy_p, chev_deg, chev_col, window);
-                                    },
-                                )
-                                .w_full()
-                                .h_full(),
-                            ),
+                        div().w(px(14.0)).h(px(14.0)).child(
+                            canvas(
+                                |_, _, _| {},
+                                move |bounds, _, window, _| {
+                                    let cx_p = f32::from(bounds.origin.x)
+                                        + f32::from(bounds.size.width) * 0.5;
+                                    let cy_p = f32::from(bounds.origin.y)
+                                        + f32::from(bounds.size.height) * 0.5;
+                                    paint_chevron_down(cx_p, cy_p, chev_deg, chev_col, window);
+                                },
+                            )
+                            .w_full()
+                            .h_full(),
+                        ),
                     ),
             );
         }
@@ -530,14 +636,40 @@ mod tests {
     #[test]
     fn tokenizes_keywords_strings_numbers_and_comments() {
         let spans = tokenize_code_line("pub fn count() -> usize { 42 } // ok", "rs");
-        assert!(spans.iter().any(|s| s.kind == CodeTokenKind::Keyword && s.text == "pub"));
-        assert!(spans.iter().any(|s| s.kind == CodeTokenKind::Function && s.text == "count"));
-        assert!(spans.iter().any(|s| s.kind == CodeTokenKind::Type && s.text == "usize"));
-        assert!(spans.iter().any(|s| s.kind == CodeTokenKind::Number && s.text == "42"));
-        assert!(spans.iter().any(|s| s.kind == CodeTokenKind::Comment && s.text.contains("ok")));
+        assert!(
+            spans
+                .iter()
+                .any(|s| s.kind == CodeTokenKind::Keyword && s.text == "pub")
+        );
+        assert!(
+            spans
+                .iter()
+                .any(|s| s.kind == CodeTokenKind::Function && s.text == "count")
+        );
+        assert!(
+            spans
+                .iter()
+                .any(|s| s.kind == CodeTokenKind::Type && s.text == "usize")
+        );
+        assert!(
+            spans
+                .iter()
+                .any(|s| s.kind == CodeTokenKind::Number && s.text == "42")
+        );
+        assert!(
+            spans
+                .iter()
+                .any(|s| s.kind == CodeTokenKind::Comment && s.text.contains("ok"))
+        );
 
         let json = tokenize_code_line(r#"  "name": "arc-ui""#, "json");
-        assert!(json.iter().any(|s| s.kind == CodeTokenKind::Property && s.text == "\"name\""));
-        assert!(json.iter().any(|s| s.kind == CodeTokenKind::String && s.text == "\"arc-ui\""));
+        assert!(
+            json.iter()
+                .any(|s| s.kind == CodeTokenKind::Property && s.text == "\"name\"")
+        );
+        assert!(
+            json.iter()
+                .any(|s| s.kind == CodeTokenKind::String && s.text == "\"arc-ui\"")
+        );
     }
 }

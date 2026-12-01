@@ -309,6 +309,76 @@ fn worker_set_pinned_takes_effect() {
     assert_eq!((*s.positions).clone(), sync.positions().to_vec());
 }
 
+// ---------- G4 拖动与冷却后回温 ----------
+
+#[test]
+fn move_after_iteration_limit_reheats_2d_and_3d() {
+    let payload = GraphPayload::from_graph(&chain_graph(4));
+    let config = LayoutConfig {
+        max_iterations: 2,
+        ..LayoutConfig::default()
+    };
+    let mut two = ForceLayout2D::new(config.clone());
+    two.rebuild(&payload);
+    two.step();
+    two.step();
+    assert!(two.is_cooled());
+    let target = Vec2::new(250.0, 180.0);
+    two.set_pinned(payload.node_ids[0], true);
+    two.move_node(payload.node_ids[0], target);
+    assert!(!two.is_cooled());
+    assert_eq!(two.snapshot().iteration, 0);
+    let neighbor = two.positions()[1];
+    two.step();
+    assert_eq!(two.positions()[0], target);
+    assert_ne!(two.positions()[1], neighbor);
+
+    let mut three = ForceLayout3D::new(config);
+    three.rebuild(&payload);
+    three.step();
+    three.step();
+    assert!(three.is_cooled());
+    let target = Vec3::new(250.0, 180.0, 90.0);
+    three.set_pinned(payload.node_ids[0], true);
+    three.move_node(payload.node_ids[0], target);
+    assert!(!three.is_cooled());
+    assert_eq!(three.snapshot().iteration, 0);
+    three.step();
+    assert_eq!(three.positions()[0], target);
+}
+
+#[test]
+fn worker_move_after_cooldown_publishes_new_position() {
+    let payload = GraphPayload::from_graph(&chain_graph(4));
+    let id = payload.node_ids[0];
+    let mut worker = LayoutWorker2D::spawn(
+        LayoutConfig {
+            max_iterations: 2,
+            ..LayoutConfig::default()
+        },
+        payload,
+    );
+    let wait = |worker: &mut LayoutWorker2D, target: Option<Vec2>| {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        loop {
+            if let Some(s) = worker.try_snapshot()
+                && s.cooled
+                && target.is_none_or(|p| s.positions[0] == p)
+            {
+                return s;
+            }
+            assert!(std::time::Instant::now() < deadline, "未收到预期的冷却快照");
+            std::thread::yield_now();
+        }
+    };
+    wait(&mut worker, None);
+    let target = Vec2::new(400.0, 300.0);
+    worker.send(LayoutCommand::SetPinned(id, true));
+    worker.send(LayoutCommand::MoveNode(id, target));
+    let final_frame = wait(&mut worker, Some(target));
+    assert_eq!(final_frame.positions[0], target);
+}
+
 // ---------- 基准（`cargo test -p arc-graph-core --release -- --ignored --nocapture`） ----------
 
 #[test]

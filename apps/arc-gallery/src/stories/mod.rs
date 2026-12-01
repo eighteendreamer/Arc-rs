@@ -31,7 +31,6 @@ pub mod code_block;
 pub mod color_picker;
 pub mod combobox;
 pub mod command_palette;
-pub mod p7_blocks;
 pub mod comment_thread;
 pub mod confirm_morph;
 pub mod context_menu;
@@ -54,8 +53,9 @@ pub mod file_dropzone;
 pub mod filter_toolbar;
 pub mod floating_button_group;
 pub mod flow_canvas;
-pub mod graph_canvas;
 pub mod gauge;
+pub mod graph_canvas;
+pub mod graph_gpu;
 pub mod hold_to_confirm;
 pub mod hover_card;
 pub mod icon_morph;
@@ -73,6 +73,7 @@ pub mod multi_select;
 pub mod number_field;
 pub mod onboarding_checklist;
 pub mod p0_motion;
+pub mod p7_blocks;
 pub mod pagination;
 pub mod password_field;
 pub mod password_strength;
@@ -125,6 +126,7 @@ pub mod tree_view;
 pub mod treemap;
 pub mod usage_meter;
 pub mod user_menu;
+pub mod viewport3d;
 pub mod waffle_chart;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -258,12 +260,55 @@ pub enum StoryId {
     ComparisonTable,
     ChangelogFeed,
     GraphCanvas,
+    Viewport3d,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SidebarGroup {
+    Foundation,
+    Controls,
+    TextFeedback,
+    Overlays,
+    FormControls,
+    Actions,
+    Data,
+    Charts,
+    Blocks,
+}
+
+impl SidebarGroup {
+    pub const ALL: &'static [SidebarGroup] = &[
+        Self::Foundation,
+        Self::Controls,
+        Self::TextFeedback,
+        Self::Overlays,
+        Self::FormControls,
+        Self::Actions,
+        Self::Data,
+        Self::Charts,
+        Self::Blocks,
+    ];
+
+    pub const fn label(self, locale: Locale) -> &'static str {
+        match self {
+            Self::Foundation => locale.text("基础能力", "Foundation"),
+            Self::Controls => locale.text("按钮与交互", "Controls"),
+            Self::TextFeedback => locale.text("文本与反馈", "Text & feedback"),
+            Self::Overlays => locale.text("浮层与导航", "Overlays & navigation"),
+            Self::FormControls => locale.text("表单与选择", "Forms & selection"),
+            Self::Actions => locale.text("动作与流程", "Actions & flows"),
+            Self::Data => locale.text("内容与数据", "Content & data"),
+            Self::Charts => locale.text("图表与可视化", "Charts & visualization"),
+            Self::Blocks => locale.text("页面区块", "Page blocks"),
+        }
+    }
 }
 
 impl StoryId {
     pub const ALL: &'static [StoryId] = &[
         StoryId::FlowCanvas,
         StoryId::GraphCanvas,
+        StoryId::Viewport3d,
         StoryId::P0Motion,
         StoryId::Switch,
         StoryId::Tabs,
@@ -433,6 +478,7 @@ impl StoryId {
             Self::InViewTitle => "story-in-view-title",
             Self::FlowCanvas => "story-flow-canvas-page",
             Self::GraphCanvas => "story-graph-canvas-page",
+            Self::Viewport3d => "story-viewport3d",
             Self::Tooltip => "story-tooltip",
             Self::Popover => "story-popover",
             Self::HoverCard => "story-hover-card",
@@ -567,6 +613,7 @@ impl StoryId {
             Self::InViewTitle => "P2",
             Self::FlowCanvas => "Flow",
             Self::GraphCanvas => "Graph",
+            Self::Viewport3d => "3D",
             Self::Tooltip => "P3",
             Self::Popover => "P3",
             Self::HoverCard => "P3",
@@ -650,7 +697,164 @@ impl StoryId {
             Self::WaffleChart => "P6",
             Self::SlopeChart => "P6",
             Self::ActivityHeatmap => "P6",
-            Self::CommandPalette | Self::NotificationCenter | Self::FileUpload | Self::OtpInput | Self::EmptyStates | Self::PageHeader | Self::ComparisonTable | Self::ChangelogFeed => "P7",
+            Self::CommandPalette
+            | Self::NotificationCenter
+            | Self::FileUpload
+            | Self::OtpInput
+            | Self::EmptyStates
+            | Self::PageHeader
+            | Self::ComparisonTable
+            | Self::ChangelogFeed => "P7",
+        }
+    }
+
+    /// 功能分类独立于移植阶段；新增条目必须显式归类，避免落入兜底分组。
+    pub const fn sidebar_group(self) -> SidebarGroup {
+        match self {
+            Self::P0Motion | Self::FlowCanvas | Self::GraphCanvas | Self::Viewport3d => {
+                SidebarGroup::Foundation
+            }
+            Self::Button
+            | Self::ActionButton
+            | Self::CopyButton
+            | Self::SplitButton
+            | Self::ButtonGroup
+            | Self::IconMorph
+            | Self::ActionSwap
+            | Self::ThemeSwitch
+            | Self::FloatingButtonGroup
+            | Self::ExpandingButtonGroup => SidebarGroup::Controls,
+            Self::Badge
+            | Self::Avatar
+            | Self::AvatarGroup
+            | Self::Progress
+            | Self::Skeleton
+            | Self::Alert
+            | Self::Toast
+            | Self::ToastStack
+            | Self::AnimatedCounter
+            | Self::SlotText
+            | Self::TextReveal
+            | Self::TextShimmer
+            | Self::TextMorph
+            | Self::InViewTitle => SidebarGroup::TextFeedback,
+            Self::Tabs
+            | Self::Breadcrumb
+            | Self::Pagination
+            | Self::Tooltip
+            | Self::Popover
+            | Self::HoverCard
+            | Self::DropdownMenu
+            | Self::ContextMenu
+            | Self::UserMenu
+            | Self::Dialog
+            | Self::Drawer
+            | Self::BottomSheet
+            | Self::Accordion
+            | Self::ExpandableCard
+            | Self::ExpandableText
+            | Self::ScrollArea
+            | Self::ResizablePanels
+            | Self::CommandPalette => SidebarGroup::Overlays,
+            Self::Switch
+            | Self::Checkbox
+            | Self::RadioGroup
+            | Self::RadioCards
+            | Self::Input
+            | Self::Textarea
+            | Self::PasswordField
+            | Self::SearchField
+            | Self::SegmentedControl
+            | Self::ToggleGroup
+            | Self::Select
+            | Self::Combobox
+            | Self::MultiSelect
+            | Self::MorphSelect
+            | Self::TagInput
+            | Self::ChipGroup
+            | Self::NumberField
+            | Self::ScrubInput
+            | Self::MoneyInput
+            | Self::PhoneInput
+            | Self::MentionInput
+            | Self::PasswordStrength
+            | Self::ExpandingSearch
+            | Self::InlineEdit
+            | Self::DateRangePicker
+            | Self::TimePicker
+            | Self::DatePicker
+            | Self::Calendar
+            | Self::Rating
+            | Self::ElasticSlider
+            | Self::RulerSlider
+            | Self::RangeHistogramSlider
+            | Self::Slider
+            | Self::ShortcutRecorder
+            | Self::FileDropzone
+            | Self::SignaturePad
+            | Self::ColorPicker
+            | Self::BillingToggle
+            | Self::RichTextEditor => SidebarGroup::FormControls,
+            Self::HoldToConfirm
+            | Self::SwipeActions
+            | Self::Reactions
+            | Self::ConfirmMorph
+            | Self::Stepper
+            | Self::Countdown
+            | Self::UsageMeter
+            | Self::OnboardingChecklist
+            | Self::AnnouncementBar
+            | Self::CookieConsent => SidebarGroup::Actions,
+            Self::Card
+            | Self::MetricCard
+            | Self::EmptyState
+            | Self::TreeView
+            | Self::TreeTable
+            | Self::SortableDataTable
+            | Self::FilterToolbar
+            | Self::ReorderableList
+            | Self::Timeline
+            | Self::CodeBlock
+            | Self::JsonViewer
+            | Self::ImageCompare
+            | Self::Carousel
+            | Self::CardStack
+            | Self::ChatThread
+            | Self::CommentThread => SidebarGroup::Data,
+            Self::Sparkline
+            | Self::Gauge
+            | Self::BarChart
+            | Self::LineChart
+            | Self::DonutChart
+            | Self::Streamgraph
+            | Self::BrushChart
+            | Self::Ridgeline
+            | Self::Treemap
+            | Self::WaffleChart
+            | Self::SlopeChart
+            | Self::ActivityHeatmap => SidebarGroup::Charts,
+            Self::NotificationCenter
+            | Self::FileUpload
+            | Self::OtpInput
+            | Self::EmptyStates
+            | Self::PageHeader
+            | Self::ComparisonTable
+            | Self::ChangelogFeed => SidebarGroup::Blocks,
+        }
+    }
+
+    /// 侧栏使用精简本地化名称，文档标题仍保留完整术语。
+    pub fn sidebar_label(self, locale: Locale) -> &'static str {
+        if locale == Locale::EnUs {
+            return self.title(locale);
+        }
+        match self {
+            Self::CookieConsent => "隐私授权",
+            Self::JsonViewer => "结构化数据查看器",
+            _ => self
+                .title(locale)
+                .split_once(' ')
+                .map_or(self.title(locale), |(name, _)| name),
         }
     }
 
@@ -696,6 +900,7 @@ impl StoryId {
             Self::InViewTitle => locale.text("入场标题 In-view title", "In-view title"),
             Self::FlowCanvas => locale.text("工作流画布 Flow canvas", "Flow canvas"),
             Self::GraphCanvas => locale.text("知识图谱 Knowledge graph", "Knowledge graph"),
+            Self::Viewport3d => locale.text("三维视口 Viewport 3D", "3D viewport"),
             Self::Tooltip => locale.text("工具提示 Tooltip", "Tooltip"),
             Self::Popover => locale.text("弹出面板 Popover", "Popover"),
             Self::HoverCard => locale.text("悬停卡片 Hover card", "Hover card"),
@@ -763,33 +968,17 @@ impl StoryId {
             Self::RichTextEditor => {
                 locale.text("富文本编辑器 Rich text editor", "Rich text editor")
             }
-            Self::HoldToConfirm => {
-                locale.text("长按确认按钮 Hold to confirm", "Hold to confirm")
-            }
-            Self::SwipeActions => {
-                locale.text("滑动操作列表 Swipe actions", "Swipe actions")
-            }
-            Self::Reactions => {
-                locale.text("表情回应栏 Reactions", "Reactions")
-            }
-            Self::ConfirmMorph => {
-                locale.text("原地变形确认胶囊 Confirm morph", "Confirm morph")
-            }
-            Self::Stepper => {
-                locale.text("步骤指示器 Stepper", "Stepper")
-            }
-            Self::Countdown => {
-                locale.text("倒计时牌 Countdown", "Countdown")
-            }
-            Self::UsageMeter => {
-                locale.text("配额用量计 Usage meter", "Usage meter")
-            }
+            Self::HoldToConfirm => locale.text("长按确认按钮 Hold to confirm", "Hold to confirm"),
+            Self::SwipeActions => locale.text("滑动操作列表 Swipe actions", "Swipe actions"),
+            Self::Reactions => locale.text("表情回应栏 Reactions", "Reactions"),
+            Self::ConfirmMorph => locale.text("原地变形确认胶囊 Confirm morph", "Confirm morph"),
+            Self::Stepper => locale.text("步骤指示器 Stepper", "Stepper"),
+            Self::Countdown => locale.text("倒计时牌 Countdown", "Countdown"),
+            Self::UsageMeter => locale.text("配额用量计 Usage meter", "Usage meter"),
             Self::OnboardingChecklist => {
                 locale.text("新手引导清单 Onboarding checklist", "Onboarding checklist")
             }
-            Self::AnnouncementBar => {
-                locale.text("顶部公告栏 Announcement bar", "Announcement bar")
-            }
+            Self::AnnouncementBar => locale.text("顶部公告栏 Announcement bar", "Announcement bar"),
             Self::CookieConsent => {
                 locale.text("隐私与 Cookie 授权 Cookie consent", "Cookie consent")
             }
@@ -826,7 +1015,9 @@ impl StoryId {
             Self::SlopeChart => locale.text("斜率图 Slope chart", "Slope chart"),
             Self::ActivityHeatmap => locale.text("活动热力图 Activity heatmap", "Activity heatmap"),
             Self::CommandPalette => locale.text("命令面板 Command palette", "Command palette"),
-            Self::NotificationCenter => locale.text("通知中心 Notification center", "Notification center"),
+            Self::NotificationCenter => {
+                locale.text("通知中心 Notification center", "Notification center")
+            }
             Self::FileUpload => locale.text("文件上传 File upload", "File upload"),
             Self::OtpInput => locale.text("验证码输入 Otp input", "OTP input"),
             Self::EmptyStates => locale.text("空状态区块 Empty states", "Empty states"),
@@ -989,6 +1180,10 @@ impl StoryId {
             Self::GraphCanvas => locale.text(
                 "知识图谱（arc-graph G3）：后台力导向布局 + 坐标快照、LOD 三级渲染（点 / 外壳 / 卡片）、度数优先标签碰撞剔除与视口裁剪。",
                 "Knowledge graph (arc-graph G3): background force layout with snapshot polling, three LOD levels (dots / shells / cards), degree-ranked label collision culling and viewport culling.",
+            ),
+            Self::Viewport3d => locale.text(
+                "三维视口（arc-graphics3d 第四轮，本地设计）：新增 OBJ 几何子集导入与多网格场景，内建金字塔/八面体示例；沿用精确拾取、金色选择、TRS 编辑、重置和取景。仅几何，不支持 MTL/纹理、glTF、PBR 或刚体物理。",
+                "3D viewport (arc-graphics3d round 4, local design): OBJ geometry subset and multi-mesh scenes, with bundled pyramid/octahedron assets; precise picking, gold selection, TRS editing, reset and framing. Geometry only: no MTL/textures, glTF, PBR or physics.",
             ),
             Self::Tooltip => locale.text(
                 "工具提示：悬停 250ms 浮起，相邻触发器共享 300ms 预热窗口。",
@@ -1325,7 +1520,7 @@ impl StoryId {
             Self::NotificationCenter => locale.text("通知中心：已读筛选、详情、批量标记与清理。", "Notification center: read filters, details, bulk marking, and cleanup."),
             Self::FileUpload => locale.text("文件上传：类型大小验证、进度、取消与失败重试。", "File upload: type/size validation, progress, cancellation, and retry."),
             Self::OtpInput => locale.text("验证码：逐槽输入、粘贴、方向键和错误状态。", "OTP: per-slot input, paste, arrows, and errors."),
-            Self::EmptyStates => locale.text("四种空状态及本地加载/完成流程，简化矢量适配。", "Four empty scenes with local loading/completion and adapted vectors."),
+            Self::EmptyStates => locale.text("四种空状态、三阶段独立插画及本地加载/完成流程。", "Four scenes with phase-specific artwork and local loading/completion."),
             Self::PageHeader => locale.text("项目头部：页签、归档、问题完成与滚动收紧。", "Project header: tabs, archive, issue completion, and scroll condensation."),
             Self::ComparisonTable => locale.text("对比表：只看差异、窄布局竞品切换与行动按钮。", "Comparison: differences, narrow competitor picker, and CTA."),
             Self::ChangelogFeed => locale.text("更新日志：月份、多类型筛选与详情折叠。", "Changelog: months, multi-kind filters, and collapsible details."),

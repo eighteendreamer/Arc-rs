@@ -145,6 +145,8 @@ pub struct ArcDialog {
     body: Option<AnyElement>,
     open: Option<bool>,
     default_open: bool,
+    content_only: bool,
+    max_width: Pixels,
     on_open_change: Option<OpenCallback>,
 }
 
@@ -158,6 +160,8 @@ impl ArcDialog {
             body: None,
             open: None,
             default_open: false,
+            content_only: false,
+            max_width: px(DIALOG_MAX_WIDTH),
             on_open_change: None,
         }
     }
@@ -176,6 +180,21 @@ impl ArcDialog {
     /// Body content rendered inside the `.body` padding area (`24px`).
     pub fn content(mut self, body: impl IntoElement) -> Self {
         self.body = Some(body.into_any_element());
+        self
+    }
+
+    /// 直接承载自带外观的完整面板，不额外渲染标题、内边距、边框与阴影。
+    /// `title` 仍作为弹窗的可访问名称；内容应提供自己的关闭入口。
+    pub fn content_only(mut self, content_only: bool) -> Self {
+        self.content_only = content_only;
+        self
+    }
+
+    /// 设置面板最大宽度；实际宽度始终受窗口安全边距约束。
+    pub fn max_width(mut self, max_width: Pixels) -> Self {
+        if f32::from(max_width).is_finite() && max_width > px(0.0) {
+            self.max_width = max_width;
+        }
         self
     }
 
@@ -400,7 +419,8 @@ impl RenderOnce for ArcDialog {
             return root;
         }
 
-        if is_open && !snap.focus_handle.is_focused(window) {
+        // 子输入已有焦点时不得在重绘中抢回，否则键盘输入只能维持一帧。
+        if is_open && !snap.focus_handle.contains_focused(window, cx) {
             snap.focus_handle.focus(window, cx);
         }
 
@@ -573,14 +593,14 @@ impl RenderOnce for ArcDialog {
 
         let body = div()
             .w_full()
-            .p(Spacing::S6)
+            .when(!self.content_only, |d| d.p(Spacing::S6))
             .text_size(Typography::TEXT_SM)
             .text_color(colors.foreground)
             .when_some(self.body, |d, b| d.child(b));
 
         let viewport = window.viewport_size();
-        let avail_w = (f32::from(viewport.width) - DIALOG_VIEWPORT_MARGIN).max(240.0);
-        let card_w = avail_w.min(DIALOG_MAX_WIDTH);
+        let avail_w = (f32::from(viewport.width) - DIALOG_VIEWPORT_MARGIN).max(0.0);
+        let card_w = avail_w.min(f32::from(self.max_width));
 
         let internal_key = internal.clone();
         let on_open_key = self.on_open_change.clone();
@@ -596,12 +616,14 @@ impl RenderOnce for ArcDialog {
             .relative()
             .w(px(card_w))
             .mt(px(y_offset))
-            .rounded(Radii::SURFACE)
-            .border_1()
-            .border_color(colors.border)
-            .bg(colors.surface_raised)
+            .when(!self.content_only, |d| {
+                d.rounded(Radii::SURFACE)
+                    .border_1()
+                    .border_color(colors.border)
+                    .bg(colors.surface_raised)
+                    .shadow(Shadows::floating(theme.mode))
+            })
             .text_color(colors.foreground)
-            .shadow(Shadows::floating(theme.mode))
             .opacity(card_presence.progress.clamp(0.0, 1.0))
             .on_mouse_down(MouseButton::Left, |_, _, cx| {
                 cx.stop_propagation();
@@ -621,7 +643,7 @@ impl RenderOnce for ArcDialog {
                 }
             })
             .child(card_probe)
-            .child(header)
+            .when(!self.content_only, |d| d.child(header))
             .child(body);
 
         // Backdrop (`oklch(10% 0 0 / .46)` approximated in HSLA with `overlay_presence.progress`).

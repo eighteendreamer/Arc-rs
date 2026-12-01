@@ -73,15 +73,24 @@ static TREEMAP_DOC: ComponentDoc = ComponentDoc {
     keyboard: &[
         KeyBindingDoc {
             key: "ArrowUp / ArrowDown / ArrowLeft / ArrowRight",
-            action: Bilingual::new("按矩形中心空间位置移动到最近邻单元格。", "Move focus to the spatially nearest tile in that direction."),
+            action: Bilingual::new(
+                "按矩形中心空间位置移动到最近邻单元格。",
+                "Move focus to the spatially nearest tile in that direction.",
+            ),
         },
         KeyBindingDoc {
             key: "Enter / Space",
-            action: Bilingual::new("下钻进入当前聚焦的分组节点。", "Drill down into the focused branch group."),
+            action: Bilingual::new(
+                "下钻进入当前聚焦的分组节点。",
+                "Drill down into the focused branch group.",
+            ),
         },
         KeyBindingDoc {
             key: "Escape / Backspace",
-            action: Bilingual::new("退出一层返回父级或清除聚焦。", "Zoom out one level or clear active focus."),
+            action: Bilingual::new(
+                "退出一层返回父级或清除聚焦。",
+                "Zoom out one level or clear active focus.",
+            ),
         },
     ],
     accessibility: &[Bilingual::new(
@@ -119,7 +128,11 @@ impl TreemapStory {
 fn sample_treemap_root(with_color_metric: bool) -> TreemapNode {
     let leaf = |id: &str, name: &str, val: f64, cv: f64| {
         let n = TreemapNode::leaf(id, name, val);
-        if with_color_metric { n.with_color(cv) } else { n }
+        if with_color_metric {
+            n.with_color(cv)
+        } else {
+            n
+        }
     };
 
     TreemapNode::branch(

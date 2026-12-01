@@ -20,12 +20,13 @@ use winreg::RegKey;
 use winreg::enums::HKEY_CURRENT_USER;
 
 const APP_NAME: &str = "Arc-rs Gallery";
-const APP_VER: &str = "0.1.0";
+const APP_VER: &str = env!("CARGO_PKG_VERSION");
 const UNINST_SUBKEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ArcRsGallery";
 
 const PAYLOAD_EXE_GZ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/arc-gallery.exe.gz"));
 const PAYLOAD_ICO: &[u8] = include_bytes!("../../../apps/arc-gallery/assets/arc-rs-logo.ico");
 const PAYLOAD_LICENSE: &[u8] = include_bytes!("../../../LICENSE");
+const PAYLOAD_NOTICES: &[u8] = include_bytes!("../../../THIRD_PARTY_NOTICES.md");
 const PAYLOAD_README: &[u8] = include_bytes!("../../../README.md");
 const PAYLOAD_README_ZH: &[u8] = include_bytes!("../../../README.zh-CN.md");
 
@@ -61,7 +62,12 @@ fn desktop_lnk() -> Result<PathBuf, String> {
         .join("Arc-rs Gallery.lnk"))
 }
 
-fn create_shortcut(target: &Path, workdir: &Path, icon: &Path, link_path: &Path) -> Result<(), String> {
+fn create_shortcut(
+    target: &Path,
+    workdir: &Path,
+    icon: &Path,
+    link_path: &Path,
+) -> Result<(), String> {
     let esc = |p: &Path| p.to_string_lossy().replace('\'', "''");
     let ps_cmd = format!(
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{}');\
@@ -91,7 +97,12 @@ fn do_install() -> Result<(), String> {
         "即将安装 {APP_NAME} v{APP_VER}\n\n安装位置：\n{}\n\n将在开始菜单和桌面创建快捷方式。是否继续？",
         dir.display()
     );
-    if msg_box(&format!("{APP_NAME} 安装程序"), &prompt, MB_YESNO | MB_ICONQUESTION) != IDYES {
+    if msg_box(
+        &format!("{APP_NAME} 安装程序"),
+        &prompt,
+        MB_YESNO | MB_ICONQUESTION,
+    ) != IDYES
+    {
         return Ok(());
     }
 
@@ -111,8 +122,12 @@ fn do_install() -> Result<(), String> {
 
     let ico_path = dir.join("arc-rs-logo.ico");
     fs::write(&ico_path, PAYLOAD_ICO).map_err(|e| format!("写入图标失败: {e}"))?;
-    fs::write(dir.join("LICENSE"), PAYLOAD_LICENSE).map_err(|e| format!("写入 LICENSE 失败: {e}"))?;
-    fs::write(dir.join("README.md"), PAYLOAD_README).map_err(|e| format!("写入 README.md 失败: {e}"))?;
+    fs::write(dir.join("LICENSE"), PAYLOAD_LICENSE)
+        .map_err(|e| format!("写入 LICENSE 失败: {e}"))?;
+    fs::write(dir.join("THIRD_PARTY_NOTICES.md"), PAYLOAD_NOTICES)
+        .map_err(|e| format!("写入第三方声明失败: {e}"))?;
+    fs::write(dir.join("README.md"), PAYLOAD_README)
+        .map_err(|e| format!("写入 README.md 失败: {e}"))?;
     fs::write(dir.join("README.zh-CN.md"), PAYLOAD_README_ZH)
         .map_err(|e| format!("写入 README.zh-CN.md 失败: {e}"))?;
 
@@ -184,7 +199,14 @@ fn do_uninstall() -> Result<(), String> {
     let _ = hkcu.delete_subkey_all(UNINST_SUBKEY);
 
     if let Ok(dir) = install_dir() {
-        for name in ["arc-gallery.exe", "arc-rs-logo.ico", "LICENSE", "README.md", "README.zh-CN.md"] {
+        for name in [
+            "arc-gallery.exe",
+            "arc-rs-logo.ico",
+            "LICENSE",
+            "THIRD_PARTY_NOTICES.md",
+            "README.md",
+            "README.zh-CN.md",
+        ] {
             let _ = fs::remove_file(dir.join(name));
         }
         // 延迟删除卸载程序自身与空目录
@@ -212,9 +234,17 @@ fn do_uninstall() -> Result<(), String> {
 
 fn main() {
     let uninstall = env::args().any(|a| a.eq_ignore_ascii_case("--uninstall"));
-    let res = if uninstall { do_uninstall() } else { do_install() };
+    let res = if uninstall {
+        do_uninstall()
+    } else {
+        do_install()
+    };
     if let Err(err) = res {
-        msg_box(&format!("{APP_NAME} 安装程序错误"), &err, MB_OK | MB_ICONERROR);
+        msg_box(
+            &format!("{APP_NAME} 安装程序错误"),
+            &err,
+            MB_OK | MB_ICONERROR,
+        );
         std::process::exit(1);
     }
 }

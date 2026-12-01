@@ -15,8 +15,8 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use arc_motion::{
-    ArcPresence, ArcPresenceConfig, BlurFallback, CubicBezier, arc_spring,
-    arc_spring_with_options, is_reduced_motion, motion_now, spring::SpringOptions,
+    ArcPresence, ArcPresenceConfig, BlurFallback, CubicBezier, arc_spring, arc_spring_with_options,
+    is_reduced_motion, motion_now, spring::SpringOptions,
 };
 use arc_tokens::{ActiveArcTheme as _, Radii, Shadows, Spacing, SpringSpec, Typography, oklab_mix};
 use gpui_kit::{
@@ -43,15 +43,14 @@ pub fn card_status_exit_sample(elapsed_secs: f64, reduced: bool) -> (f32, f32) {
     let t = (elapsed_secs / 0.16).clamp(0.0, 1.0) as f32;
     let eased = CubicBezier::new(0.22, 1.0, 0.36, 1.0).sample(t);
     let blur = BlurFallback::evaluate(px(eased * 2.0), reduced);
-    (((1.0 - eased) * blur.opacity_multiplier).clamp(0.0, 1.0), -4.0 * eased)
+    (
+        ((1.0 - eased) * blur.opacity_multiplier).clamp(0.0, 1.0),
+        -4.0 * eased,
+    )
 }
 
 /// Samples `(alpha, y_px)` for word `word_index` of an entering status line (`stagger.word = 40ms`).
-pub fn card_status_word_sample(
-    elapsed_secs: f64,
-    word_index: usize,
-    reduced: bool,
-) -> (f32, f32) {
+pub fn card_status_word_sample(elapsed_secs: f64, word_index: usize, reduced: bool) -> (f32, f32) {
     if reduced {
         return (1.0, 0.0);
     }
@@ -66,7 +65,10 @@ pub fn card_status_word_sample(
     let t = (local / 0.24).clamp(0.0, 1.0) as f32;
     let eased = CubicBezier::new(0.16, 1.0, 0.3, 1.0).sample(t);
     let blur = BlurFallback::evaluate(px((1.0 - eased) * 4.0), reduced);
-    ((eased * blur.opacity_multiplier).clamp(0.0, 1.0), 4.5 * (1.0 - eased))
+    (
+        (eased * blur.opacity_multiplier).clamp(0.0, 1.0),
+        4.5 * (1.0 - eased),
+    )
 }
 
 /// Samples `(alpha, y_px)` for the quick-look details reveal (`120ms` delay + `240ms ease.enter`).
@@ -118,7 +120,12 @@ struct CardInternal {
 }
 
 impl CardInternal {
-    fn new(default_open: bool, status: Option<SharedString>, now: f64, focus_handle: FocusHandle) -> Self {
+    fn new(
+        default_open: bool,
+        status: Option<SharedString>,
+        now: f64,
+        focus_handle: FocusHandle,
+    ) -> Self {
         Self {
             open: default_open,
             open_changed_at: now - 1.0,
@@ -183,10 +190,7 @@ impl Card {
         self
     }
 
-    pub fn body(
-        mut self,
-        builder: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
-    ) -> Self {
+    pub fn body(mut self, builder: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self {
         self.body = Some(Rc::new(builder));
         self
     }
@@ -236,10 +240,7 @@ impl Card {
         self
     }
 
-    pub fn on_open_change(
-        mut self,
-        cb: impl Fn(&bool, &mut Window, &mut App) + 'static,
-    ) -> Self {
+    pub fn on_open_change(mut self, cb: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.on_open_change = Some(Rc::new(cb));
         self
     }
@@ -406,7 +407,11 @@ impl RenderOnce for Card {
         };
 
         // Subtle media zoom inset while hovered (slow zoom in, quicker ease out)
-        let zoom_target = if hovered && !reduced { 1.0_f32 } else { 0.0_f32 };
+        let zoom_target = if hovered && !reduced {
+            1.0_f32
+        } else {
+            0.0_f32
+        };
         let zoom_spec = if hovered {
             SpringSpec::visual(0.68, 0.0)
         } else {
@@ -455,8 +460,10 @@ impl RenderOnce for Card {
         };
 
         let render_footer = |window: &mut Window, cx: &mut App| -> Option<AnyElement> {
-            let has_footer =
-                self.avatar.is_some() || self.meta.is_some() || self.status.is_some() || self.action.is_some();
+            let has_footer = self.avatar.is_some()
+                || self.meta.is_some()
+                || self.status.is_some()
+                || self.action.is_some();
             if !has_footer {
                 return None;
             }
@@ -718,10 +725,10 @@ impl RenderOnce for Card {
                         .justify_center()
                         .p(Spacing::S4)
                         .on_mouse_down(MouseButton::Left, move |ev: &MouseDownEvent, window, cx| {
-                            if let Some(pb) = *panel_bounds_hit.borrow() {
-                                if pb.contains(&ev.position) {
-                                    return;
-                                }
+                            if let Some(pb) = *panel_bounds_hit.borrow()
+                                && pb.contains(&ev.position)
+                            {
+                                return;
                             }
                             let t_now = motion_now(cx);
                             if !is_controlled {

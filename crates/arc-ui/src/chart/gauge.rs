@@ -285,8 +285,26 @@ mod tests {
             GaugeThreshold::new(70.0, ChartTone::Warning, "Elevated"),
             GaugeThreshold::new(90.0, ChartTone::Danger, "Critical"),
         ];
-        assert_eq!(gauge_resolve_threshold(42.0, &bands).unwrap().label.as_ref(), "Healthy");
-        assert_eq!(gauge_resolve_threshold(70.0, &bands).unwrap().label.as_ref(), "Elevated");
-        assert_eq!(gauge_resolve_threshold(96.0, &bands).unwrap().label.as_ref(), "Critical");
+        assert_eq!(
+            gauge_resolve_threshold(42.0, &bands)
+                .unwrap()
+                .label
+                .as_ref(),
+            "Healthy"
+        );
+        assert_eq!(
+            gauge_resolve_threshold(70.0, &bands)
+                .unwrap()
+                .label
+                .as_ref(),
+            "Elevated"
+        );
+        assert_eq!(
+            gauge_resolve_threshold(96.0, &bands)
+                .unwrap()
+                .label
+                .as_ref(),
+            "Critical"
+        );
     }
 }

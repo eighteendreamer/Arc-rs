@@ -2,9 +2,7 @@
 //! Gallery story & 15-section `uiarc.dev`-style doc page for P5 `usage-meter`.
 
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
-use arc_ui::{
-    Badge, BadgeTone, Button, ButtonSize, ButtonVariant, UsageMeter, UsageMeterSegment,
-};
+use arc_ui::{Badge, BadgeTone, Button, ButtonSize, ButtonVariant, UsageMeter, UsageMeterSegment};
 use gpui_kit::{Context, IntoElement, ParentElement, Render, Styled, Window, div, px};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
@@ -198,26 +196,10 @@ impl UsageMeterStory {
             UsagePreset::OverLimit => (52.0, 34.5, 19.2, 10.8),
         };
         vec![
-            UsageMeterSegment::new(
-                "media",
-                locale.text("媒体与素材", "Media & assets"),
-                v0,
-            ),
-            UsageMeterSegment::new(
-                "builds",
-                locale.text("构建产物", "Build artifacts"),
-                v1,
-            ),
-            UsageMeterSegment::new(
-                "snapshots",
-                locale.text("数据库快照", "DB snapshots"),
-                v2,
-            ),
-            UsageMeterSegment::new(
-                "logs",
-                locale.text("审计日志", "Audit logs"),
-                v3,
-            ),
+            UsageMeterSegment::new("media", locale.text("媒体与素材", "Media & assets"), v0),
+            UsageMeterSegment::new("builds", locale.text("构建产物", "Build artifacts"), v1),
+            UsageMeterSegment::new("snapshots", locale.text("数据库快照", "DB snapshots"), v2),
+            UsageMeterSegment::new("logs", locale.text("审计日志", "Audit logs"), v3),
         ]
     }
 }

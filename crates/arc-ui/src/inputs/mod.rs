@@ -7,6 +7,7 @@ pub mod checkbox;
 pub mod chip_group;
 pub mod color_picker;
 pub mod combobox;
+pub mod command_palette;
 pub mod date_picker;
 pub mod date_range_picker;
 pub mod elastic_slider;

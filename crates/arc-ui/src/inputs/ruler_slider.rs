@@ -373,9 +373,7 @@ impl RenderOnce for RulerSlider {
                             s.uncontrolled = tick;
                         }
                     });
-                    if tick_changed
-                        && let Some(handler) = on_change.clone()
-                    {
+                    if tick_changed && let Some(handler) = on_change.clone() {
                         window.defer(cx, move |window, cx| {
                             handler(&tick, window, cx);
                         });
@@ -440,10 +438,10 @@ impl RenderOnce for RulerSlider {
         let label_index_min = (((-origin_px_for_labels - 40.0) / tick_spacing.max(1.0)).floor()
             as i64)
             .clamp(0, total_ticks_for_labels);
-        let label_index_max =
-            (((viewport_width - origin_px_for_labels + 40.0) / tick_spacing.max(1.0)).ceil()
-                as i64)
-                .clamp(0, total_ticks_for_labels);
+        let label_index_max = (((viewport_width - origin_px_for_labels + 40.0)
+            / tick_spacing.max(1.0))
+        .ceil() as i64)
+            .clamp(0, total_ticks_for_labels);
         let mut major_label_els: Vec<gpui_kit::AnyElement> = Vec::new();
         for i in label_index_min..=label_index_max {
             if i % major_every != 0 {
@@ -517,7 +515,8 @@ impl RenderOnce for RulerSlider {
                         s.moved = false;
                         s.wheel_settle_at = None;
                         s.tracker = DragTracker::new(0.0);
-                        s.tracker.begin(s.displayed_pos, 0.0, s.displayed_pos, now_d);
+                        s.tracker
+                            .begin(s.displayed_pos, 0.0, s.displayed_pos, now_d);
                     });
                     window.focus(&focus_down, cx);
                     window.refresh();
@@ -632,8 +631,8 @@ impl RenderOnce for RulerSlider {
                             .clamp(0, total_ticks);
                         for i in tick_index_min..=tick_index_max {
                             let is_major = i % major_every == 0;
-                            let is_half =
-                                !is_major && half_every.is_some_and(|half| half > 0 && i % half == 0);
+                            let is_half = !is_major
+                                && half_every.is_some_and(|half| half > 0 && i % half == 0);
                             let x_rel = origin_px + i as f32 * spacing_px;
                             if x_rel < -4.0 || x_rel > w + 4.0 {
                                 continue;
@@ -648,10 +647,7 @@ impl RenderOnce for RulerSlider {
                             };
                             window.paint_quad(quad(
                                 Bounds {
-                                    origin: gpui_kit::point(
-                                        x - px(tick_w * 0.5),
-                                        rect.origin.y,
-                                    ),
+                                    origin: gpui_kit::point(x - px(tick_w * 0.5), rect.origin.y),
                                     size: gpui_kit::size(px(tick_w), px(tick_h)),
                                 },
                                 Corners::all(px(0.5)),

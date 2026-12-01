@@ -16,6 +16,8 @@ arc-motion.workspace = true
 arc-ui.workspace = true
 arc-flow.workspace = true
 arc-graph.workspace = true
+arc-graph-gpu.workspace = true
+arc-graphics3d.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

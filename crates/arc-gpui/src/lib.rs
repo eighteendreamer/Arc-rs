@@ -4,14 +4,14 @@
 //!
 //! ```toml
 //! [dependencies]
-//! arc-gpui = "0.1"
+//! arc-gpui = "0.2.0"
 //! ```
 //!
 //! Disable the node-graph canvas if you only need UI components, tokens, and motion:
 //!
 //! ```toml
 //! [dependencies]
-//! arc-gpui = { version = "0.1", default-features = false }
+//! arc-gpui = { version = "0.2.0", default-features = false }
 //! ```
 //!
 //! ## Included Modules
@@ -37,11 +37,6 @@ pub use arc_graph as graph;
 #[cfg(feature = "graph")]
 pub use arc_graph_core as graph_core;
 
-/// Re-export all UI components & charts at the crate root for ergonomic imports
-/// (`use arc_gpui::{Button, Toast, LineChart, ...};`).
-pub use arc_ui::{
-    actions, chart, data, disclosure, feedback, inputs, install_overlay_layer, overlay, text,
-};
 pub use arc_ui::{
     ActionButton, ActionSwap, ActivityHeatmap, Alert, AnimatedCounter, AnnouncementBar, ArcDialog,
     ArcHoverCard, ArcOverlay, ArcPopover, ArcTooltip, Avatar, AvatarGroup, Badge, BarChart,
@@ -61,6 +56,19 @@ pub use arc_ui::{
     Timeline, Toast, ToastStack, ToggleGroup, TreeTable, TreeView, Treemap, UsageMeter, UserMenu,
     WaffleChart,
 };
+pub use arc_ui::{
+    ChangelogEntry, ChangelogFeed, ChangelogKind, ChangelogMedia, CommandItem, CommandPalette,
+    ComparisonColumn, ComparisonRow, ComparisonSection, ComparisonTable, ComparisonValue,
+    EmptyScene, EmptyStates, FileUpload, FileUploadItem, NotificationActor, NotificationCenter,
+    NotificationItem, NotificationTone, OtpInput, OtpInputMode, PageActivity, PageFile, PageHeader,
+    PageIssue, PageMilestone, PagePerson, PageSection, PageUpdate, UploadRequest,
+};
+/// Re-export all UI components & charts at the crate root for ergonomic imports
+/// (`use arc_gpui::{Button, Toast, LineChart, ...};`).
+pub use arc_ui::{
+    actions, blocks, chart, data, disclosure, feedback, inputs, install_overlay_layer, overlay,
+    text,
+};
 
 #[cfg(feature = "flow")]
 pub use arc_flow::{DefaultNodeRenderer, FlowCanvas, NodeRenderCtx, NodeRenderer};
@@ -69,6 +77,10 @@ pub use arc_graph::{Graph2D, Lod, RenderCounts};
 
 /// Convenient prelude for bootstrapping an Arc-rs GPUI application.
 pub mod prelude {
+    #[cfg(feature = "flow")]
+    pub use crate::flow::{DefaultNodeRenderer, FlowCanvas, NodeRenderCtx, NodeRenderer};
+    #[cfg(feature = "graph")]
+    pub use crate::graph::{Graph2D, Lod, RenderCounts};
     pub use crate::motion::{
         ArcPresence, CubicBezier, ReducedMotionChoice, SpringSolver, arc_spring, arc_transition,
         is_reduced_motion, set_reduced_motion, set_time_scale,
@@ -78,16 +90,17 @@ pub mod prelude {
         Radii, Shadows, Spacing, ThemeMode, Typography, install_arc_theme, set_locale,
     };
     pub use crate::ui::install_overlay_layer;
-    #[cfg(feature = "flow")]
-    pub use crate::flow::{DefaultNodeRenderer, FlowCanvas, NodeRenderCtx, NodeRenderer};
-    #[cfg(feature = "graph")]
-    pub use crate::graph::{Graph2D, Lod, RenderCounts};
 }
 
 /// One-shot Arc-rs initialization helper to run inside `gpui_kit::application().run(|cx| ...)`.
 ///
 /// Installs `gpui_kit`, the window-level `ArcOverlay` portal layer, locale, and Arc theme.
-pub fn init_arc(mode: tokens::ThemeMode, accent: tokens::Accent, locale: tokens::Locale, cx: &mut gpui_kit::App) {
+pub fn init_arc(
+    mode: tokens::ThemeMode,
+    accent: tokens::Accent,
+    locale: tokens::Locale,
+    cx: &mut gpui_kit::App,
+) {
     gpui_kit::init(cx);
     ui::install_overlay_layer(cx);
     tokens::set_locale(locale, cx);

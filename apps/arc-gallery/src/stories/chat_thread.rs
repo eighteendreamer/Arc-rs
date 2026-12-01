@@ -249,7 +249,11 @@ impl Render for ChatThreadStory {
                             "story-chat-count",
                             format!(
                                 "{}: {}",
-                                if locale == Locale::ZhCn { "消息数" } else { "Messages" },
+                                if locale == Locale::ZhCn {
+                                    "消息数"
+                                } else {
+                                    "Messages"
+                                },
                                 self.messages.len()
                             ),
                         )

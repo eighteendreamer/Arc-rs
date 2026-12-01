@@ -574,12 +574,7 @@ impl RenderOnce for DateRangePicker {
                 for date in week.iter() {
                     let outside = date.month != month.month;
                     if outside {
-                        day_els.push(
-                            div()
-                                .w(px(cell_w))
-                                .h(px(cell_h))
-                                .into_any_element(),
-                        );
+                        day_els.push(div().w(px(cell_w)).h(px(cell_h)).into_any_element());
                         continue;
                     }
                     let key = calendar_date_key(*date);
@@ -728,13 +723,7 @@ impl RenderOnce for DateRangePicker {
                         .child(SharedString::from(calendar_month_label(month))),
                 )
                 .child(div().flex().flex_row().children(weekday_els))
-                .child(
-                    div()
-                        .relative()
-                        .flex()
-                        .flex_col()
-                        .children(week_els),
-                )
+                .child(div().relative().flex().flex_col().children(week_els))
                 .into_any_element()
         };
 

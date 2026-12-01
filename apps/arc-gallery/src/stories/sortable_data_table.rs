@@ -6,7 +6,9 @@ use arc_ui::{
     Badge, BadgeTone, Button, ButtonSize, ButtonVariant, DataCellValue, DataColumn, DataTableRow,
     SortState, SortableDataTable,
 };
-use gpui_kit::{Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px};
+use gpui_kit::{
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
+};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
 
@@ -340,7 +342,11 @@ impl Render for SortableDataTableStory {
                             .gap(Spacing::S2)
                             .child(
                                 Button::new("sdt-clear-sel")
-                                    .label(if is_zh { "清空勾选" } else { "Clear selection" })
+                                    .label(if is_zh {
+                                        "清空勾选"
+                                    } else {
+                                        "Clear selection"
+                                    })
                                     .variant(ButtonVariant::Secondary)
                                     .size(ButtonSize::Sm)
                                     .on_click(move |_, _, cx| {
@@ -353,7 +359,11 @@ impl Render for SortableDataTableStory {
                             .child(
                                 Button::new("sdt-toggle-empty")
                                     .label(if self.show_empty {
-                                        if is_zh { "恢复数据" } else { "Restore rows" }
+                                        if is_zh {
+                                            "恢复数据"
+                                        } else {
+                                            "Restore rows"
+                                        }
                                     } else if is_zh {
                                         "预览空态"
                                     } else {

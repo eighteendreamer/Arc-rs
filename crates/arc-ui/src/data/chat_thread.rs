@@ -23,10 +23,11 @@ use arc_motion::{is_reduced_motion, motion_now};
 use arc_tokens::{ActiveArcTheme as _, Radii, Shadows, Typography, oklab_mix};
 use gpui_kit::{
     App, ElementId, Entity, Hsla, IntoElement, KeyDownEvent, MouseButton, ParentElement,
-    PathBuilder, RenderOnce, Role, SharedString, Styled, Window,
-    canvas,
+    PathBuilder, RenderOnce, Role, SharedString, Styled, Window, canvas,
     component::input::{Input as KitInput, InputState},
-    div, point, prelude::*, px,
+    div, point,
+    prelude::*,
+    px,
 };
 
 use super::avatar::initials_for;
@@ -441,7 +442,10 @@ impl ChatThread {
         self
     }
 
-    pub fn on_send(mut self, handler: impl Fn(SharedString, &mut Window, &mut App) + 'static) -> Self {
+    pub fn on_send(
+        mut self,
+        handler: impl Fn(SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
         self.on_send = Some(Rc::new(handler));
         self
     }
@@ -473,9 +477,8 @@ impl RenderOnce for ChatThread {
             ElementId::Name(format!("arc-chat-thread-state-{:?}", self.id).into()),
             cx,
             |window, cx| {
-                let input_state = cx.new(|cx| {
-                    InputState::new(window, cx).placeholder(placeholder_str.clone())
-                });
+                let input_state =
+                    cx.new(|cx| InputState::new(window, cx).placeholder(placeholder_str.clone()));
                 Rc::new(RefCell::new(ChatThreadInternal {
                     picker_for: None,
                     input_state,
@@ -624,11 +627,7 @@ impl RenderOnce for ChatThread {
                         .when(!mine, |el| el.items_start());
 
                     if first {
-                        let mut meta = div()
-                            .px(px(10.0))
-                            .flex()
-                            .items_baseline()
-                            .gap(px(6.0));
+                        let mut meta = div().px(px(10.0)).flex().items_baseline().gap(px(6.0));
                         if !mine {
                             meta = meta.child(
                                 div()
@@ -704,7 +703,11 @@ impl RenderOnce for ChatThread {
                             .rounded_tr(r_tr)
                             .rounded_bl(r_bl)
                             .rounded_br(r_br)
-                            .bg(if mine { theme.colors.accent } else { other_bubble_bg })
+                            .bg(if mine {
+                                theme.colors.accent
+                            } else {
+                                other_bubble_bg
+                            })
                             .text_color(if mine {
                                 theme.colors.accent_foreground
                             } else {
@@ -803,11 +806,8 @@ impl RenderOnce for ChatThread {
                             picker_strip = picker_strip.child(
                                 div()
                                     .id(ElementId::Name(
-                                        format!(
-                                            "arc-chat-pick-{:?}-{}-{}",
-                                            self.id, msg_id, emoji
-                                        )
-                                        .into(),
+                                        format!("arc-chat-pick-{:?}-{}-{}", self.id, msg_id, emoji)
+                                            .into(),
                                     ))
                                     .role(Role::Button)
                                     .w(px(30.0))
@@ -896,11 +896,7 @@ impl RenderOnce for ChatThread {
 
                     // Delivery status & read receipt avatars
                     if show_status || !seen_by.is_empty() {
-                        let mut receipt_row = div()
-                            .px(px(6.0))
-                            .flex()
-                            .items_center()
-                            .gap(px(6.0));
+                        let mut receipt_row = div().px(px(6.0)).flex().items_center().gap(px(6.0));
 
                         if show_status {
                             let status_label = match effective_status {
@@ -920,38 +916,32 @@ impl RenderOnce for ChatThread {
                                     })
                                     .child(status_label),
                             );
-                            if effective_status == ChatMessageStatus::Failed {
-                                if let Some(on_retry) = self.on_retry.clone() {
-                                    let msg_id_retry = msg_id.clone();
-                                    receipt_row = receipt_row.child(
-                                        div()
-                                            .id(ElementId::Name(
-                                                format!(
-                                                    "arc-chat-retry-{:?}-{}",
-                                                    self.id, msg_id
-                                                )
+                            if effective_status == ChatMessageStatus::Failed
+                                && let Some(on_retry) = self.on_retry.clone()
+                            {
+                                let msg_id_retry = msg_id.clone();
+                                receipt_row = receipt_row.child(
+                                    div()
+                                        .id(ElementId::Name(
+                                            format!("arc-chat-retry-{:?}-{}", self.id, msg_id)
                                                 .into(),
-                                            ))
-                                            .role(Role::Button)
-                                            .px(px(8.0))
-                                            .py(px(2.0))
-                                            .rounded(Radii::PILL)
-                                            .border_1()
-                                            .border_color(theme.colors.border)
-                                            .bg(theme.colors.surface)
-                                            .hover(|s| s.bg(theme.colors.surface_muted))
-                                            .cursor_pointer()
-                                            .text_size(Typography::TEXT_XS)
-                                            .text_color(theme.colors.foreground)
-                                            .on_mouse_down(
-                                                MouseButton::Left,
-                                                move |_, window, cx| {
-                                                    on_retry(msg_id_retry.clone(), window, cx);
-                                                },
-                                            )
-                                            .child("Retry"),
-                                    );
-                                }
+                                        ))
+                                        .role(Role::Button)
+                                        .px(px(8.0))
+                                        .py(px(2.0))
+                                        .rounded(Radii::PILL)
+                                        .border_1()
+                                        .border_color(theme.colors.border)
+                                        .bg(theme.colors.surface)
+                                        .hover(|s| s.bg(theme.colors.surface_muted))
+                                        .cursor_pointer()
+                                        .text_size(Typography::TEXT_XS)
+                                        .text_color(theme.colors.foreground)
+                                        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                                            on_retry(msg_id_retry.clone(), window, cx);
+                                        })
+                                        .child("Retry"),
+                                );
                             }
                         }
 

@@ -212,7 +212,7 @@ checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
 name = "arc-flow"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arc-flow-core",
  "arc-motion",
@@ -223,7 +223,7 @@ dependencies = [
 
 [[package]]
 name = "arc-flow-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -231,10 +231,12 @@ dependencies = [
 
 [[package]]
 name = "arc-gallery"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arc-flow",
  "arc-graph",
+ "arc-graph-gpu",
+ "arc-graphics3d",
  "arc-motion",
  "arc-tokens",
  "arc-ui",
@@ -247,7 +249,7 @@ dependencies = [
 
 [[package]]
 name = "arc-gpui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arc-flow",
  "arc-flow-core",
@@ -261,17 +263,18 @@ dependencies = [
 
 [[package]]
 name = "arc-graph"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arc-flow-core",
  "arc-graph-core",
+ "arc-motion",
  "arc-tokens",
  "gpui-kit",
 ]
 
 [[package]]
 name = "arc-graph-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arc-flow-core",
  "serde",
@@ -279,8 +282,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "arc-graph-gpu"
+version = "0.2.0"
+dependencies = [
+ "bytemuck",
+ "image",
+ "pollster 0.4.0",
+ "wgpu",
+]
+
+[[package]]
+name = "arc-graphics3d"
+version = "0.2.0"
+dependencies = [
+ "bytemuck",
+ "image",
+ "pollster 0.4.0",
+ "wgpu",
+]
+
+[[package]]
 name = "arc-motion"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arc-tokens",
  "gpui-kit",
@@ -299,14 +322,14 @@ dependencies = [
 
 [[package]]
 name = "arc-tokens"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gpui-kit",
 ]
 
 [[package]]
 name = "arc-ui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arc-motion",
  "arc-tokens",
@@ -6137,7 +6160,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "915e33dccbe7deb2b8a342dc4c517503fe85e0230ddbae40a4fb0220493dad9b"
 dependencies = [
  "globset",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "walkdir",
 ]
 
@@ -6594,9 +6617,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.2"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",

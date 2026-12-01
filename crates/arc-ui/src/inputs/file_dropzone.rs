@@ -356,9 +356,7 @@ impl RenderOnce for FileDropzone {
             if any_uploading {
                 window.request_animation_frame();
             }
-            if finished_any
-                && let Some(cb) = self.on_items_change.clone()
-            {
+            if finished_any && let Some(cb) = self.on_items_change.clone() {
                 let latest = internal.read(cx).items.clone();
                 window.defer(cx, move |window, cx| {
                     cb(&latest, window, cx);
@@ -611,9 +609,11 @@ impl RenderOnce for FileDropzone {
                             .hover(move |s| s.bg(colors.surface_muted))
                             .can_drop(|payload, _, _| payload.is::<ExternalPaths>())
                             .drag_over::<ExternalPaths>(move |style, _, _, _| {
-                                style
-                                    .border_color(colors.control_fill)
-                                    .bg(oklab_mix(colors.control_fill, colors.surface, 0.06))
+                                style.border_color(colors.control_fill).bg(oklab_mix(
+                                    colors.control_fill,
+                                    colors.surface,
+                                    0.06,
+                                ))
                             })
                             .on_drop(move |paths: &ExternalPaths, window, cx| {
                                 if disabled_drop {

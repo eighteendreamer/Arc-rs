@@ -46,13 +46,19 @@ static SLOPE_CHART_DOC: ComponentDoc = ComponentDoc {
             name: "start_label / end_label",
             ty: "SharedString / SharedString",
             default: "required",
-            description: Bilingual::new("左右两列的时期表头文案。", "Column header labels for start and end moments."),
+            description: Bilingual::new(
+                "左右两列的时期表头文案。",
+                "Column header labels for start and end moments.",
+            ),
         },
         ApiPropDoc {
             name: "data",
             ty: "Vec<SlopeItem>",
             default: "required",
-            description: Bilingual::new("对比项数组（id、名称、start 值与 end 值）。", "Items with id, label, start value, and end value."),
+            description: Bilingual::new(
+                "对比项数组（id、名称、start 值与 end 值）。",
+                "Items with id, label, start value, and end value.",
+            ),
         },
         ApiPropDoc {
             name: "highlight / show_rank_change",
@@ -67,7 +73,10 @@ static SLOPE_CHART_DOC: ComponentDoc = ComponentDoc {
     keyboard: &[
         KeyBindingDoc {
             key: "ArrowUp / ArrowDown",
-            action: Bilingual::new("按终点列排名从高到低遍历各条目。", "Step through items ordered by end-column rank."),
+            action: Bilingual::new(
+                "按终点列排名从高到低遍历各条目。",
+                "Step through items ordered by end-column rank.",
+            ),
         },
         KeyBindingDoc {
             key: "Escape",

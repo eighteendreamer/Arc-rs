@@ -254,7 +254,11 @@ impl Render for TimelineStory {
                             .gap(Spacing::S2)
                             .child(
                                 Button::new("tl-push-live")
-                                    .label(if is_zh { "推送新事件" } else { "Push live event" })
+                                    .label(if is_zh {
+                                        "推送新事件"
+                                    } else {
+                                        "Push live event"
+                                    })
                                     .variant(ButtonVariant::Secondary)
                                     .size(ButtonSize::Sm)
                                     .on_click(move |_, _, cx| {
@@ -292,7 +296,11 @@ impl Render for TimelineStory {
             .child(
                 Timeline::new(
                     "timeline-preview",
-                    if is_zh { "发布与审计动态" } else { "Release activity" },
+                    if is_zh {
+                        "发布与审计动态"
+                    } else {
+                        "Release activity"
+                    },
                     events,
                     now_ms,
                 )

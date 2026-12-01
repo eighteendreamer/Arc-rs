@@ -76,19 +76,19 @@ pub fn slope_spread_labels(wanted: &[f32], gap: f32, low: f32, high: f32) -> Vec
         let mut changed = false;
         let mut next: Vec<Group> = Vec::with_capacity(groups.len());
         for group in groups {
-            if let Some(prev) = next.last_mut() {
-                if prev.top + prev.members.len() as f32 * gap > group.top {
-                    prev.members.extend(group.members);
-                    let sum: f32 = prev
-                        .members
-                        .iter()
-                        .enumerate()
-                        .map(|(k, &(_, y))| y - k as f32 * gap)
-                        .sum();
-                    prev.top = sum / prev.members.len() as f32;
-                    changed = true;
-                    continue;
-                }
+            if let Some(prev) = next.last_mut()
+                && prev.top + prev.members.len() as f32 * gap > group.top
+            {
+                prev.members.extend(group.members);
+                let sum: f32 = prev
+                    .members
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &(_, y))| y - k as f32 * gap)
+                    .sum();
+                prev.top = sum / prev.members.len() as f32;
+                changed = true;
+                continue;
             }
             next.push(group);
         }
@@ -143,6 +143,9 @@ struct SlopeState {
     last_tick: f64,
 }
 
+type ChangeFormatter = Rc<dyn Fn(f64, &SlopeItem) -> String>;
+type ActiveChangeHandler = Rc<dyn Fn(Option<SharedString>, &mut Window, &mut App)>;
+
 /// Interactive two-column `SlopeChart`.
 #[derive(IntoElement)]
 pub struct SlopeChart {
@@ -152,11 +155,11 @@ pub struct SlopeChart {
     start_label: SharedString,
     end_label: SharedString,
     format_value: Option<Rc<dyn Fn(f64) -> String>>,
-    format_change: Option<Rc<dyn Fn(f64, &SlopeItem) -> String>>,
+    format_change: Option<ChangeFormatter>,
     height: Option<f32>,
     highlight_key: Option<SharedString>,
     active_key: Option<Option<SharedString>>,
-    on_active_change: Option<Rc<dyn Fn(Option<SharedString>, &mut Window, &mut App)>>,
+    on_active_change: Option<ActiveChangeHandler>,
     ranks: bool,
     empty_label: SharedString,
 }
@@ -264,16 +267,17 @@ impl RenderOnce for SlopeChart {
             ElementId::NamedChild(self.id.clone().into(), "__slope-state".into()),
             cx,
             |_w, cx| SlopeState {
-            focus_handle: cx.focus_handle(),
-            own_active: None,
-            stage_bounds: Bounds::default(),
-            reveal_spring: {
-                let mut sp = ChartSpring::new(if reduced { 1.0 } else { 0.0 });
-                sp.set_target(1.0);
-                sp
+                focus_handle: cx.focus_handle(),
+                own_active: None,
+                stage_bounds: Bounds::default(),
+                reveal_spring: {
+                    let mut sp = ChartSpring::new(if reduced { 1.0 } else { 0.0 });
+                    sp.set_target(1.0);
+                    sp
+                },
+                last_tick: now,
             },
-            last_tick: now,
-        });
+        );
 
         let mut running = false;
         state.update(cx, |s, _cx| {
@@ -292,7 +296,11 @@ impl RenderOnce for SlopeChart {
 
         let snap = state.read(cx).clone();
         let measured_w: f32 = snap.stage_bounds.size.width.into();
-        let stage_w = if measured_w > 120.0 { measured_w } else { 520.0 };
+        let stage_w = if measured_w > 120.0 {
+            measured_w
+        } else {
+            520.0
+        };
         let narrow = stage_w < 440.0;
         let left_room = if narrow { 132.0 } else { 172.0 };
         let right_room = if self.ranks {
@@ -371,8 +379,7 @@ impl RenderOnce for SlopeChart {
             Some(opt) => opt.as_ref().map(|s| s.to_string()),
             None => snap.own_active.clone(),
         };
-        let active_key =
-            wanted_active.filter(|k| self.data.iter().any(|d| d.key.as_ref() == k));
+        let active_key = wanted_active.filter(|k| self.data.iter().any(|d| d.key.as_ref() == k));
         let active_row = active_key
             .as_deref()
             .and_then(|k| rows.iter().find(|r| r.item.key.as_ref() == k))
@@ -448,27 +455,27 @@ impl RenderOnce for SlopeChart {
                     let stroke_w = if is_on || is_accent { 2.4 } else { 1.5 };
 
                     // Subtle horizontal/angled leader lines connecting offset labels to column dots
-                    if (row.l0 - row.y0).abs() > 1.5 {
-                        if let Some(p) = build_polyline_stroke(
+                    if (row.l0 - row.y0).abs() > 1.5
+                        && let Some(p) = build_polyline_stroke(
                             &[
                                 point(px(ox + x0 - 7.0), px(oy + row.l0)),
                                 point(px(ox + x0 - 2.0), px(oy + row.y0)),
                             ],
                             1.0,
-                        ) {
-                            window.paint_path(p, stroke_col.opacity(alpha * 0.45));
-                        }
+                        )
+                    {
+                        window.paint_path(p, stroke_col.opacity(alpha * 0.45));
                     }
-                    if (row.l1 - row.y1).abs() > 1.5 {
-                        if let Some(p) = build_polyline_stroke(
+                    if (row.l1 - row.y1).abs() > 1.5
+                        && let Some(p) = build_polyline_stroke(
                             &[
                                 point(px(ox + x1 + 7.0), px(oy + row.l1)),
                                 point(px(ox + x1 + 2.0), px(oy + row.y1)),
                             ],
                             1.0,
-                        ) {
-                            window.paint_path(p, stroke_col.opacity(alpha * 0.45));
-                        }
+                        )
+                    {
+                        window.paint_path(p, stroke_col.opacity(alpha * 0.45));
                     }
 
                     // Slope line
@@ -482,7 +489,13 @@ impl RenderOnce for SlopeChart {
                     }
 
                     // Endpoint dots
-                    let dot_r = if is_on { 4.8 } else if is_accent { 4.2 } else { 3.6 };
+                    let dot_r = if is_on {
+                        4.8
+                    } else if is_accent {
+                        4.2
+                    } else {
+                        3.6
+                    };
                     if line_p > 0.02 {
                         if let Some(c) = build_circle_fill(ox + x0, oy + row.y0, dot_r + 1.2, 16) {
                             window.paint_path(c, surface_color);
@@ -582,11 +595,7 @@ impl RenderOnce for SlopeChart {
             );
 
         // Plot container with start/end labels & tooltip
-        let mut plot = div()
-            .relative()
-            .w_full()
-            .h(px(plot_h))
-            .child(plot_canvas);
+        let mut plot = div().relative().w_full().h(px(plot_h)).child(plot_canvas);
 
         for row in &rows {
             let is_on = active_key.as_deref() == Some(row.item.key.as_ref());
@@ -595,8 +604,6 @@ impl RenderOnce for SlopeChart {
             let opacity = reveal_p * if is_dim { 0.30 } else { 1.0 };
             let text_col = if is_accent {
                 accent_color
-            } else if is_on {
-                colors.foreground
             } else {
                 colors.foreground
             };

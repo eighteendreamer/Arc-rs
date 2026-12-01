@@ -4,18 +4,20 @@
 
 use std::time::Instant;
 
-use arc_motion::{ReducedMotionChoice, set_reduced_motion, set_time_scale};
+use arc_motion::{ArcPresence, ReducedMotionChoice, set_reduced_motion, set_time_scale};
 use arc_tokens::{
     Accent, ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing, ThemeMode,
     Typography, install_arc_theme, set_locale,
 };
+use arc_ui::{InputState, SearchField};
+use gpui_kit::component::input::InputEvent;
 use gpui_kit::{
-    Context, Entity, IntoElement, ParentElement, Render, ScrollEvent, ScrollHandle, Styled,
-    TestSupportExt as _, Window, base::StyledExt as _, div, point, prelude::*, px,
+    Context, Entity, Focusable as _, IntoElement, ParentElement, Render, ScrollEvent, ScrollHandle,
+    Styled, TestSupportExt as _, Window, base::StyledExt as _, div, point, prelude::*, px,
 };
 
 use crate::stories::{
-    StoryId,
+    SidebarGroup, StoryId,
     accordion::AccordionStory,
     action_button::ActionButtonStory,
     action_swap::ActionSwapStory,
@@ -66,8 +68,8 @@ use crate::stories::{
     filter_toolbar::FilterToolbarStory,
     floating_button_group::FloatingButtonGroupStory,
     flow_canvas::FlowCanvasStory,
-    graph_canvas::GraphCanvasStory,
     gauge::GaugeStory,
+    graph_canvas::GraphCanvasStory,
     hold_to_confirm::HoldToConfirmStory,
     hover_card::HoverCardStory,
     icon_morph::IconMorphStory,
@@ -138,6 +140,7 @@ use crate::stories::{
     treemap::TreemapStory,
     usage_meter::UsageMeterStory,
     user_menu::UserMenuStory,
+    viewport3d::Viewport3dStory,
     waffle_chart::WaffleChartStory,
 };
 
@@ -186,6 +189,7 @@ pub struct GalleryApp {
     pub in_view_title_story: Entity<InViewTitleStory>,
     pub flow_canvas_story: Entity<FlowCanvasStory>,
     pub graph_canvas_story: Entity<GraphCanvasStory>,
+    pub viewport3d_story: Entity<Viewport3dStory>,
     pub tooltip_story: Entity<TooltipStory>,
     pub popover_story: Entity<PopoverStory>,
     pub hover_card_story: Entity<HoverCardStory>,
@@ -273,15 +277,57 @@ pub struct GalleryApp {
     pub p7_block_stories: [Entity<P7BlockStory>; 7],
     pub stage_scroll_handle: ScrollHandle,
     pub sidebar_scroll_handle: ScrollHandle,
+    sidebar_query: Entity<InputState>,
+    shell_focus: gpui_kit::FocusHandle,
     pub inspector_scroll_handle: ScrollHandle,
     last_frame_at: Instant,
     fps_ema: f32,
+    // 本地设计：只替换内容，不重建 Story Entity，保留每个组件的交互状态。
+    rendered_story: Option<StoryId>,
+    page_transition_generation: usize,
+    page_transition_progress: f32,
 }
 
 impl GalleryApp {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 测试辅助：ARC_GALLERY_STORY=<story id 短名> 启动时直达组件，
+        // 例如 page-header / empty-states / otp-input / changelog-feed。
+        let initial_story = std::env::var("ARC_GALLERY_STORY").ok().and_then(|name| {
+            StoryId::ALL.iter().copied().find(|story| {
+                story
+                    .id()
+                    .trim_start_matches("story-")
+                    .eq_ignore_ascii_case(name.trim())
+            })
+        });
+        let sidebar_query =
+            cx.new(|cx| InputState::new(window, cx).placeholder("中文 / English / ID"));
+        cx.subscribe_in(
+            &sidebar_query,
+            window,
+            |this, query, event, _, cx| match event {
+                InputEvent::Change => {
+                    this.sidebar_scroll_handle
+                        .set_offset(point(px(0.0), px(0.0)));
+                    cx.notify();
+                }
+                InputEvent::PressEnter { .. } => {
+                    if let Some(story) = Self::matching_stories(&query.read(cx).value()).first() {
+                        this.active_story = *story;
+                        this.stage_scroll_handle.set_offset(point(px(0.0), px(0.0)));
+                        cx.notify();
+                    }
+                }
+                _ => {}
+            },
+        )
+        .detach();
+        let shell_focus = cx.focus_handle();
+        window.focus(&shell_focus, cx);
         Self {
-            active_story: StoryId::FlowCanvas,
+            shell_focus,
+            sidebar_query,
+            active_story: initial_story.unwrap_or(StoryId::FlowCanvas),
             mode: ThemeMode::Light,
             accent: Accent::Neutral,
             locale: cx.arc_locale(),
@@ -325,6 +371,7 @@ impl GalleryApp {
             in_view_title_story: cx.new(|_| InViewTitleStory::new()),
             flow_canvas_story: cx.new(FlowCanvasStory::new),
             graph_canvas_story: cx.new(GraphCanvasStory::new),
+            viewport3d_story: cx.new(Viewport3dStory::new),
             tooltip_story: cx.new(|_| TooltipStory::new()),
             popover_story: cx.new(|_| PopoverStory::new()),
             hover_card_story: cx.new(|_| HoverCardStory::new()),
@@ -415,7 +462,53 @@ impl GalleryApp {
             inspector_scroll_handle: ScrollHandle::new(),
             last_frame_at: Instant::now(),
             fps_ema: 60.0,
+            rendered_story: None,
+            page_transition_generation: 0,
+            page_transition_progress: 1.0,
         }
+    }
+
+    /// 同时匹配两种语言与稳定 ID；多个词全部命中，空格和连字符可互换。
+    fn matching_stories(query: &str) -> Vec<StoryId> {
+        let normalized = query.trim().to_lowercase().replace(['-', '_'], " ");
+        let terms: Vec<_> = normalized.split_whitespace().collect();
+        StoryId::ALL
+            .iter()
+            .copied()
+            .filter(|story| {
+                let text = format!(
+                    "{} {} {}",
+                    story.sidebar_label(Locale::ZhCn),
+                    story.title(Locale::EnUs),
+                    story.id()
+                )
+                .to_lowercase()
+                .replace(['-', '_'], " ");
+                terms.iter().all(|term| text.contains(term))
+            })
+            .collect()
+    }
+
+    /// 在唯一内容入口采样，统一覆盖侧栏、搜索及程序导航；初始页面直接显示。
+    fn sample_page_transition(&mut self, window: &mut Window, cx: &mut Context<Self>) -> f32 {
+        if self.rendered_story != Some(self.active_story) {
+            if self.rendered_story.is_some() {
+                self.page_transition_generation = self.page_transition_generation.wrapping_add(1);
+                self.stage_scroll_handle.set_offset(point(px(0.0), px(0.0)));
+            }
+            self.rendered_story = Some(self.active_story);
+        }
+        // 每次导航独立的入场 channel，快速 A→B→A 也不会沿用 A 的已完成进度。
+        // keyed state 随旧帧淘汰，不缓存旧页面或叠放可交互的离场内容。
+        self.page_transition_progress = ArcPresence::new(
+            (self.page_transition_generation, "gallery-page-enter"),
+            true,
+        )
+        .animate_initial(self.page_transition_generation != 0)
+        .sample(window, cx)
+        .progress
+        .clamp(0.0, 1.0);
+        self.page_transition_progress
     }
 
     fn apply_shift_horizontal_scroll(
@@ -564,18 +657,21 @@ impl GalleryApp {
 }
 
 impl Render for GalleryApp {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let page_progress = self.sample_page_transition(window, cx);
         self.update_fps();
         let colors = cx.arc_theme().colors;
         let locale = self.locale;
         let active_story = self.active_story;
 
+        let matched = Self::matching_stories(&self.sidebar_query.read(cx).value());
+        let searching = !self.sidebar_query.read(cx).value().trim().is_empty();
         let sidebar_scroll = self.sidebar_scroll_handle.clone();
-        let sidebar = div()
+        let sidebar_list = div()
             .id("gallery-sidebar-scroll")
-            .w(px(244.0))
-            .flex_none()
-            .h_full()
+            .w_full()
+            .flex_1()
+            .min_h_0()
             .track_scroll(&self.sidebar_scroll_handle)
             .overflow_scroll()
             .on_scroll(move |event: &ScrollEvent, window, cx| {
@@ -589,66 +685,149 @@ impl Render for GalleryApp {
             .border_color(colors.border)
             .child(
                 div()
-                    .min_w_full()
+                    .w_full()
+                    .min_w(px(0.0))
                     .flex()
                     .flex_col()
                     .gap(Spacing::S1)
                     .p(Spacing::S4)
+                    .when(matched.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .id("gallery-search-empty")
+                                .test_support()
+                                .p(Spacing::S3)
+                                .text_size(Typography::TEXT_SM)
+                                .text_color(colors.text_muted)
+                                .child(locale.text(
+                                    "未找到组件，试试中文名或英文名",
+                                    "No components found. Try another name.",
+                                )),
+                        )
+                    })
+                    .children(
+                        SidebarGroup::ALL
+                            .iter()
+                            .copied()
+                            .filter(|group| {
+                                matched.iter().any(|story| story.sidebar_group() == *group)
+                            })
+                            .map(|group| {
+                                div()
+                                    .w_full()
+                                    .flex_none()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(Spacing::S1)
+                                    .pb(Spacing::S4)
+                                    .child(
+                                        div()
+                                            .px(Spacing::S3)
+                                            .py(Spacing::S2)
+                                            .text_size(Typography::TEXT_XS)
+                                            .font_semibold()
+                                            .text_color(colors.text_muted)
+                                            .child(group.label(locale)),
+                                    )
+                                    .children(
+                                        matched
+                                            .iter()
+                                            .copied()
+                                            .filter(move |story| story.sidebar_group() == group)
+                                            .map(|story| {
+                                                let selected = story == active_story;
+                                                let hover_bg = colors.surface;
+                                                div()
+                                                    .id(story.id())
+                                                    .test_support()
+                                                    .w_full()
+                                                    .flex_none()
+                                                    .px(Spacing::S3)
+                                                    .py(Spacing::S2)
+                                                    .rounded(Radii::CONTROL)
+                                                    .bg(if selected {
+                                                        colors.surface
+                                                    } else {
+                                                        gpui_kit::Hsla::transparent_black()
+                                                    })
+                                                    .border_1()
+                                                    .border_color(if selected {
+                                                        colors.border
+                                                    } else {
+                                                        gpui_kit::Hsla::transparent_black()
+                                                    })
+                                                    .when(!selected, |this| {
+                                                        this.hover(move |s| s.bg(hover_bg))
+                                                    })
+                                                    .text_size(Typography::TEXT_SM)
+                                                    .text_color(if selected {
+                                                        colors.accent_strong
+                                                    } else {
+                                                        colors.text_secondary
+                                                    })
+                                                    .cursor_pointer()
+                                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                                        this.active_story = story;
+                                                        cx.notify();
+                                                    }))
+                                                    .child(story.sidebar_label(locale))
+                                            }),
+                                    )
+                            }),
+                    ),
+            );
+
+        let sidebar = div()
+            .id("gallery-sidebar")
+            .w(px(244.0))
+            .flex_none()
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(colors.surface_muted)
+            .child(
+                div()
+                    .id("gallery-search-header")
+                    .test_support()
+                    .flex_none()
+                    .p(Spacing::S4)
+                    .pb(Spacing::S2)
+                    .flex()
+                    .flex_col()
+                    .gap(Spacing::S2)
                     .child(
                         div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(2.0))
-                            .pb(Spacing::S3)
-                            .child(
-                                div()
-                                    .text_size(Typography::TEXT_LG)
-                                    .font_semibold()
-                                    .text_color(colors.foreground)
-                                    .child(locale.text("Arc-rs 组件画廊", "Arc-rs Gallery")),
-                            )
-                            .child(
-                                div()
-                                    .text_size(Typography::TEXT_XS)
-                                    .text_color(colors.text_muted)
-                                    .child("GPUI Kit 0.11.0 · Flow + P0–P6"),
-                            ),
+                            .text_size(Typography::TEXT_LG)
+                            .font_semibold()
+                            .text_color(colors.foreground)
+                            .child(locale.text("Arc-rs 组件画廊", "Arc-rs Gallery")),
                     )
-                    .children(StoryId::ALL.iter().copied().map(|story| {
-                        let selected = story == active_story;
-                        let hover_bg = colors.surface;
+                    .child(
+                        SearchField::new(
+                            "gallery-component-search",
+                            locale.text("搜索组件", "Search components"),
+                            &self.sidebar_query,
+                        )
+                        .clear_label(locale.text("清空组件搜索", "Clear component search")),
+                    )
+                    .child(
                         div()
-                            .id(story.id())
-                            .test_support()
-                            .px(Spacing::S3)
-                            .py(Spacing::S2)
-                            .rounded(Radii::CONTROL)
-                            .bg(if selected {
-                                colors.surface
+                            .text_size(Typography::TEXT_XS)
+                            .text_color(colors.text_muted)
+                            .child(if searching {
+                                format!(
+                                    "{} {}",
+                                    matched.len(),
+                                    locale.text("个结果 · Enter 打开", "results · Enter to open")
+                                )
                             } else {
-                                gpui_kit::Hsla::transparent_black()
-                            })
-                            .border_1()
-                            .border_color(if selected {
-                                colors.border
-                            } else {
-                                gpui_kit::Hsla::transparent_black()
-                            })
-                            .when(!selected, |this| this.hover(move |s| s.bg(hover_bg)))
-                            .text_size(Typography::TEXT_SM)
-                            .text_color(if selected {
-                                colors.accent_strong
-                            } else {
-                                colors.text_secondary
-                            })
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.active_story = story;
-                                cx.notify();
-                            }))
-                            .child(format!("{} · {}", story.stage(), story.title(locale)))
-                    })),
-            );
+                                locale
+                                    .text("Ctrl/⌘ K 快速搜索", "Ctrl/⌘ K to search")
+                                    .to_owned()
+                            }),
+                    ),
+            )
+            .child(sidebar_list);
 
         let toolbar = div()
             .w_full()
@@ -970,6 +1149,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.graph_canvas_story.clone()),
+            StoryId::Viewport3d => div()
+                .w_full()
+                .max_w(px(1100.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.viewport3d_story.clone()),
             StoryId::Tooltip => div()
                 .w_full()
                 .max_w(px(880.0))
@@ -1642,6 +1827,30 @@ impl Render for GalleryApp {
             );
 
         div()
+            .id("gallery-root")
+            .track_focus(&self.shell_focus)
+            .capture_key_down(
+                cx.listener(|this, event: &gpui_kit::KeyDownEvent, window, cx| {
+                    let key = &event.keystroke;
+                    if key.key.eq_ignore_ascii_case("k")
+                        && (key.modifiers.control || key.modifiers.platform)
+                    {
+                        this.sidebar_query
+                            .update(cx, |input, cx| input.focus(window, cx));
+                        cx.stop_propagation();
+                    } else if key.key == "escape"
+                        && this
+                            .sidebar_query
+                            .read(cx)
+                            .focus_handle(cx)
+                            .is_focused(window)
+                    {
+                        this.sidebar_query
+                            .update(cx, |input, cx| input.clean(window, cx));
+                        cx.stop_propagation();
+                    }
+                }),
+            )
             .size_full()
             .flex()
             .flex_row()
@@ -1680,7 +1889,17 @@ impl Render for GalleryApp {
                                             window.refresh();
                                         }
                                     })
-                                    .child(div().min_w_full().p(Spacing::S6).child(stage)),
+                                    .child(
+                                        div().min_w_full().p(Spacing::S6).child(
+                                            div()
+                                                .id("gallery-page-transition")
+                                                .test_support()
+                                                .relative()
+                                                .top(Spacing::S3 * (1.0 - page_progress))
+                                                .opacity(page_progress)
+                                                .child(stage),
+                                        ),
+                                    ),
                             )
                             .child(inspector),
                     ),
@@ -1694,6 +1913,234 @@ mod tests {
     use gpui_kit::{ElementId, SharedString, TestAppContext, test::TestWindowExt as _};
 
     use super::*;
+
+    #[gpui_kit::test]
+    fn page_transition_enters_restarts_and_preserves_story_state(cx: &mut TestAppContext) {
+        use std::time::Duration;
+
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        let (slider, entering_y) = cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).page_transition_progress, 1.0);
+            let slider = view.read(cx).elastic_slider_story.clone();
+            window.click(StoryId::Button.id(), cx);
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).active_story, StoryId::Button);
+            assert_eq!(view.read(cx).page_transition_progress, 0.0);
+            let entering_y = window.find("gallery-page-transition").bounds().origin.y;
+            (slider, entering_y)
+        });
+        cx.executor().advance_clock(Duration::from_millis(60));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let app = view.read(cx);
+            assert!(app.page_transition_progress > 0.0 && app.page_transition_progress < 1.0);
+            let generation = app.page_transition_generation;
+            assert!(window.find("gallery-page-transition").bounds().origin.y < entering_y);
+            // 同页点击不重播，动画途中跳到下一页则立即以新 channel 入场。
+            window.click(StoryId::Button.id(), cx);
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).page_transition_generation, generation);
+            window.click(StoryId::ActionButton.id(), cx);
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).page_transition_progress, 0.0);
+            window.click(StoryId::Button.id(), cx);
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).page_transition_progress, 0.0);
+            assert_eq!(view.read(cx).page_transition_generation, generation + 2);
+            assert_eq!(view.read(cx).elastic_slider_story, slider);
+        });
+        cx.executor().advance_clock(Duration::from_millis(300));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).page_transition_progress, 1.0);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn page_transition_honors_slow_motion_and_reduced_motion(cx: &mut TestAppContext) {
+        use std::time::Duration;
+
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            view.update(cx, |app, cx| app.set_slow_mo(true, cx));
+            window.click(StoryId::Button.id(), cx);
+            window.render_frame(cx);
+        });
+        cx.executor().advance_clock(Duration::from_millis(300));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let progress = view.read(cx).page_transition_progress;
+            assert!(
+                progress > 0.0 && progress < 1.0,
+                "慢放不应在300ms内结束: {progress}"
+            );
+            view.update(cx, |app, cx| app.set_reduced_motion(true, cx));
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).page_transition_progress, 1.0);
+            window.click(StoryId::ActionButton.id(), cx);
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).page_transition_progress, 1.0);
+            view.update(cx, |app, cx| {
+                app.set_slow_mo(false, cx);
+                app.set_reduced_motion(false, cx);
+            });
+            window.render_frame(cx);
+            // 关闭减弱动画后，已经显示的页面不应倒退到入场起点。
+            assert_eq!(view.read(cx).page_transition_progress, 1.0);
+        });
+    }
+
+    #[test]
+    fn sidebar_search_matches_both_languages_ids_and_multiple_terms() {
+        assert_eq!(GalleryApp::matching_stories("  ").len(), StoryId::ALL.len());
+        for query in [
+            "弹性滑块",
+            "ELASTIC SLIDER",
+            "elastic-slider",
+            "elastic_slider",
+            "弹性 slider",
+        ] {
+            assert_eq!(
+                GalleryApp::matching_stories(query),
+                vec![StoryId::ElasticSlider]
+            );
+        }
+        assert!(GalleryApp::matching_stories("slider").len() >= 3);
+        assert!(GalleryApp::matching_stories("不存在的组件xyz").is_empty());
+    }
+
+    #[gpui_kit::test]
+    fn sidebar_search_filters_navigates_clears_and_stays_fixed(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.press("ctrl-k", cx);
+            let query = view.read(cx).sidebar_query.clone();
+            assert!(query.read(cx).focus_handle(cx).is_focused(window));
+            query.update(cx, |input, cx| {
+                input.set_value("elastic-slider", window, cx)
+            });
+        });
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(300));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find(StoryId::Button.id()).is_none());
+            window.click(StoryId::ElasticSlider.id(), cx);
+            assert_eq!(view.read(cx).active_story, StoryId::ElasticSlider);
+            window.click(
+                ElementId::NamedChild(
+                    ElementId::from("gallery-component-search").into(),
+                    "clear-btn".into(),
+                ),
+                cx,
+            );
+            assert!(view.read(cx).sidebar_query.read(cx).value().is_empty());
+            let query = view.read(cx).sidebar_query.clone();
+            query.update(cx, |input, cx| input.set_value("no-match-xyz", window, cx));
+        });
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find("gallery-search-empty").is_some());
+            let query = view.read(cx).sidebar_query.clone();
+            query.update(cx, |input, cx| input.set_value("开关", window, cx));
+            window.press("ctrl-k", cx);
+            window.press("enter", cx);
+        });
+        cx.update(|window, cx| {
+            assert_eq!(view.read(cx).active_story, StoryId::Switch);
+            window.render_frame(cx);
+            assert_eq!(view.read(cx).page_transition_progress, 0.0);
+            window.press("escape", cx);
+        });
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert!(view.read(cx).sidebar_query.read(cx).value().is_empty());
+            assert!(window.try_find(StoryId::Button.id()).is_some());
+            let header = window.find("gallery-search-header").bounds();
+            view.read(cx)
+                .sidebar_scroll_handle
+                .set_offset(point(px(0.0), px(-800.0)));
+            window.render_frame(cx);
+            assert_eq!(window.find("gallery-search-header").bounds(), header);
+        });
+    }
+
+    #[test]
+    fn sidebar_registry_has_unique_localized_entries_in_functional_groups() {
+        let mut seen = std::collections::HashSet::new();
+        for group in SidebarGroup::ALL {
+            let entries: Vec<_> = StoryId::ALL
+                .iter()
+                .copied()
+                .filter(|story| story.sidebar_group() == *group)
+                .collect();
+            assert!(!entries.is_empty(), "empty sidebar group: {group:?}");
+            for story in entries {
+                assert!(seen.insert(story), "duplicate sidebar entry: {story:?}");
+                let label = story.sidebar_label(Locale::ZhCn);
+                assert!(!label.is_empty());
+                assert!(!label.chars().any(|ch| ch.is_ascii_alphabetic()), "{label}");
+                assert!(!label.contains('·'));
+                assert_eq!(story.sidebar_label(Locale::EnUs), story.title(Locale::EnUs));
+            }
+        }
+        assert_eq!(seen.len(), StoryId::ALL.len());
+        assert_eq!(StoryId::Button.sidebar_label(Locale::ZhCn), "按钮");
+        assert_eq!(
+            StoryId::EmptyStates.sidebar_label(Locale::ZhCn),
+            "空状态区块"
+        );
+        assert_eq!(StoryId::Switch.sidebar_group(), SidebarGroup::FormControls);
+        assert_eq!(
+            StoryId::ToastStack.sidebar_group(),
+            SidebarGroup::TextFeedback
+        );
+    }
+
+    #[gpui_kit::test]
+    fn sidebar_grouped_navigation_scrolls_and_switches_story(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let button = window.find(StoryId::Button.id()).bounds();
+            let action = window.find(StoryId::ActionButton.id()).bounds();
+            assert!(action.origin.y > button.origin.y);
+            assert!((action.size.height - button.size.height).abs() < px(0.5));
+            let target = window.find(StoryId::EmptyStates.id()).bounds();
+            let scroll = view.read(cx).sidebar_scroll_handle.clone();
+            assert!(scroll.max_offset().y > px(0.0));
+            scroll.set_offset(point(px(0.0), -(target.origin.y - px(120.0))));
+            window.render_frame(cx);
+            window.click(StoryId::EmptyStates.id(), cx);
+            assert_eq!(view.read(cx).active_story, StoryId::EmptyStates);
+        });
+    }
 
     #[gpui_kit::test]
     fn gallery_controls_toggle_theme_locale_slow_mo_and_reduced_motion(cx: &mut TestAppContext) {
@@ -1765,15 +2212,21 @@ mod tests {
         let (view, cx) = cx.add_window_view(GalleryApp::new);
         cx.update(|window, cx| {
             window.render_frame(cx);
-            window.click(StoryId::Switch.id(), cx);
+            // 分组后侧边栏条目大多在首屏折叠区外，侧边栏交互由
+            // `sidebar_grouped_navigation_scrolls_and_switches_story` 专门覆盖；
+            // 这里直接切换到 Switch 验证文档页往返与全量渲染不崩溃。
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::Switch;
+                cx.notify();
+            });
+            window.render_frame(cx);
             // Toggle Preview <-> Code tab on Switch doc page and back to Preview
             window.click("doc-tab-code-switch", cx);
             window.click("doc-copy-preview-switch", cx);
             window.click("doc-tab-preview-switch", cx);
 
-            // Click a visible sidebar item to verify sidebar interaction, then switch through every
-            // story (including items scrolled below the fold) to verify none panic on render.
-            window.click(StoryId::Button.id(), cx);
+            // Switch through every story (including items scrolled below the fold) to verify
+            // none panic on render.
             for story in StoryId::ALL {
                 view.update(cx, |app, cx| {
                     app.active_story = *story;

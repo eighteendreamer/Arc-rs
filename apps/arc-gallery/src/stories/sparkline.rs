@@ -3,7 +3,9 @@
 
 use arc_tokens::{ActiveArcLocale as _, Locale, Spacing};
 use arc_ui::{Button, ButtonSize, ButtonVariant, ChartTone, Sparkline};
-use gpui_kit::{Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px};
+use gpui_kit::{
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
+};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
 
@@ -50,39 +52,60 @@ static SPARKLINE_DOC: ComponentDoc = ComponentDoc {
             name: "data",
             ty: "Vec<f64>",
             default: "required",
-            description: Bilingual::new("按时间顺序排列的数据点集合。", "Ordered numeric series samples."),
+            description: Bilingual::new(
+                "按时间顺序排列的数据点集合。",
+                "Ordered numeric series samples.",
+            ),
         },
         ApiPropDoc {
             name: "value / change",
             ty: "Option<SharedString>",
             default: "None",
-            description: Bilingual::new("静止状态显示的主读数与涨跌幅文本。", "Headline value and delta shown at rest."),
+            description: Bilingual::new(
+                "静止状态显示的主读数与涨跌幅文本。",
+                "Headline value and delta shown at rest.",
+            ),
         },
         ApiPropDoc {
             name: "tone",
             ty: "ChartTone",
             default: "Accent",
-            description: Bilingual::new("折线、面积铺底与涨跌幅语义色调。", "Semantic color tone for line, area, and delta."),
+            description: Bilingual::new(
+                "折线、面积铺底与涨跌幅语义色调。",
+                "Semantic color tone for line, area, and delta.",
+            ),
         },
         ApiPropDoc {
             name: "area / interactive",
             ty: "bool",
             default: "true / true",
-            description: Bilingual::new("是否绘制底部淡面积以及是否启用指针与键盘搓动。", "Toggle soft area wash and interactive scrubbing."),
+            description: Bilingual::new(
+                "是否绘制底部淡面积以及是否启用指针与键盘搓动。",
+                "Toggle soft area wash and interactive scrubbing.",
+            ),
         },
     ],
     keyboard: &[
         KeyBindingDoc {
             key: "ArrowLeft / ArrowRight",
-            action: Bilingual::new("逐点前后移动搓动游标。", "Step active scrub point backward or forward."),
+            action: Bilingual::new(
+                "逐点前后移动搓动游标。",
+                "Step active scrub point backward or forward.",
+            ),
         },
         KeyBindingDoc {
             key: "Home / End / PageUp / PageDown",
-            action: Bilingual::new("跳转首尾或按步长快速翻页。", "Jump to first/last point or step by page."),
+            action: Bilingual::new(
+                "跳转首尾或按步长快速翻页。",
+                "Jump to first/last point or step by page.",
+            ),
         },
         KeyBindingDoc {
             key: "Escape",
-            action: Bilingual::new("退出搓动，恢复最新值读数。", "Clear scrub cursor and return to latest readout."),
+            action: Bilingual::new(
+                "退出搓动，恢复最新值读数。",
+                "Clear scrub cursor and return to latest readout.",
+            ),
         },
     ],
     accessibility: &[Bilingual::new(
@@ -129,15 +152,31 @@ impl Render for SparklineStory {
 
         let (series_a, series_b, labels) = if self.dataset == 0 {
             (
-                vec![420.0, 465.0, 448.0, 512.0, 590.0, 560.0, 645.0, 710.0, 690.0, 785.0, 840.0, 920.0],
-                vec![68.0, 64.0, 72.0, 58.0, 54.0, 49.0, 45.0, 42.0, 44.0, 38.0, 35.0, 31.0],
-                vec!["Sep 1", "Sep 2", "Sep 3", "Sep 4", "Sep 5", "Sep 6", "Sep 7", "Sep 8", "Sep 9", "Sep 10", "Sep 11", "Sep 12"],
+                vec![
+                    420.0, 465.0, 448.0, 512.0, 590.0, 560.0, 645.0, 710.0, 690.0, 785.0, 840.0,
+                    920.0,
+                ],
+                vec![
+                    68.0, 64.0, 72.0, 58.0, 54.0, 49.0, 45.0, 42.0, 44.0, 38.0, 35.0, 31.0,
+                ],
+                vec![
+                    "Sep 1", "Sep 2", "Sep 3", "Sep 4", "Sep 5", "Sep 6", "Sep 7", "Sep 8",
+                    "Sep 9", "Sep 10", "Sep 11", "Sep 12",
+                ],
             )
         } else {
             (
-                vec![890.0, 840.0, 760.0, 795.0, 710.0, 680.0, 730.0, 650.0, 695.0, 740.0, 715.0, 760.0],
-                vec![28.0, 31.0, 35.0, 39.0, 44.0, 51.0, 48.0, 56.0, 62.0, 59.0, 67.0, 71.0],
-                vec!["Oct 1", "Oct 2", "Oct 3", "Oct 4", "Oct 5", "Oct 6", "Oct 7", "Oct 8", "Oct 9", "Oct 10", "Oct 11", "Oct 12"],
+                vec![
+                    890.0, 840.0, 760.0, 795.0, 710.0, 680.0, 730.0, 650.0, 695.0, 740.0, 715.0,
+                    760.0,
+                ],
+                vec![
+                    28.0, 31.0, 35.0, 39.0, 44.0, 51.0, 48.0, 56.0, 62.0, 59.0, 67.0, 71.0,
+                ],
+                vec![
+                    "Oct 1", "Oct 2", "Oct 3", "Oct 4", "Oct 5", "Oct 6", "Oct 7", "Oct 8",
+                    "Oct 9", "Oct 10", "Oct 11", "Oct 12",
+                ],
             )
         };
         let label_vec: Vec<SharedString> = labels.into_iter().map(SharedString::from).collect();
@@ -154,7 +193,11 @@ impl Render for SparklineStory {
                     .gap(Spacing::S2)
                     .child(
                         Button::new("story-sparkline-swap")
-                            .label(if locale == Locale::ZhCn { "切换数据集" } else { "Switch dataset" })
+                            .label(if locale == Locale::ZhCn {
+                                "切换数据集"
+                            } else {
+                                "Switch dataset"
+                            })
                             .variant(ButtonVariant::Secondary)
                             .size(ButtonSize::Sm)
                             .on_click(move |_, _, cx| {
@@ -167,7 +210,11 @@ impl Render for SparklineStory {
                     .child(
                         Button::new("story-sparkline-area")
                             .label(if self.show_area {
-                                if locale == Locale::ZhCn { "隐藏面积填充" } else { "Hide area" }
+                                if locale == Locale::ZhCn {
+                                    "隐藏面积填充"
+                                } else {
+                                    "Hide area"
+                                }
                             } else if locale == Locale::ZhCn {
                                 "显示面积填充"
                             } else {
@@ -193,8 +240,16 @@ impl Render for SparklineStory {
                         div().flex_1().min_w(px(260.0)).child(
                             Sparkline::new("story-sparkline-signups", "Daily signups", series_a)
                                 .value(if self.dataset == 0 { "920" } else { "760" })
-                                .change(if self.dataset == 0 { "+18.4%" } else { "-14.6%" })
-                                .tone(if self.dataset == 0 { ChartTone::Accent } else { ChartTone::Warning })
+                                .change(if self.dataset == 0 {
+                                    "+18.4%"
+                                } else {
+                                    "-14.6%"
+                                })
+                                .tone(if self.dataset == 0 {
+                                    ChartTone::Accent
+                                } else {
+                                    ChartTone::Warning
+                                })
                                 .labels(label_vec.clone())
                                 .area(self.show_area)
                                 .format_value(|v, _| SharedString::from(format!("{:.0} users", v))),
@@ -205,7 +260,11 @@ impl Render for SparklineStory {
                             Sparkline::new("story-sparkline-latency", "P95 latency", series_b)
                                 .value(if self.dataset == 0 { "31 ms" } else { "71 ms" })
                                 .change(if self.dataset == 0 { "-54%" } else { "+153%" })
-                                .tone(if self.dataset == 0 { ChartTone::Success } else { ChartTone::Danger })
+                                .tone(if self.dataset == 0 {
+                                    ChartTone::Success
+                                } else {
+                                    ChartTone::Danger
+                                })
                                 .labels(label_vec)
                                 .area(self.show_area)
                                 .format_value(|v, _| SharedString::from(format!("{:.0} ms", v))),

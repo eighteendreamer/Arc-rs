@@ -54,11 +54,7 @@ pub struct TimelineEvent {
 }
 
 impl TimelineEvent {
-    pub fn new(
-        id: impl Into<SharedString>,
-        at_ms: i64,
-        title: impl Into<SharedString>,
-    ) -> Self {
+    pub fn new(id: impl Into<SharedString>, at_ms: i64, title: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
             at_ms,
@@ -146,7 +142,10 @@ fn format_day_label(day_index: i64, today_index: i64) -> SharedString {
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ];
-    let mon = MONTHS.get((m.saturating_sub(1)) as usize).copied().unwrap_or("Jan");
+    let mon = MONTHS
+        .get((m.saturating_sub(1)) as usize)
+        .copied()
+        .unwrap_or("Jan");
     SharedString::from(format!("{mon} {d}, {y}"))
 }
 
@@ -172,7 +171,7 @@ pub fn format_timeline_relative(at_ms: i64, now_ms: i64) -> SharedString {
 pub fn group_timeline_events(events: &[TimelineEvent], now_ms: i64) -> Vec<TimelineDayGroup> {
     let today_idx = now_ms.div_euclid(DAY_MS);
     let mut sorted = events.to_vec();
-    sorted.sort_by(|a, b| b.at_ms.cmp(&a.at_ms));
+    sorted.sort_by_key(|event| std::cmp::Reverse(event.at_ms));
     let mut by_day: BTreeMap<i64, Vec<TimelineEvent>> = BTreeMap::new();
     for ev in sorted {
         let idx = ev.at_ms.div_euclid(DAY_MS);
@@ -398,38 +397,33 @@ impl RenderOnce for Timeline {
         let mut global_row_idx = 0usize;
         for group in groups {
             let count_text = format!("{}", group.events.len());
-            let mut section = div()
-                .w_full()
-                .flex()
-                .flex_col()
-                .gap(Spacing::S2)
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .pb(Spacing::S1)
-                        .border_b_1()
-                        .border_color(colors.border)
-                        .child(
-                            div()
-                                .text_size(Typography::TEXT_XS)
-                                .font_medium()
-                                .text_color(colors.text_muted)
-                                .child(group.label.clone()),
-                        )
-                        .child(
-                            div()
-                                .px(px(7.0))
-                                .py(px(1.0))
-                                .rounded(Radii::PILL)
-                                .bg(colors.surface_muted)
-                                .text_size(Typography::TEXT_XS)
-                                .text_color(colors.text_muted)
-                                .child(count_text),
-                        ),
-                );
+            let mut section = div().w_full().flex().flex_col().gap(Spacing::S2).child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .pb(Spacing::S1)
+                    .border_b_1()
+                    .border_color(colors.border)
+                    .child(
+                        div()
+                            .text_size(Typography::TEXT_XS)
+                            .font_medium()
+                            .text_color(colors.text_muted)
+                            .child(group.label.clone()),
+                    )
+                    .child(
+                        div()
+                            .px(px(7.0))
+                            .py(px(1.0))
+                            .rounded(Radii::PILL)
+                            .bg(colors.surface_muted)
+                            .text_size(Typography::TEXT_XS)
+                            .text_color(colors.text_muted)
+                            .child(count_text),
+                    ),
+            );
 
             let row_count = group.events.len();
             let mut list = div().w_full().flex().flex_col();
@@ -461,7 +455,10 @@ impl RenderOnce for Timeline {
                 };
 
                 let chev_deg = arc_spring_with_options(
-                    (self.id.clone(), SharedString::from(format!("tl-chev-{}", ev.id))),
+                    (
+                        self.id.clone(),
+                        SharedString::from(format!("tl-chev-{}", ev.id)),
+                    ),
                     if is_open { 180.0 } else { 0.0 },
                     SpringOptions::new(SpringSpec::visual(0.22, 0.0)),
                     window,
@@ -658,25 +655,22 @@ impl RenderOnce for Timeline {
                             )
                             .when(has_detail, |this| {
                                 this.child(
-                                    div()
-                                        .w(px(16.0))
-                                        .h(px(16.0))
-                                        .child(
-                                            canvas(
-                                                |_, _, _| {},
-                                                move |bounds, _, window, _| {
-                                                    let cx_p = f32::from(bounds.origin.x)
-                                                        + f32::from(bounds.size.width) * 0.5;
-                                                    let cy_p = f32::from(bounds.origin.y)
-                                                        + f32::from(bounds.size.height) * 0.5;
-                                                    paint_chevron_down(
-                                                        cx_p, cy_p, chev_deg, chev_col, window,
-                                                    );
-                                                },
-                                            )
-                                            .w_full()
-                                            .h_full(),
-                                        ),
+                                    div().w(px(16.0)).h(px(16.0)).child(
+                                        canvas(
+                                            |_, _, _| {},
+                                            move |bounds, _, window, _| {
+                                                let cx_p = f32::from(bounds.origin.x)
+                                                    + f32::from(bounds.size.width) * 0.5;
+                                                let cy_p = f32::from(bounds.origin.y)
+                                                    + f32::from(bounds.size.height) * 0.5;
+                                                paint_chevron_down(
+                                                    cx_p, cy_p, chev_deg, chev_col, window,
+                                                );
+                                            },
+                                        )
+                                        .w_full()
+                                        .h_full(),
+                                    ),
                                 )
                             }),
                     );
@@ -693,22 +687,20 @@ impl RenderOnce for Timeline {
                     .flex_col()
                     .child(header);
 
-                if is_open {
-                    if let Some(detail) = ev.detail {
-                        body = body.child(
-                            div()
-                                .mt(Spacing::S2)
-                                .ml(Spacing::S2)
-                                .p(Spacing::S3)
-                                .rounded(Radii::CONTROL)
-                                .border_1()
-                                .border_color(colors.border)
-                                .bg(colors.surface_muted)
-                                .text_size(Typography::TEXT_SM)
-                                .text_color(colors.text_secondary)
-                                .child(detail),
-                        );
-                    }
+                if is_open && let Some(detail) = ev.detail {
+                    body = body.child(
+                        div()
+                            .mt(Spacing::S2)
+                            .ml(Spacing::S2)
+                            .p(Spacing::S3)
+                            .rounded(Radii::CONTROL)
+                            .border_1()
+                            .border_color(colors.border)
+                            .bg(colors.surface_muted)
+                            .text_size(Typography::TEXT_SM)
+                            .text_color(colors.text_secondary)
+                            .child(detail),
+                    );
                 }
 
                 list = list.child(
@@ -755,8 +747,17 @@ mod tests {
         assert_eq!(groups[0].events[0].id.as_ref(), "newest");
         assert_eq!(groups[0].events[1].id.as_ref(), "recent");
         assert_eq!(groups[1].label.as_ref(), "Yesterday");
-        assert_eq!(format_timeline_relative(now_ms - 10_000, now_ms).as_ref(), "Now");
-        assert_eq!(format_timeline_relative(now_ms - 300_000, now_ms).as_ref(), "5m");
-        assert_eq!(format_timeline_relative(now_ms - 7_200_000, now_ms).as_ref(), "2h");
+        assert_eq!(
+            format_timeline_relative(now_ms - 10_000, now_ms).as_ref(),
+            "Now"
+        );
+        assert_eq!(
+            format_timeline_relative(now_ms - 300_000, now_ms).as_ref(),
+            "5m"
+        );
+        assert_eq!(
+            format_timeline_relative(now_ms - 7_200_000, now_ms).as_ref(),
+            "2h"
+        );
     }
 }

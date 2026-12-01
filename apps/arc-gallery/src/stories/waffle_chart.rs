@@ -74,7 +74,10 @@ static WAFFLE_CHART_DOC: ComponentDoc = ComponentDoc {
     keyboard: &[
         KeyBindingDoc {
             key: "ArrowLeft / ArrowRight / ArrowUp / ArrowDown",
-            action: Bilingual::new("在单位网格中逐格移动焦点。", "Move cell focus across the unit grid."),
+            action: Bilingual::new(
+                "在单位网格中逐格移动焦点。",
+                "Move cell focus across the unit grid.",
+            ),
         },
         KeyBindingDoc {
             key: "PageUp / PageDown",
@@ -82,7 +85,10 @@ static WAFFLE_CHART_DOC: ComponentDoc = ComponentDoc {
         },
         KeyBindingDoc {
             key: "Escape",
-            action: Bilingual::new("解除图例锁定并清除焦点。", "Unpin locked legend category and clear focus."),
+            action: Bilingual::new(
+                "解除图例锁定并清除焦点。",
+                "Unpin locked legend category and clear focus.",
+            ),
         },
     ],
     accessibility: &[Bilingual::new(

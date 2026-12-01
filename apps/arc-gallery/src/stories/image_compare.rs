@@ -1,7 +1,9 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
 //! Gallery story & 15-section `uiarc.dev`-style doc page for P6 `image-compare`.
 
-use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing, Typography, oklab_mix};
+use arc_tokens::{
+    ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing, Typography, oklab_mix,
+};
 use arc_ui::{
     Badge, BadgeTone, Button, ButtonSize, ButtonVariant, ImageCompare, ImageCompareOrientation,
 };

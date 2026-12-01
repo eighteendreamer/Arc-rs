@@ -3,8 +3,7 @@
 
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
 use arc_ui::{
-    Badge, BadgeTone, Button, ButtonSize, ButtonVariant, Countdown, CountdownUnit,
-    CountdownVariant,
+    Badge, BadgeTone, Button, ButtonSize, ButtonVariant, Countdown, CountdownUnit, CountdownVariant,
 };
 use gpui_kit::{
     Context, IntoElement, ParentElement, Render, SharedString, Styled, Window,

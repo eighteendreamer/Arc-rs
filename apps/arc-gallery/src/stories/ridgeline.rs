@@ -74,11 +74,17 @@ static RIDGELINE_DOC: ComponentDoc = ComponentDoc {
     keyboard: &[
         KeyBindingDoc {
             key: "ArrowUp / ArrowDown",
-            action: Bilingual::new("在各分布行之间上下切换焦点山脊。", "Move active ridge lens up or down across rows."),
+            action: Bilingual::new(
+                "在各分布行之间上下切换焦点山脊。",
+                "Move active ridge lens up or down across rows.",
+            ),
         },
         KeyBindingDoc {
             key: "ArrowLeft / ArrowRight",
-            action: Bilingual::new("沿横轴微调密度查询准星位置。", "Scrub the horizontal density cursor along the active ridge."),
+            action: Bilingual::new(
+                "沿横轴微调密度查询准星位置。",
+                "Scrub the horizontal density cursor along the active ridge.",
+            ),
         },
         KeyBindingDoc {
             key: "Escape",
@@ -143,9 +149,17 @@ impl Render for RidgelineStory {
         let series = vec![
             RidgelineSeries::new("us-west", "US West", synthetic_samples(36.0, 9.0, None)),
             RidgelineSeries::new("us-east", "US East", synthetic_samples(44.0, 11.0, None)),
-            RidgelineSeries::new("eu-cent", "EU Central", synthetic_samples(52.0, 10.0, Some(78.0))),
+            RidgelineSeries::new(
+                "eu-cent",
+                "EU Central",
+                synthetic_samples(52.0, 10.0, Some(78.0)),
+            ),
             RidgelineSeries::new("ap-east", "AP East", synthetic_samples(64.0, 13.0, None)),
-            RidgelineSeries::new("ap-south", "AP South", synthetic_samples(76.0, 14.0, Some(106.0))),
+            RidgelineSeries::new(
+                "ap-south",
+                "AP South",
+                synthetic_samples(76.0, 14.0, Some(106.0)),
+            ),
             RidgelineSeries::new("sa-east", "SA East", synthetic_samples(88.0, 15.0, None)),
         ];
 

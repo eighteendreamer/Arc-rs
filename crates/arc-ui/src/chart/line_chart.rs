@@ -131,7 +131,7 @@ pub fn line_chart_axis_picks(data: &[LineChartDatum], width: f32) -> Vec<usize> 
         return Vec::new();
     }
     let room = (width / 76.0).floor().max(2.0) as usize;
-    let stride = ((labeled.len() + room - 1) / room).max(1);
+    let stride = labeled.len().div_ceil(room).max(1);
     let mut out: Vec<usize> = labeled
         .into_iter()
         .rev()
@@ -268,10 +268,7 @@ impl RenderOnce for LineChart {
                 }
                 eased
             };
-            let w: f32 = st
-                .plot_bounds
-                .map(|b| b.size.width.into())
-                .unwrap_or(520.0);
+            let w: f32 = st.plot_bounds.map(|b| b.size.width.into()).unwrap_or(520.0);
             (
                 st.active.filter(|_| count > 0).map(|i| i.min(last)),
                 st.own_hidden.clone(),
@@ -304,7 +301,13 @@ impl RenderOnce for LineChart {
 
         let scrubbing = active_idx.is_some();
         let cursor_target = active_idx
-            .map(|i| if last > 0 { i as f32 / last as f32 } else { 0.5 })
+            .map(|i| {
+                if last > 0 {
+                    i as f32 / last as f32
+                } else {
+                    0.5
+                }
+            })
             .unwrap_or(1.0);
         let cursor_norm = arc_spring_with_options(
             SharedString::from(format!("arc-linechart-cursor-{:?}", self.id)),
@@ -497,7 +500,9 @@ impl RenderOnce for LineChart {
                     continue;
                 }
                 let val = datum.values.get(&s.key).copied().unwrap_or(0.0);
-                let col = s.color.unwrap_or_else(|| chart_series_color(&colors, s_idx));
+                let col = s
+                    .color
+                    .unwrap_or_else(|| chart_series_color(&colors, s_idx));
                 card = card.child(
                     div()
                         .flex()
@@ -509,13 +514,7 @@ impl RenderOnce for LineChart {
                                 .flex()
                                 .items_center()
                                 .gap(px(6.0))
-                                .child(
-                                    div()
-                                        .w(px(7.0))
-                                        .h(px(7.0))
-                                        .rounded(Radii::PILL)
-                                        .bg(col),
-                                )
+                                .child(div().w(px(7.0)).h(px(7.0)).rounded(Radii::PILL).bg(col))
                                 .child(
                                     div()
                                         .text_size(Typography::TEXT_XS)
@@ -591,13 +590,24 @@ impl RenderOnce for LineChart {
                 let st_toggle = st_rc.clone();
                 row = row.child(
                     div()
-                        .id(SharedString::from(format!("arc-linechart-leg-{:?}-{}", self.id, idx)))
+                        .id(SharedString::from(format!(
+                            "arc-linechart-leg-{:?}-{}",
+                            self.id, idx
+                        )))
                         .px(Spacing::S2)
                         .py(px(3.0))
                         .rounded(Radii::PILL)
                         .border_1()
-                        .border_color(if is_hidden { colors.border_subtle } else { colors.border })
-                        .bg(if is_hidden { colors.surface } else { colors.surface_muted })
+                        .border_color(if is_hidden {
+                            colors.border_subtle
+                        } else {
+                            colors.border
+                        })
+                        .bg(if is_hidden {
+                            colors.surface
+                        } else {
+                            colors.surface_muted
+                        })
                         .cursor_pointer()
                         .flex()
                         .items_center()
@@ -780,16 +790,31 @@ mod tests {
             LineChartSeries::new("b", "Previous").dashed(true),
         ];
         let data = vec![
-            LineChartDatum::new("d1", "Day 1").axis_label("Sep 1").value("a", 120.0).value("b", 80.0),
-            LineChartDatum::new("d2", "Day 2").axis_label("Sep 2").value("a", 240.0).value("b", 90.0),
-            LineChartDatum::new("d3", "Day 3").axis_label("Sep 3").value("a", 180.0).value("b", 110.0),
+            LineChartDatum::new("d1", "Day 1")
+                .axis_label("Sep 1")
+                .value("a", 120.0)
+                .value("b", 80.0),
+            LineChartDatum::new("d2", "Day 2")
+                .axis_label("Sep 2")
+                .value("a", 240.0)
+                .value("b", 90.0),
+            LineChartDatum::new("d3", "Day 3")
+                .axis_label("Sep 3")
+                .value("a", 180.0)
+                .value("b", 110.0),
         ];
         let hidden = HashSet::new();
-        assert_eq!(line_chart_visible_extents(&data, &series, &hidden), Some((80.0, 240.0)));
+        assert_eq!(
+            line_chart_visible_extents(&data, &series, &hidden),
+            Some((80.0, 240.0))
+        );
 
         let mut hide_a = HashSet::new();
         hide_a.insert(SharedString::from("a"));
-        assert_eq!(line_chart_visible_extents(&data, &series, &hide_a), Some((80.0, 110.0)));
+        assert_eq!(
+            line_chart_visible_extents(&data, &series, &hide_a),
+            Some((80.0, 110.0))
+        );
 
         let picks = line_chart_axis_picks(&data, 320.0);
         assert_eq!(*picks.last().unwrap(), 2);

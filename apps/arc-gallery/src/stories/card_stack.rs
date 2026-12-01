@@ -1,9 +1,13 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
 //! Gallery story & 15-section `uiarc.dev`-style doc page for P6 `card-stack`.
 
-use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Locale, Spacing, Typography, oklab_mix};
+use arc_tokens::{
+    ActiveArcLocale as _, ActiveArcTheme as _, Locale, Spacing, Typography, oklab_mix,
+};
 use arc_ui::{Badge, BadgeTone, CardDecision, CardStack, CardStackItem};
-use gpui_kit::{Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px};
+use gpui_kit::{
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
+};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
 
@@ -280,7 +284,11 @@ impl Render for CardStackStory {
                             "story-card-stack-kept",
                             format!(
                                 "{}: {}",
-                                if locale == Locale::ZhCn { "保留" } else { "Kept" },
+                                if locale == Locale::ZhCn {
+                                    "保留"
+                                } else {
+                                    "Kept"
+                                },
                                 self.kept.len()
                             ),
                         )
@@ -291,7 +299,11 @@ impl Render for CardStackStory {
                             "story-card-stack-passed",
                             format!(
                                 "{}: {}",
-                                if locale == Locale::ZhCn { "跳过" } else { "Passed" },
+                                if locale == Locale::ZhCn {
+                                    "跳过"
+                                } else {
+                                    "Passed"
+                                },
                                 self.passed.len()
                             ),
                         )

@@ -6,7 +6,9 @@ use arc_ui::{
     Badge, BadgeTone, Button, ButtonSize, ButtonVariant, TreeTable, TreeTableAlign,
     TreeTableColumn, TreeTableRow, TreeTableSort, collect_tree_table_expandable_ids,
 };
-use gpui_kit::{Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px};
+use gpui_kit::{
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
+};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
 
@@ -207,13 +209,11 @@ fn sample_tree_table_rows() -> Vec<TreeTableRow> {
             .cell("owner", "Platform")
             .cell("files", 96.0)
             .cell("size", 418.0)
-            .children([
-                TreeTableRow::new("arc-gallery")
-                    .cell("name", "arc-gallery")
-                    .cell("owner", "Docs")
-                    .cell("files", 96.0)
-                    .cell("size", 418.0),
-            ]),
+            .children([TreeTableRow::new("arc-gallery")
+                .cell("name", "arc-gallery")
+                .cell("owner", "Docs")
+                .cell("files", 96.0)
+                .cell("size", 418.0)]),
     ]
 }
 
@@ -361,7 +361,11 @@ impl Render for TreeTableStory {
                             )
                             .child(
                                 Button::new("tt-collapse-all")
-                                    .label(if is_zh { "全部收起" } else { "Collapse all" })
+                                    .label(if is_zh {
+                                        "全部收起"
+                                    } else {
+                                        "Collapse all"
+                                    })
                                     .variant(ButtonVariant::Ghost)
                                     .size(ButtonSize::Sm)
                                     .on_click(move |_, _, cx| {

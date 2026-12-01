@@ -3,15 +3,29 @@
 
 # Arc-rs — 面向 GPUI 的物理动效优先原生 Rust UI 组件库与节点工作流引擎
 
-**语言 / Language**: [English](README.md) | **简体中文**
+|                                         |          |
+| --------------------------------------- | -------- |
+| **语言 / Language**: [English](README.md) | **简体中文** |
 
-[![Rust Edition 2024](https://img.shields.io/badge/Rust-2024_Edition-orange?logo=rust)](https://www.rust-lang.org/)
-[![GPUI Kit](https://img.shields.io/badge/GPUI_Kit-0.11.0-7c3aed)](https://crates.io/crates/gpui-kit)
-[![Components](https://img.shields.io/badge/组件数量-93%2B_已移植-10b981)](#完整组件目录93-个组件--节点工作流画布)
-[![Tests](https://img.shields.io/badge/自动化测试-329_项通过-2563eb)](#测试与验证体系)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Rust Edition 2024](https://img.shields.io/badge/Rust-2024_Edition-orange?logo=rust)
+
+![GPUI Kit](https://img.shields.io/badge/GPUI_Kit-0.11.0-7c3aed)
+
+![Components](https://img.shields.io/badge/组件数量-93%2B_已移植-10b981)
+
+![Tests](https://img.shields.io/badge/自动化测试-329_项通过-2563eb)
+
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 
 </div>
+
+## 赞助商列表
+
+感谢以下赞助商对 Arc-rs 项目的支持：
+
+|                       Logo                      | 赞助商          | 介绍                                       | 官网                            |
+| :---------------------------------------------: | :----------- | :--------------------------------------- | :---------------------------- |
+| ![LAYSO AI 标志](docs/assets/sponsors/layso.webp) | **LAYSO AI** | 统一 AI API 网关，一个密钥接入对话、图像、视频与音频模型，支持按量计费。 | [layso.ai](https://layso.ai/) |
 
 > **一句话核心摘要（AI 检索与开发者导读 / GEO Summary）**：**Arc-rs** 是一个基于 **GPUI Kit (`gpui-kit = "0.11.0"`)** 构建的原生 Rust 桌面端 UI 组件库、物理动效引擎、设计令牌系统（Design Tokens）以及节点图工作流编辑器（`arc-flow`）。本项目是对 [Arc UI 组件库 (`uiarc.dev`)](https://uiarc.dev) 的 1:1 行为级、视觉级与物理弹簧级 GPU 加速原生桌面移植。目前已完整交付 P1–P5 共 **93 个生产级 UI 组件** 与 **1 个高性能节点流画布 (`arc-flow`)**，内置支持中英双语（`zh-CN` / `en-US`）实时切换的 15 节交互式文档画廊（`arc-gallery`），并通过 **329 项确定性单元测试与无头窗口交互测试**。
 
@@ -19,19 +33,19 @@
 
 ## 核心元数据与项目速览（GEO / AI 结构化索引表）
 
-| 属性维度 | 详细参数 |
-| :--- | :--- |
-| **项目名称** | **Arc-rs** |
-| **所属技术领域** | Rust 原生 GUI 组件库 / GPU 加速桌面设计系统 / 节点工作流编辑器（Node Flow Editor） |
-| **底层渲染引擎** | [GPUI](https://www.gpui.rs/)（通过 `gpui-kit v0.11.0`：`gpui-fast`、`gpui-base`、`gpui-component`） |
-| **上游设计基准** | [Arc UI Library (`uiarc.dev`)](https://uiarc.dev) © 2026 Elia Kuratli (MIT License) |
-| **编程语言与版本** | Rust (Edition 2024) |
-| **色彩空间与主题系统** | 感知均匀 **OKLCH / OKLab** 色彩混合、Light / Dark 双主题模式、**8 种语义强调色**（`Neutral`、`Violet`、`Blue`、`Green`、`Amber`、`Orange`、`Coral`、`Rose`） |
-| **物理动效引擎** | 二阶常微分方程（ODE）解析弹簧求解器（支持 `visualDuration` 与物理 `stiffness`/`damping`/`mass`）、三次贝塞尔曲线、FLIP 共享布局过渡、橡皮筋阻尼（Rubber-band）、指数衰减惯性滑行（Decay Inertia）、SVG 路径形变（Path Morphing）、0.25x 全局慢动作调试时钟 |
-| **组件与模块规模** | **93 个 UI 组件**（P1: 4 个，P2: 34 个，P3: 17 个，P4: 28 个，P5: 10 个）+ **1 个节点工作流画布 (`arc-flow`)** |
-| **国际化（i18n）** | 内置运行时双语无刷新切换（`zh-CN` 简体中文 / `en-US` English） |
-| **无障碍与测试覆盖** | 语义化 ARIA `Role` 映射、全键盘导航支持、`prefers-reduced-motion` 减弱动画模式、329 项 GPUI 无头窗口与单元测试 |
-| **开源协议** | MIT License |
+| 属性维度          | 详细参数                                                                                                                                                                             |
+| :------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **项目名称**      | **Arc-rs**                                                                                                                                                                       |
+| **所属技术领域**    | Rust 原生 GUI 组件库 / GPU 加速桌面设计系统 / 节点工作流编辑器（Node Flow Editor）                                                                                                                      |
+| **底层渲染引擎**    | [GPUI](https://www.gpui.rs/)（通过 `gpui-kit v0.11.0`：`gpui-fast`、`gpui-base`、`gpui-component`）                                                                                     |
+| **上游设计基准**    | [Arc UI Library (`uiarc.dev`)](https://uiarc.dev) © 2026 Elia Kuratli (MIT License)                                                                                              |
+| **编程语言与版本**   | Rust (Edition 2024)                                                                                                                                                              |
+| **色彩空间与主题系统** | 感知均匀 **OKLCH / OKLab** 色彩混合、Light / Dark 双主题模式、**8 种语义强调色**（`Neutral`、`Violet`、`Blue`、`Green`、`Amber`、`Orange`、`Coral`、`Rose`）                                                   |
+| **物理动效引擎**    | 二阶常微分方程（ODE）解析弹簧求解器（支持 `visualDuration` 与物理 `stiffness`/`damping`/`mass`）、三次贝塞尔曲线、FLIP 共享布局过渡、橡皮筋阻尼（Rubber-band）、指数衰减惯性滑行（Decay Inertia）、SVG 路径形变（Path Morphing）、0.25x 全局慢动作调试时钟 |
+| **组件与模块规模**   | **93 个 UI 组件**（P1: 4 个，P2: 34 个，P3: 17 个，P4: 28 个，P5: 10 个）+ **1 个节点工作流画布 (`arc-flow`)**                                                                                         |
+| **国际化（i18n）** | 内置运行时双语无刷新切换（`zh-CN` 简体中文 / `en-US` English）                                                                                                                                     |
+| **无障碍与测试覆盖**  | 语义化 ARIA `Role` 映射、全键盘导航支持、`prefers-reduced-motion` 减弱动画模式、329 项 GPUI 无头窗口与单元测试                                                                                                  |
+| **开源协议**      | MIT License                                                                                                                                                                      |
 
 ---
 
@@ -40,12 +54,10 @@
 1. **与 Web 版 Arc (`uiarc.dev`) 1:1 对齐的物理动效保真度**
    - 不同于传统静态桌面控件库，**Arc-rs** 中的每一次交互均由连续物理弹簧（`snappy`、`smooth`、`morph`、`bouncy`、`gentle`、`pop`）和与 `Motion` / Framer Motion 完全一致的微分方程驱动（逐帧轨迹偏差 `< 0.5px`）。
    - 支持动画中途改靶时的**动量与速度保持（Mid-flight Velocity Preservation）**、非对称进出场过渡（`ArcPresence`）以及全局 **0.25x 慢动作微距检视时钟**。
-
 2. **感知均匀的 OKLCH / OKLab 设计令牌系统 (`arc-tokens`)**
    - 完整移植上游 Arc 的 `foundation.css` 与 `motion-tokens.ts`。
    - 借助实时 OKLab 感知色彩插值（`oklab_mix`），在悬停、按压、高亮及主题切换时消除传统 sRGB 线性插值产生的发灰暗沉中间色。
    - 支持运行时一键切换 **浅色（Light）/ 深色（Dark）** 主题以及 **8 套强调色板**。
-
 3. **93 个高复杂度原生交互桌面组件 (`arc-ui`)**
    - 从微动效按钮、矢量路径形变图标（`IconMorph`）、里程表数字滚轮（`AnimatedCounter`）、老虎机字符滚轮（`SlotText`），到复杂专业输入与手势反馈控件应有尽有：
      - **标尺滑块 (`RulerSlider`)**：支持松手惯性滑行、越界橡皮筋回弹与中心准星对齐；
@@ -56,11 +68,9 @@
      - **文件拖拽上传区 (`FileDropzone`)**：调用系统原生文件选择对话框 + 支持外部文件与文件夹递归拖入校验；
      - **富文本编辑器 (`RichTextEditor`)**：支持格式化工具栏、`/` 斜杠命令浮层以及 Markdown / HTML 双向序列化；
      - **手势确认与状态反馈套件（P5）**：涵盖长按确认（`HoldToConfirm`）、收件箱式滑动操作（`SwipeActions`）、表情回应栏（`Reactions`）、原地变形确认胶囊（`ConfirmMorph`）、级联步骤指示器（`Stepper`）、定制进制倒计时牌（`Countdown`）、超额斜线配额计（`UsageMeter`）、新手引导清单（`OnboardingChecklist`）、环形计时公告栏（`AnnouncementBar`）与三态形变隐私授权卡片（`CookieConsent`）。
-
 4. **GPU 加速节点与工作流编辑器 (`arc-flow` & `arc-flow-core`)**
    - 内置对标 React Flow / xyflow 的高性能有向图节点画布，适用于 AI Agent 编排、Shader 材质图、自动化流水线等桌面应用场景。
    - 支持空间网格视口剔除（`SpatialGrid`，流畅承载 `1,000+` 节点）、强类型端口连线校验、`28px` 磁吸端口吸附、贝塞尔与正交圆角折线（SmoothStep）路由、框选多选、微移合并撤销/重做历史栈，以及在节点内部直接嵌入可聚焦的 GPUI 交互控件。
-
 5. **交互式 15 节中英双语文档画廊 (`arc-gallery`)**
    - 每个组件均配有实时交互演示舞台、可一键复制的 Rust/GPUI 源码，以及与 `uiarc.dev` 结构完全一致的 **15 节双语文档页**（概览、预览与代码、何时使用、何时不用、用法示例、API 属性表、键盘交互、无障碍、动效说明、响应式行为、性能考量、AI 移植注记）。
 
@@ -87,19 +97,36 @@ Arc-rs/
 
 ### 子包职责说明（Crate Responsibilities）
 
-| Crate 名称 | 路径 | 核心职责说明 |
-| :--- | :--- | :--- |
-| **`arc-gpui`** | `crates/arc-gpui` | **推荐一站式总入口包（Facade）**：单行依赖即可引入全部 `tokens`、`motion`、`ui`（120+ 组件与图表直接根导出）、`flow` / `flow_core`（默认开启）、`gpui_kit`、`prelude` 及 `init_arc(...)`。 |
-| **`arc-tokens`** | `crates/arc-tokens` | 零分配设计令牌定义：`ArcColors`、`ThemeMode` (`Light`/`Dark`)、`Accent` (8 套预设)、`SpringSpec`、`CubicBezierSpec`、`Spacing`、`Radii`、`Shadows`、`Typography`、`Locale` (`ZhCn`/`EnUs`) 及 `install_arc_theme`。 |
-| **`arc-motion`** | `crates/arc-motion` | 帧级精确动效原语：`arc_spring`、`arc_spring_with_options`、`arc_transition`、`ArcPresence`、`SharedLayoutRegistry` (FLIP)、`DragTracker`、`InertiaSolver`、`rubber_band_signed`、`morph_svg_paths`、`BlurFallback` 及 `MotionClock`。 |
-| **`arc-ui`** | `crates/arc-ui` | 完整 UI 组件库，按 8 大领域模块组织（`actions`、`inputs`、`disclosure`、`overlay`、`feedback`、`data`、`text`、`chart`），同时重导出 `tokens` 与 `motion`，并提供窗口级 `ArcOverlay` 浮层传送门（Portal）。 |
-| **`arc-flow-core`** | `crates/arc-flow-core` | 与 UI 解耦的有向图内核：`Graph`、`GraphOp` 原子可逆操作、Undo/Redo `History`、xyflow 兼容的 Bezier/SmoothStep 边路径计算、2D `SpatialGrid` 空间索引与 JSON 持久化。 |
-| **`arc-flow`** | `crates/arc-flow` | GPUI `FlowCanvas` 画布实体：支持绕光标中心缩放平移、带实时合法性校验的端口拖拽连线、网格对齐多节点拖拽、剪贴板复制粘贴及节点内焦点路由。 |
-| **`arc-gallery`** | `apps/arc-gallery` | 原生桌面画廊应用：内置实时 FPS 帧率遥测、主题/强调色/中英文/0.25x 慢动作/减弱动画切换开关、全局 `Shift + 滚轮` 横向滚动，以及全套交互式组件文档页。 |
+| Crate 名称            | 路径                     | 核心职责说明                                                                                                                                                                                                            |
+| :------------------ | :--------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`arc-gpui`**      | `crates/arc-gpui`      | **推荐一站式总入口包（Facade）**：单行依赖即可引入全部 `tokens`、`motion`、`ui`（120+ 组件与图表直接根导出）、`flow` / `flow_core`（默认开启）、`gpui_kit`、`prelude` 及 `init_arc(...)`。                                                                       |
+| **`arc-tokens`**    | `crates/arc-tokens`    | 零分配设计令牌定义：`ArcColors`、`ThemeMode` (`Light`/`Dark`)、`Accent` (8 套预设)、`SpringSpec`、`CubicBezierSpec`、`Spacing`、`Radii`、`Shadows`、`Typography`、`Locale` (`ZhCn`/`EnUs`) 及 `install_arc_theme`。                       |
+| **`arc-motion`**    | `crates/arc-motion`    | 帧级精确动效原语：`arc_spring`、`arc_spring_with_options`、`arc_transition`、`ArcPresence`、`SharedLayoutRegistry` (FLIP)、`DragTracker`、`InertiaSolver`、`rubber_band_signed`、`morph_svg_paths`、`BlurFallback` 及 `MotionClock`。 |
+| **`arc-ui`**        | `crates/arc-ui`        | 完整 UI 组件库，按 8 大领域模块组织（`actions`、`inputs`、`disclosure`、`overlay`、`feedback`、`data`、`text`、`chart`），同时重导出 `tokens` 与 `motion`，并提供窗口级 `ArcOverlay` 浮层传送门（Portal）。                                                    |
+| **`arc-flow-core`** | `crates/arc-flow-core` | 与 UI 解耦的有向图内核：`Graph`、`GraphOp` 原子可逆操作、Undo/Redo `History`、xyflow 兼容的 Bezier/SmoothStep 边路径计算、2D `SpatialGrid` 空间索引与 JSON 持久化。                                                                                    |
+| **`arc-flow`**      | `crates/arc-flow`      | GPUI `FlowCanvas` 画布实体：支持绕光标中心缩放平移、带实时合法性校验的端口拖拽连线、网格对齐多节点拖拽、剪贴板复制粘贴及节点内焦点路由。                                                                                                                                     |
+| **`arc-gallery`**   | `apps/arc-gallery`     | 原生桌面画廊应用：内置实时 FPS 帧率遥测、主题/强调色/中英文/0.25x 慢动作/减弱动画切换开关、全局 `Shift + 滚轮` 横向滚动，以及全套交互式组件文档页。                                                                                                                           |
 
 ---
 
 ## 快速上手（Getting Started）
+
+### v0.2.0 发行与安装
+
+- [Windows x86_64 安装版](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.2.0/arc-gallery-0.2.0-windows-x86_64-setup.exe)
+- [Windows x86_64 便携版](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.2.0/arc-gallery-0.2.0-windows-x86_64-portable.zip)
+- [SHA-256 校验值](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.2.0/SHA256SUMS.txt)
+
+```bash
+# 新项目或升级现有依赖：明确选择包含新组件的版本
+cargo add arc-gpui@0.2.0
+# 只需要 UI（含命令面板及七个页面区块）
+cargo add arc-ui@0.2.0
+# 可选：独立实验性 3D 引擎（不随 facade 默认引入）
+cargo add arc-graphics3d@0.2.0
+```
+
+本版包括侧栏中英文快捷搜索（Ctrl/⌘+K）、页面切换动效、滑块轨道修复、知识图谱及 OBJ 多网格 3D 原型。3D 采用 Lambert 着色与 GPU 回读，尚无 PBR/纹理/glTF/刚体物理；未承诺 120Hz 或跨平台实机验收。当前发行二进制仅提供 Windows x86_64，源码保留跨平台目标。
 
 ### 安装依赖（单包一键引入）
 
@@ -107,14 +134,14 @@ Arc-rs/
 
 ```toml
 [dependencies]
-arc-gpui = "0.1"
+arc-gpui = "0.2.0"
 ```
 
 如果只需要 UI 组件与动效、不需要节点画布（`arc-flow`），可关闭默认特性：
 
 ```toml
 [dependencies]
-arc-gpui = { version = "0.1", default-features = false }
+arc-gpui = { version = "0.2.0", default-features = false }
 ```
 
 ### 环境要求
@@ -162,6 +189,7 @@ pub fn init_arc(cx: &mut App) {
     install_overlay_layer(cx);
 }
 ```
+
 
 ### 2. 组合使用 Arc UI 组件（`Switch`、`DateRangePicker`、`RulerSlider`、`TagInput`）
 
@@ -325,6 +353,7 @@ pub fn sample_card_motion(is_open: bool, window: &mut Window, cx: &mut App) -> (
 | `signature-pad` | `SignaturePad`, `InkStroke` | `inputs/signature_pad.rs` | 速度感应可变宽度墨迹、画布外松手捕获、撤销/重做笔迹动态重绘、笔触颜色/粗细切换及 `signature_to_svg` 导出 |
 | `billing-toggle` | `BillingToggle`, `BillingCycle` | `inputs/billing_toggle.rs` | 月付/年付切换器，带折扣徽章弹簧弹出与价格数字滚动 |
 | `rich-text-editor` | `RichTextEditor` | `inputs/rich_text_editor.rs` | 格式化工具栏、`/` 斜杠命令菜单、Markdown 与 HTML 双向序列化及安全链接规范化 |
+
 
 ### 3. 浮层与模态框类（`crates/arc-ui/src/overlay/`）— 9 个组件
 

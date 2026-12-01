@@ -3,7 +3,9 @@
 
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing};
 use arc_ui::{Button, ButtonSize, ButtonVariant, EmptyState};
-use gpui_kit::{Context, IntoElement, ParentElement, Render, Styled, Window, assets::IconName, div, px};
+use gpui_kit::{
+    Context, IntoElement, ParentElement, Render, Styled, Window, assets::IconName, div, px,
+};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage};
 
@@ -159,8 +161,7 @@ impl Render for EmptyStateStory {
             ),
         ];
 
-        let (title_zh, title_en, desc_zh, desc_en, icon_name) =
-            states[self.mode % states.len()];
+        let (title_zh, title_en, desc_zh, desc_en, icon_name) = states[self.mode % states.len()];
 
         let mut switcher = div()
             .flex()
@@ -199,7 +200,11 @@ impl Render for EmptyStateStory {
         .action(move |_, _| {
             let e = entity_reset.clone();
             Button::new("empty-next-state")
-                .label(if is_zh { "切换下一个空态" } else { "Next state" })
+                .label(if is_zh {
+                    "切换下一个空态"
+                } else {
+                    "Next state"
+                })
                 .variant(ButtonVariant::Secondary)
                 .size(ButtonSize::Sm)
                 .on_click(move |_, _, cx| {
@@ -237,7 +242,11 @@ impl Render for EmptyStateStory {
                     .child(
                         EmptyState::new(
                             "empty-state-minimal",
-                            if is_zh { "暂无运行日志" } else { "No activity logs" },
+                            if is_zh {
+                                "暂无运行日志"
+                            } else {
+                                "No activity logs"
+                            },
                             if is_zh {
                                 "当工作流开始执行后，实时日志会显示在此处。"
                             } else {

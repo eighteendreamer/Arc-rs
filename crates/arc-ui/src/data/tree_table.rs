@@ -379,14 +379,7 @@ fn paint_sort_arrow(cx: f32, cy: f32, angle_deg: f32, color: Hsla, window: &mut 
     }
 }
 
-fn paint_tri_checkbox(
-    cx: f32,
-    cy: f32,
-    checked: bool,
-    mixed: bool,
-    fg: Hsla,
-    window: &mut Window,
-) {
+fn paint_tri_checkbox(cx: f32, cy: f32, checked: bool, mixed: bool, fg: Hsla, window: &mut Window) {
     if !checked && !mixed {
         return;
     }
@@ -578,7 +571,16 @@ impl RenderOnce for TreeTable {
         let sel_controlled = self.selected_override.is_some();
         let sort_controlled = self.sort_override.is_some();
 
-        let (expanded_set, raw_selected, active_sort, focused_id, hovered_id, opened_parent, opened_elapsed, focus_handle) = {
+        let (
+            expanded_set,
+            raw_selected,
+            active_sort,
+            focused_id,
+            hovered_id,
+            opened_parent,
+            opened_elapsed,
+            focus_handle,
+        ) = {
             let mut st = state_cell.borrow_mut();
             if let Some(ref ov) = self.expanded_override {
                 st.expanded = ov.iter().cloned().collect();
@@ -705,12 +707,10 @@ impl RenderOnce for TreeTable {
         }
 
         for col in &self.columns {
-            let is_sorted = active_sort
-                .as_ref()
-                .is_some_and(|s| s.column_id == col.id);
-            let is_desc = active_sort
-                .as_ref()
-                .is_some_and(|s| s.column_id == col.id && s.direction == TreeTableSortDir::Descending);
+            let is_sorted = active_sort.as_ref().is_some_and(|s| s.column_id == col.id);
+            let is_desc = active_sort.as_ref().is_some_and(|s| {
+                s.column_id == col.id && s.direction == TreeTableSortDir::Descending
+            });
             let arrow_angle = if reduced {
                 if is_desc { 180.0 } else { 0.0 }
             } else {
@@ -759,50 +759,49 @@ impl RenderOnce for TreeTable {
                 } else {
                     colors.text_muted.opacity(0.4)
                 };
-                cell
-                    .id(ElementId::NamedChild(
-                        self.id.clone().into(),
-                        SharedString::from(format!("tt-col-{}", col.id)),
-                    ))
-                    .cursor_pointer()
-                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                        let next = {
-                            let cur = st_sort.borrow().sort.clone();
-                            match cur {
-                                Some(ref s) if s.column_id == col_id => match s.direction {
-                                    TreeTableSortDir::Ascending => {
-                                        Some(TreeTableSort::descending(col_id.clone()))
-                                    }
-                                    TreeTableSortDir::Descending => None,
-                                },
-                                _ => Some(TreeTableSort::ascending(col_id.clone())),
-                            }
-                        };
-                        if !sort_controlled {
-                            st_sort.borrow_mut().sort = next.clone();
+                cell.id(ElementId::NamedChild(
+                    self.id.clone().into(),
+                    SharedString::from(format!("tt-col-{}", col.id)),
+                ))
+                .cursor_pointer()
+                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    let next = {
+                        let cur = st_sort.borrow().sort.clone();
+                        match cur {
+                            Some(ref s) if s.column_id == col_id => match s.direction {
+                                TreeTableSortDir::Ascending => {
+                                    Some(TreeTableSort::descending(col_id.clone()))
+                                }
+                                TreeTableSortDir::Descending => None,
+                            },
+                            _ => Some(TreeTableSort::ascending(col_id.clone())),
                         }
-                        if let Some(ref cb) = cb_sort {
-                            cb(&next, window, cx);
-                        }
-                        window.refresh();
-                    })
-                    .child(col.header.clone())
-                    .child(
-                        div().w(px(14.0)).h(px(14.0)).flex_none().child(
-                            canvas(
-                                |_, _, _| {},
-                                move |bounds, _, window, _| {
-                                    let cx_p = f32::from(bounds.origin.x)
-                                        + f32::from(bounds.size.width) * 0.5;
-                                    let cy_p = f32::from(bounds.origin.y)
-                                        + f32::from(bounds.size.height) * 0.5;
-                                    paint_sort_arrow(cx_p, cy_p, arrow_angle, arrow_col, window);
-                                },
-                            )
-                            .size_full(),
-                        ),
-                    )
-                    .into_any_element()
+                    };
+                    if !sort_controlled {
+                        st_sort.borrow_mut().sort = next.clone();
+                    }
+                    if let Some(ref cb) = cb_sort {
+                        cb(&next, window, cx);
+                    }
+                    window.refresh();
+                })
+                .child(col.header.clone())
+                .child(
+                    div().w(px(14.0)).h(px(14.0)).flex_none().child(
+                        canvas(
+                            |_, _, _| {},
+                            move |bounds, _, window, _| {
+                                let cx_p =
+                                    f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
+                                let cy_p = f32::from(bounds.origin.y)
+                                    + f32::from(bounds.size.height) * 0.5;
+                                paint_sort_arrow(cx_p, cy_p, arrow_angle, arrow_col, window);
+                            },
+                        )
+                        .size_full(),
+                    ),
+                )
+                .into_any_element()
             } else {
                 cell.child(col.header.clone()).into_any_element()
             };
@@ -974,7 +973,8 @@ impl RenderOnce for TreeTable {
                                     }
                                     normalize_tree_table_selection(&rows_chk, &cur).0
                                 };
-                                let next_vec: Vec<SharedString> = next_set.iter().cloned().collect();
+                                let next_vec: Vec<SharedString> =
+                                    next_set.iter().cloned().collect();
                                 if !sel_controlled {
                                     st_chk.borrow_mut().selected = next_set;
                                 }
@@ -1000,7 +1000,11 @@ impl RenderOnce for TreeTable {
                                                 let cy_p = f32::from(bounds.origin.y)
                                                     + f32::from(bounds.size.height) * 0.5;
                                                 paint_tri_checkbox(
-                                                    cx_p, cy_p, is_selected, is_mixed, fg_on_acc,
+                                                    cx_p,
+                                                    cy_p,
+                                                    is_selected,
+                                                    is_mixed,
+                                                    fg_on_acc,
                                                     window,
                                                 );
                                             },
@@ -1077,7 +1081,13 @@ impl RenderOnce for TreeTable {
                                                 + f32::from(bounds.size.width) * 0.5;
                                             let cy_p = f32::from(bounds.origin.y)
                                                 + f32::from(bounds.size.height) * 0.5;
-                                            paint_chevron(cx_p, cy_p, chevron_angle, chev_col, window);
+                                            paint_chevron(
+                                                cx_p,
+                                                cy_p,
+                                                chevron_angle,
+                                                chev_col,
+                                                window,
+                                            );
                                         },
                                     )
                                     .size_full(),
@@ -1087,16 +1097,14 @@ impl RenderOnce for TreeTable {
                             div().w(px(22.0)).mr(px(4.0)).flex_none().into_any_element()
                         };
 
-                        cell = cell
-                            .child(tree_prefix.child(chevron_box))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w(px(0.0))
-                                    .truncate()
-                                    .when(item.expandable, |el| el.font_medium())
-                                    .child(text),
-                            );
+                        cell = cell.child(tree_prefix.child(chevron_box)).child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .truncate()
+                                .when(item.expandable, |el| el.font_medium())
+                                .child(text),
+                        );
                     } else {
                         cell = cell.child(div().truncate().child(text));
                     }

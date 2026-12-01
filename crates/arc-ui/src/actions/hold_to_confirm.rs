@@ -29,21 +29,13 @@ use arc_motion::{
     BlurFallback, CubicBezier, PathPoint, PolylinePath, TransformOrigin, arc_spring,
     arc_spring_with_options, is_reduced_motion, motion_now, scaled_bounds, spring::SpringOptions,
 };
-use arc_tokens::{
-    ActiveArcTheme as _, ControlHeights, Radii, Spacing, Typography, oklab_mix,
-};
+use arc_tokens::{ActiveArcTheme as _, ControlHeights, Radii, Spacing, Typography, oklab_mix};
 use gpui_kit::{
     App, BorderStyle, Bounds, Corners, Edges, ElementId, FocusHandle, Hsla, IntoElement,
     KeyDownEvent, KeyUpEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     ParentElement, PathBuilder, Pixels, RenderOnce, Role, SharedString, Styled,
-    TestSupportExt as _, Window,
-    assets::IconName,
-    base::StyledExt as _,
-    canvas,
-    component::Icon,
-    div, point,
-    prelude::*,
-    px, quad,
+    TestSupportExt as _, Window, assets::IconName, base::StyledExt as _, canvas, component::Icon,
+    div, point, prelude::*, px, quad,
 };
 
 type HoldConfirmHandler = Rc<dyn Fn(&(), &mut Window, &mut App)>;
@@ -145,11 +137,19 @@ pub fn hold_check_draw_sample(elapsed: f64, reduced: bool) -> (f32, f32) {
     }
     let op = (delayed / 0.05).clamp(0.0, 1.0) as f32;
     let t = (delayed / 0.32).clamp(0.0, 1.0) as f32;
-    let len = CubicBezier::new(0.16, 1.0, 0.3, 1.0).sample(t).clamp(0.0, 1.0);
+    let len = CubicBezier::new(0.16, 1.0, 0.3, 1.0)
+        .sample(t)
+        .clamp(0.0, 1.0);
     (len, op)
 }
 
-fn paint_drawn_check(rect: Bounds<Pixels>, progress: f32, opacity: f32, color: Hsla, window: &mut Window) {
+fn paint_drawn_check(
+    rect: Bounds<Pixels>,
+    progress: f32,
+    opacity: f32,
+    color: Hsla,
+    window: &mut Window,
+) {
     if progress <= 0.001 || opacity <= 0.01 {
         return;
     }
@@ -261,10 +261,7 @@ impl HoldToConfirm {
         self
     }
 
-    pub fn on_confirm(
-        mut self,
-        handler: impl Fn(&(), &mut Window, &mut App) + 'static,
-    ) -> Self {
+    pub fn on_confirm(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
         self.on_confirm = Some(Rc::new(handler));
         self
     }
@@ -642,13 +639,14 @@ impl RenderOnce for HoldToConfirm {
                         if st_move.read(cx).holding_source != Some(HoldSource::Pointer) {
                             return;
                         }
-                        let out_of_slack = st_move.read(cx).button_bounds.borrow().is_some_and(|b| {
-                            let slack = px(HOLD_TO_CONFIRM_POINTER_SLACK_PX);
-                            event.position.x < b.origin.x - slack
-                                || event.position.x > b.origin.x + b.size.width + slack
-                                || event.position.y < b.origin.y - slack
-                                || event.position.y > b.origin.y + b.size.height + slack
-                        });
+                        let out_of_slack =
+                            st_move.read(cx).button_bounds.borrow().is_some_and(|b| {
+                                let slack = px(HOLD_TO_CONFIRM_POINTER_SLACK_PX);
+                                event.position.x < b.origin.x - slack
+                                    || event.position.x > b.origin.x + b.size.width + slack
+                                    || event.position.y < b.origin.y - slack
+                                    || event.position.y > b.origin.y + b.size.height + slack
+                            });
                         if out_of_slack {
                             let cur_p = st_move.read(cx).rewind_progress;
                             st_move.update(cx, |s, _| {
@@ -690,10 +688,7 @@ impl RenderOnce for HoldToConfirm {
         // from left to right and flips text color right at the boundary.
         let fill_clip_w = (btn_w * progress.clamp(0.0, 1.0)).max(0.0);
         let fill_layer = div()
-            .id(ElementId::NamedChild(
-                self.id.clone().into(),
-                "fill".into(),
-            ))
+            .id(ElementId::NamedChild(self.id.clone().into(), "fill".into()))
             .test_support()
             .absolute()
             .top_0()
@@ -740,29 +735,26 @@ impl RenderOnce for HoldToConfirm {
                 int_hover.update(cx, |s, _| s.hovered = *hovered);
                 window.refresh();
             })
-            .on_mouse_down(
-                MouseButton::Left,
-                move |_: &MouseDownEvent, window, cx| {
-                    if disabled || done {
-                        return;
-                    }
-                    window.focus(&focus_for_down, cx);
-                    if int_down.read(cx).holding_source.is_some() {
-                        return;
-                    }
-                    let t_now = motion_now(cx);
-                    let cur_p = int_down.read(cx).rewind_progress.clamp(0.0, 1.0);
-                    int_down.update(cx, |s, _| {
-                        s.holding_source = Some(HoldSource::Pointer);
-                        s.hold_started_at_secs = t_now;
-                        s.hold_start_progress = cur_p;
-                    });
-                    if let Some(cb) = &on_hold_down {
-                        cb(&true, window, cx);
-                    }
-                    window.refresh();
-                },
-            )
+            .on_mouse_down(MouseButton::Left, move |_: &MouseDownEvent, window, cx| {
+                if disabled || done {
+                    return;
+                }
+                window.focus(&focus_for_down, cx);
+                if int_down.read(cx).holding_source.is_some() {
+                    return;
+                }
+                let t_now = motion_now(cx);
+                let cur_p = int_down.read(cx).rewind_progress.clamp(0.0, 1.0);
+                int_down.update(cx, |s, _| {
+                    s.holding_source = Some(HoldSource::Pointer);
+                    s.hold_started_at_secs = t_now;
+                    s.hold_start_progress = cur_p;
+                });
+                if let Some(cb) = &on_hold_down {
+                    cb(&true, window, cx);
+                }
+                window.refresh();
+            })
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 if disabled || done {
                     return;
@@ -847,12 +839,12 @@ mod tests {
     async fn hold_to_confirm_completes_after_duration_and_rewinds_on_early_release(
         cx: &mut gpui_kit::TestAppContext,
     ) {
+        use arc_tokens::{Accent, ThemeMode, install_arc_theme};
+        use gpui_kit::{Context, Render, Window, test::TestWindowExt as _};
         use std::sync::{
             Arc,
             atomic::{AtomicUsize, Ordering},
         };
-        use arc_tokens::{Accent, ThemeMode, install_arc_theme};
-        use gpui_kit::{Context, Render, Window, test::TestWindowExt as _};
 
         cx.update(|cx| {
             gpui_kit::init(cx);
@@ -864,7 +856,11 @@ mod tests {
         }
 
         impl Render for Host {
-            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+            fn render(
+                &mut self,
+                _window: &mut Window,
+                _cx: &mut Context<Self>,
+            ) -> impl IntoElement {
                 let count = self.confirm_count.clone();
                 div().p(px(20.0)).child(
                     HoldToConfirm::new("test-hold-btn", "Hold to delete")

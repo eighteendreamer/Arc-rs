@@ -476,92 +476,99 @@ impl RenderOnce for Streamgraph {
         }
 
         let mut animating = false;
-        let (hidden_list, hover_index, active_key, swell_val, presence_vals, cursor_x_val, plot_w, shapes_map) =
-            state.update(cx, |st, _| {
-                let dt = st
-                    .last_frame_secs
-                    .map(|prev| (now - prev).clamp(0.0, 0.05) as f32)
-                    .unwrap_or(0.016);
-                st.last_frame_secs = Some(now);
+        let (
+            hidden_list,
+            hover_index,
+            active_key,
+            swell_val,
+            presence_vals,
+            cursor_x_val,
+            plot_w,
+            shapes_map,
+        ) = state.update(cx, |st, _| {
+            let dt = st
+                .last_frame_secs
+                .map(|prev| (now - prev).clamp(0.0, 0.05) as f32)
+                .unwrap_or(0.016);
+            st.last_frame_secs = Some(now);
 
-                if st.last_signature != sig {
-                    st.last_signature = sig.clone();
-                    st.hover_index = None;
-                    st.hover_key = None;
-                    let mut next_shapes = HashMap::new();
-                    for s in &self.series {
-                        let raw: Vec<f64> = self
-                            .data
-                            .iter()
-                            .map(|d| d.values.get(&s.key).copied().unwrap_or(0.0))
-                            .collect();
-                        next_shapes.insert(s.key.clone(), streamgraph_resample(&raw));
-                    }
-                    st.cached_shapes = next_shapes;
+            if st.last_signature != sig {
+                st.last_signature = sig.clone();
+                st.hover_index = None;
+                st.hover_key = None;
+                let mut next_shapes = HashMap::new();
+                for s in &self.series {
+                    let raw: Vec<f64> = self
+                        .data
+                        .iter()
+                        .map(|d| d.values.get(&s.key).copied().unwrap_or(0.0))
+                        .collect();
+                    next_shapes.insert(s.key.clone(), streamgraph_resample(&raw));
                 }
+                st.cached_shapes = next_shapes;
+            }
 
-                // Swell entrance
-                if empty || reduced {
-                    st.swell.snap(1.0);
-                } else if !st.swell.is_settled_at(1.0, 0.002) {
-                    st.swell.step_to(1.0, 0.82, 0.0, dt);
+            // Swell entrance
+            if empty || reduced {
+                st.swell.snap(1.0);
+            } else if !st.swell.is_settled_at(1.0, 0.002) {
+                st.swell.step_to(1.0, 0.82, 0.0, dt);
+                animating = true;
+            }
+
+            // Presence springs for series hide/show
+            let mut pres = HashMap::new();
+            for s in &self.series {
+                let target = if st.hidden.contains(&s.key) { 0.0 } else { 1.0 };
+                let sp = st
+                    .presence
+                    .entry(s.key.clone())
+                    .or_insert_with(|| ChartSpring::new(target));
+                if reduced {
+                    sp.snap(target);
+                } else if !sp.is_settled_at(target, 0.002) {
+                    sp.step_to(target, 0.36, 0.0, dt);
                     animating = true;
                 }
+                pres.insert(s.key.clone(), sp.value.clamp(0.0, 1.0));
+            }
 
-                // Presence springs for series hide/show
-                let mut pres = HashMap::new();
-                for s in &self.series {
-                    let target = if st.hidden.contains(&s.key) { 0.0 } else { 1.0 };
-                    let sp = st
-                        .presence
-                        .entry(s.key.clone())
-                        .or_insert_with(|| ChartSpring::new(target));
-                    if reduced {
-                        sp.snap(target);
-                    } else if !sp.is_settled_at(target, 0.002) {
-                        sp.step_to(target, 0.36, 0.0, dt);
-                        animating = true;
-                    }
-                    pres.insert(s.key.clone(), sp.value.clamp(0.0, 1.0));
+            let w = st
+                .plot_bounds
+                .map(|b| f32::from(b.size.width))
+                .unwrap_or(520.0)
+                .max(120.0);
+
+            let idx = st.hover_index.filter(|_| !empty).map(|i| i.min(last));
+            if let Some(i) = idx {
+                let target_x = if last > 0 {
+                    (i as f32 / last as f32) * w
+                } else {
+                    w * 0.5
+                };
+                if reduced {
+                    st.cursor_x.snap(target_x);
+                } else if !st.cursor_x.is_settled_at(target_x, 0.25) {
+                    st.cursor_x.step_to(target_x, 0.22, 0.0, dt);
+                    animating = true;
                 }
+            }
 
-                let w = st
-                    .plot_bounds
-                    .map(|b| f32::from(b.size.width))
-                    .unwrap_or(520.0)
-                    .max(120.0);
+            let wanted = st.hover_key.clone().or_else(|| st.legend_hover.clone());
+            let active_k = wanted
+                .filter(|k| self.series.iter().any(|s| &s.key == k) && !st.hidden.contains(k));
 
-                let idx = st.hover_index.filter(|_| !empty).map(|i| i.min(last));
-                if let Some(i) = idx {
-                    let target_x = if last > 0 {
-                        (i as f32 / last as f32) * w
-                    } else {
-                        w * 0.5
-                    };
-                    if reduced {
-                        st.cursor_x.snap(target_x);
-                    } else if !st.cursor_x.is_settled_at(target_x, 0.25) {
-                        st.cursor_x.step_to(target_x, 0.22, 0.0, dt);
-                        animating = true;
-                    }
-                }
-
-                let wanted = st.hover_key.clone().or_else(|| st.legend_hover.clone());
-                let active_k = wanted.filter(|k| {
-                    self.series.iter().any(|s| &s.key == k) && !st.hidden.contains(k)
-                });
-
-                (
-                    st.hidden.clone(),
-                    idx,
-                    active_k,
-                    st.swell.value.clamp(0.0, 1.0),
-                    pres,
-                    st.cursor_x.value,
-                    w,
-                    st.cached_shapes.clone(),
-                )
-            });
+            (
+                st.hidden.clone(),
+                idx,
+                active_k,
+                st.swell.value.clamp(0.0, 1.0),
+                pres,
+                st.cursor_x.value,
+                w,
+                st.cached_shapes.clone(),
+            )
+        });
 
         if animating {
             window.request_animation_frame();
@@ -647,11 +654,7 @@ impl RenderOnce for Streamgraph {
                         .py(px(3.0))
                         .rounded(Radii::PILL)
                         .border_1()
-                        .border_color(if is_active {
-                            col
-                        } else {
-                            colors.border_subtle
-                        })
+                        .border_color(if is_active { col } else { colors.border_subtle })
                         .bg(if is_active {
                             oklab_mix(col, colors.surface, 0.14)
                         } else {
@@ -802,7 +805,7 @@ impl RenderOnce for Streamgraph {
                              hidden: &[SharedString],
                              h: f32,
                              swell: f32|
-         -> (usize, Option<SharedString>, f32) {
+              -> (usize, Option<SharedString>, f32) {
             let w = f32::from(bounds.size.width).max(1.0);
             let local_x = (pos_x - f32::from(bounds.origin.x)).clamp(0.0, w);
             let local_y = (pos_y - f32::from(bounds.origin.y)).clamp(0.0, h);
@@ -958,36 +961,39 @@ impl RenderOnce for Streamgraph {
                 }
                 window.refresh();
             })
-            .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, window, cx| {
-                if empty {
-                    return;
-                }
-                let mut changed = None;
-                let fh = state_down.read(cx).focus_handle.clone();
-                window.focus(&fh, cx);
-                state_down.update(cx, |st, _| {
-                    if let Some(bounds) = st.plot_bounds {
-                        let (idx, key, ly) = hit_test(
-                            f32::from(event.position.x),
-                            f32::from(event.position.y),
-                            bounds,
-                            &down_computed,
-                            &down_series_keys,
-                            &st.hidden,
-                            move_height,
-                            move_swell,
-                        );
-                        st.hover_index = Some(idx);
-                        st.hover_key = key.clone();
-                        st.hover_y = Some(ly);
-                        changed = Some((Some(idx), key));
+            .on_mouse_down(
+                MouseButton::Left,
+                move |event: &MouseDownEvent, window, cx| {
+                    if empty {
+                        return;
                     }
-                });
-                if let (Some(cb), Some((idx, key))) = (&down_on_active, changed) {
-                    cb(idx, key, window, cx);
-                }
-                window.refresh();
-            })
+                    let mut changed = None;
+                    let fh = state_down.read(cx).focus_handle.clone();
+                    window.focus(&fh, cx);
+                    state_down.update(cx, |st, _| {
+                        if let Some(bounds) = st.plot_bounds {
+                            let (idx, key, ly) = hit_test(
+                                f32::from(event.position.x),
+                                f32::from(event.position.y),
+                                bounds,
+                                &down_computed,
+                                &down_series_keys,
+                                &st.hidden,
+                                move_height,
+                                move_swell,
+                            );
+                            st.hover_index = Some(idx);
+                            st.hover_key = key.clone();
+                            st.hover_y = Some(ly);
+                            changed = Some((Some(idx), key));
+                        }
+                    });
+                    if let (Some(cb), Some((idx, key))) = (&down_on_active, changed) {
+                        cb(idx, key, window, cx);
+                    }
+                    window.refresh();
+                },
+            )
             .on_hover(move |hovered, window, cx| {
                 if !*hovered {
                     state_hover.update(cx, |st, _| {
@@ -1132,32 +1138,33 @@ impl RenderOnce for Streamgraph {
 
         // X axis ticks
         let picks = streamgraph_axis_picks(&self.data, plot_w);
-        let axis_row = div()
-            .relative()
-            .w_full()
-            .h(px(20.0))
-            .children(picks.into_iter().filter_map(|idx| {
-                let d = self.data.get(idx)?;
-                let text = d.axis_label.clone()?;
-                let share = if last > 0 {
-                    idx as f32 / last as f32
-                } else {
-                    0.5
-                };
-                let left = (share * plot_w - 28.0).clamp(0.0, (plot_w - 56.0).max(0.0));
-                Some(
-                    div()
-                        .absolute()
-                        .left(px(left))
-                        .top(px(2.0))
-                        .w(px(56.0))
-                        .flex()
-                        .justify_center()
-                        .text_size(Typography::TEXT_XS)
-                        .text_color(colors.text_muted)
-                        .child(text),
-                )
-            }));
+        let axis_row =
+            div()
+                .relative()
+                .w_full()
+                .h(px(20.0))
+                .children(picks.into_iter().filter_map(|idx| {
+                    let d = self.data.get(idx)?;
+                    let text = d.axis_label.clone()?;
+                    let share = if last > 0 {
+                        idx as f32 / last as f32
+                    } else {
+                        0.5
+                    };
+                    let left = (share * plot_w - 28.0).clamp(0.0, (plot_w - 56.0).max(0.0));
+                    Some(
+                        div()
+                            .absolute()
+                            .left(px(left))
+                            .top(px(2.0))
+                            .w(px(56.0))
+                            .flex()
+                            .justify_center()
+                            .text_size(Typography::TEXT_XS)
+                            .text_color(colors.text_muted)
+                            .child(text),
+                    )
+                }));
 
         div()
             .id(self.id)
@@ -1210,7 +1217,11 @@ mod tests {
         assert_eq!(resampled.len(), SAMPLES);
         assert!((resampled[0] - 10.0).abs() < 1e-6);
         assert!((resampled[SAMPLES - 1] - 60.0).abs() < 1e-6);
-        assert!(resampled.iter().all(|&v| v >= 10.0 - 1e-6 && v <= 60.0 + 1e-6));
+        assert!(
+            resampled
+                .iter()
+                .all(|&v| (10.0 - 1e-6..=60.0 + 1e-6).contains(&v))
+        );
 
         let l1 = streamgraph_resample(&[10.0, 20.0, 30.0]);
         let l2 = streamgraph_resample(&[5.0, 15.0, 10.0]);

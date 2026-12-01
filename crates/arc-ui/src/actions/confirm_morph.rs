@@ -29,18 +29,12 @@ use arc_motion::{
     CubicBezier, PathPoint, PolylinePath, arc_spring, arc_spring_with_options, is_reduced_motion,
     motion_now, spring::SpringOptions,
 };
-use arc_tokens::{
-    ActiveArcTheme as _, ControlHeights, Radii, Shadows, Typography, oklab_mix,
-};
+use arc_tokens::{ActiveArcTheme as _, ControlHeights, Radii, Shadows, Typography, oklab_mix};
 use gpui_kit::{
-    AnyElement, App, Bounds, ContentMask, Corners, Edges, ElementId, FocusHandle,
-    IntoElement, KeyDownEvent, KeyUpEvent, MouseButton,
-    ParentElement, PathBuilder, RenderOnce, Role, SharedString, Styled, Window,
-    assets::IconName,
-    base::StyledExt as _,
-    canvas, div, point,
-    prelude::*,
-    px, quad, svg,
+    AnyElement, App, Bounds, ContentMask, Corners, Edges, ElementId, FocusHandle, IntoElement,
+    KeyDownEvent, KeyUpEvent, MouseButton, ParentElement, PathBuilder, RenderOnce, Role,
+    SharedString, Styled, Window, assets::IconName, base::StyledExt as _, canvas, div, point,
+    prelude::*, px, quad, svg,
 };
 
 type SimpleCallback = Rc<dyn Fn(&(), &mut Window, &mut App)>;
@@ -91,10 +85,7 @@ enum FaceKey {
 /// Computes the countdown ring progress (`0.0..=1.0`, draining from `1.0 -> 0.0`) and the displayed
 /// tabular integer seconds (`1..=total_seconds`).
 #[inline]
-pub fn confirm_morph_countdown_metrics(
-    elapsed_secs: f64,
-    total_seconds: u32,
-) -> (f32, u32, bool) {
+pub fn confirm_morph_countdown_metrics(elapsed_secs: f64, total_seconds: u32) -> (f32, u32, bool) {
     let total = (total_seconds.max(1)) as f64;
     let remaining_ratio = (1.0 - elapsed_secs.max(0.0) / total).clamp(0.0, 1.0);
     let secs = (remaining_ratio * total).ceil().max(1.0) as u32;
@@ -408,19 +399,25 @@ impl ConfirmMorph {
 
 fn estimate_face_width(
     face_key: FaceKey,
-    label: &str,
-    has_icon: bool,
+    component: &ConfirmMorph,
     prompt: &str,
-    cancel_label: &str,
-    confirm_label: &str,
     countdown_label: &str,
     pending_label: &str,
-    done_label: &str,
-    has_undo: bool,
-    undo_label: &str,
-    error_label: &str,
-    retry_label: &str,
 ) -> f32 {
+    let ConfirmMorph {
+        label,
+        icon,
+        cancel_label,
+        confirm_label,
+        done_label,
+        on_undo,
+        undo_label,
+        error_label,
+        retry_label,
+        ..
+    } = component;
+    let has_icon = icon.is_some();
+    let has_undo = on_undo.is_some();
     let text_w = |s: &str| -> f32 {
         s.chars()
             .map(|c| if c.is_ascii() { 7.8 } else { 14.0 })
@@ -490,9 +487,7 @@ impl RenderOnce for ConfirmMorph {
         // Sync controlled prop changes
         let prev_state = state_cell.borrow().last_state;
         if current_state != prev_state {
-            state_cell
-                .borrow_mut()
-                .transition_to(current_state, now);
+            state_cell.borrow_mut().transition_to(current_state, now);
         }
 
         // Check active timers: countdown completion, hold completion, simulated pending, and auto-return timeouts
@@ -511,8 +506,10 @@ impl RenderOnce for ConfirmMorph {
             {
                 let hold_dur_secs = (self.hold_duration_ms as f64 / 1000.0).max(0.1);
                 let elapsed = (now - st.hold_started_at).max(0.0);
-                let remaining_span = ((1.0 - st.hold_start_progress) as f64 * hold_dur_secs).max(1e-4);
-                let p = (st.hold_start_progress + (elapsed / remaining_span) as f32).clamp(0.0, 1.0);
+                let remaining_span =
+                    ((1.0 - st.hold_start_progress) as f64 * hold_dur_secs).max(1e-4);
+                let p =
+                    (st.hold_start_progress + (elapsed / remaining_span) as f32).clamp(0.0, 1.0);
                 st.hold_rewind_progress = p;
                 if p >= 1.0 - 1e-4 {
                     st.holding = false;
@@ -578,41 +575,42 @@ impl RenderOnce for ConfirmMorph {
             // 3. Simulated async pending completion
             if current_state == ConfirmMorphState::Pending {
                 window.request_animation_frame();
-                if let Some(until) = st.auto_pending_until {
-                    if now >= until {
-                        st.auto_pending_until = None;
-                        if st.working_undo {
-                            let next = ConfirmMorphState::Idle;
-                            st.transition_to(next, now);
-                            current_state = next;
-                            notify_state = Some(next);
-                            fire_undo = true;
-                        } else if self.simulate_error {
-                            let next = ConfirmMorphState::Error;
-                            st.transition_to(next, now);
-                            current_state = next;
-                            notify_state = Some(next);
-                        } else {
-                            let next = ConfirmMorphState::Done;
-                            st.transition_to(next, now);
-                            current_state = next;
-                            notify_state = Some(next);
-                            fire_confirm = true;
-                        }
+                if let Some(until) = st.auto_pending_until
+                    && now >= until
+                {
+                    st.auto_pending_until = None;
+                    if st.working_undo {
+                        let next = ConfirmMorphState::Idle;
+                        st.transition_to(next, now);
+                        current_state = next;
+                        notify_state = Some(next);
+                        fire_undo = true;
+                    } else if self.simulate_error {
+                        let next = ConfirmMorphState::Error;
+                        st.transition_to(next, now);
+                        current_state = next;
+                        notify_state = Some(next);
+                    } else {
+                        let next = ConfirmMorphState::Done;
+                        st.transition_to(next, now);
+                        current_state = next;
+                        notify_state = Some(next);
+                        fire_confirm = true;
                     }
                 }
             }
 
             // 4. Inactivity timeout (pauses while hovered)
-            let timeout_ms = if current_state == ConfirmMorphState::Confirming && !st.counting && !st.holding {
-                self.confirm_timeout_ms
-            } else if current_state == ConfirmMorphState::Done
-                || current_state == ConfirmMorphState::Error
-            {
-                self.result_timeout_ms
-            } else {
-                0
-            };
+            let timeout_ms =
+                if current_state == ConfirmMorphState::Confirming && !st.counting && !st.holding {
+                    self.confirm_timeout_ms
+                } else if current_state == ConfirmMorphState::Done
+                    || current_state == ConfirmMorphState::Error
+                {
+                    self.result_timeout_ms
+                } else {
+                    0
+                };
 
             if timeout_ms > 0 && !st.hovered {
                 let timeout_secs = timeout_ms as f64 / 1000.0;
@@ -631,33 +629,27 @@ impl RenderOnce for ConfirmMorph {
             }
         }
 
-        if fire_confirm {
-            if let Some(cb) = self.on_confirm.clone() {
-                window.defer(cx, move |window, cx| {
-                    cb(&(), window, cx);
-                });
-            }
+        if fire_confirm && let Some(cb) = self.on_confirm.clone() {
+            window.defer(cx, move |window, cx| {
+                cb(&(), window, cx);
+            });
         }
-        if fire_undo {
-            if let Some(cb) = self.on_undo.clone() {
-                window.defer(cx, move |window, cx| {
-                    cb(&(), window, cx);
-                });
-            }
+        if fire_undo && let Some(cb) = self.on_undo.clone() {
+            window.defer(cx, move |window, cx| {
+                cb(&(), window, cx);
+            });
         }
-        if fire_cancel {
-            if let Some(cb) = self.on_cancel.clone() {
-                window.defer(cx, move |window, cx| {
-                    cb(&(), window, cx);
-                });
-            }
+        if fire_cancel && let Some(cb) = self.on_cancel.clone() {
+            window.defer(cx, move |window, cx| {
+                cb(&(), window, cx);
+            });
         }
-        if let Some(next_st) = notify_state {
-            if let Some(cb) = self.on_state_change.clone() {
-                window.defer(cx, move |window, cx| {
-                    cb(&next_st, window, cx);
-                });
-            }
+        if let Some(next_st) = notify_state
+            && let Some(cb) = self.on_state_change.clone()
+        {
+            window.defer(cx, move |window, cx| {
+                cb(&next_st, window, cx);
+            });
         }
 
         let shown_prompt = self
@@ -710,18 +702,10 @@ impl RenderOnce for ConfirmMorph {
 
         let fallback_w = estimate_face_width(
             face_key,
-            self.label.as_ref(),
-            self.icon.is_some(),
+            &self,
             shown_prompt.as_ref(),
-            self.cancel_label.as_ref(),
-            self.confirm_label.as_ref(),
             shown_countdown.as_ref(),
             active_pending_text.as_ref(),
-            self.done_label.as_ref(),
-            self.on_undo.is_some(),
-            self.undo_label.as_ref(),
-            self.error_label.as_ref(),
-            self.retry_label.as_ref(),
         );
 
         let (target_w, is_growing) = {
@@ -1071,15 +1055,13 @@ impl RenderOnce for ConfirmMorph {
                                     }
                                 }
                             }
-                            if fire_now {
-                                if let Some(cb) = &ans_confirm_cb {
-                                    cb(&(), window, cx);
-                                }
+                            if fire_now && let Some(cb) = &ans_confirm_cb {
+                                cb(&(), window, cx);
                             }
-                            if let Some(nst) = next_notify {
-                                if let Some(cb) = &ans_state_cb {
-                                    cb(&nst, window, cx);
-                                }
+                            if let Some(nst) = next_notify
+                                && let Some(cb) = &ans_state_cb
+                            {
+                                cb(&nst, window, cx);
                             }
                             window.refresh();
                         })
@@ -1140,10 +1122,10 @@ impl RenderOnce for ConfirmMorph {
                                 canvas(
                                     |_, _, _| {},
                                     move |bounds, _, window, _| {
-                                        let cx_pt =
-                                            f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
-                                        let cy_pt =
-                                            f32::from(bounds.origin.y) + f32::from(bounds.size.height) * 0.5;
+                                        let cx_pt = f32::from(bounds.origin.x)
+                                            + f32::from(bounds.size.width) * 0.5;
+                                        let cy_pt = f32::from(bounds.origin.y)
+                                            + f32::from(bounds.size.height) * 0.5;
                                         let r = 6.25_f32;
                                         let steps = 28;
                                         let mut track_pb = PathBuilder::stroke(px(1.75));
@@ -1169,8 +1151,8 @@ impl RenderOnce for ConfirmMorph {
                                                 ((steps as f32 * ring_progress).ceil() as usize)
                                                     .max(1);
                                             for i in 0..=active_steps {
-                                                let frac = (i as f32 / steps as f32)
-                                                    .min(ring_progress);
+                                                let frac =
+                                                    (i as f32 / steps as f32).min(ring_progress);
                                                 let a = -std::f32::consts::FRAC_PI_2 + frac * TAU;
                                                 let pt = point(
                                                     px(cx_pt + r * a.cos()),
@@ -1269,13 +1251,14 @@ impl RenderOnce for ConfirmMorph {
                             move |bounds, _, window, _| {
                                 let cx_pt =
                                     f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
-                                let cy_pt =
-                                    f32::from(bounds.origin.y) + f32::from(bounds.size.height) * 0.5;
+                                let cy_pt = f32::from(bounds.origin.y)
+                                    + f32::from(bounds.size.height) * 0.5;
                                 let r = 6.2_f32;
                                 let mut pb = PathBuilder::stroke(px(1.75));
                                 let arc_steps = 18;
                                 for i in 0..=arc_steps {
-                                    let a = spin_angle + (i as f32 / arc_steps as f32) * (TAU * 0.72);
+                                    let a =
+                                        spin_angle + (i as f32 / arc_steps as f32) * (TAU * 0.72);
                                     let pt =
                                         point(px(cx_pt + r * a.cos()), px(cy_pt + r * a.sin()));
                                     if i == 0 {
@@ -1427,10 +1410,8 @@ impl RenderOnce for ConfirmMorph {
                                             next
                                         }
                                     };
-                                    if fire_now {
-                                        if let Some(cb) = &undo_cb {
-                                            cb(&(), window, cx);
-                                        }
+                                    if fire_now && let Some(cb) = &undo_cb {
+                                        cb(&(), window, cx);
                                     }
                                     if let Some(cb) = &undo_st_cb {
                                         cb(&next_notify, window, cx);
@@ -1516,10 +1497,8 @@ impl RenderOnce for ConfirmMorph {
                                         next
                                     }
                                 };
-                                if fire_now {
-                                    if let Some(cb) = &retry_confirm_cb {
-                                        cb(&(), window, cx);
-                                    }
+                                if fire_now && let Some(cb) = &retry_confirm_cb {
+                                    cb(&(), window, cx);
                                 }
                                 if let Some(cb) = &retry_state_cb {
                                     cb(&next_notify, window, cx);
@@ -1634,8 +1613,7 @@ impl RenderOnce for ConfirmMorph {
                             if !is_controlled {
                                 st.transition_to(ConfirmMorphState::Idle, now_t);
                             }
-                        } else if cur == ConfirmMorphState::Done
-                            || cur == ConfirmMorphState::Error
+                        } else if cur == ConfirmMorphState::Done || cur == ConfirmMorphState::Error
                         {
                             returned_idle = true;
                             if !is_controlled {
@@ -1643,10 +1621,8 @@ impl RenderOnce for ConfirmMorph {
                             }
                         }
                     }
-                    if cancelled_question {
-                        if let Some(cb) = &key_cancel_cb {
-                            cb(&(), window, cx);
-                        }
+                    if cancelled_question && let Some(cb) = &key_cancel_cb {
+                        cb(&(), window, cx);
                     }
                     if returned_idle {
                         if let Some(cb) = &key_state_cb {

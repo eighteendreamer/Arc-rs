@@ -1,0 +1,22 @@
+[package]
+name = "arc-graph-gpu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+readme = "../../README.md"
+description = "Experimental GPU knowledge-graph renderer with instanced edges and nodes, camera uniforms and readback frames."
+keywords = ["graph", "wgpu", "visualization", "rendering"]
+categories = ["graphics", "visualization"]
+
+[dependencies]
+wgpu = "30"
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "0.4"
+# GPUI 上屏通道（RenderImage/Frame）与像素级验收共用 image 0.25。
+image = { version = "0.25", default-features = false }
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }

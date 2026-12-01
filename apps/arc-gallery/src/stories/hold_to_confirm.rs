@@ -4,9 +4,7 @@
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Spacing, Typography};
 use arc_ui::{Button, ButtonSize, ButtonVariant, HoldToConfirm, HoldToConfirmTone};
 use gpui_kit::{
-    Context, IntoElement, ParentElement, Render, Styled, Window,
-    assets::IconName,
-    div,
+    Context, IntoElement, ParentElement, Render, Styled, Window, assets::IconName, div,
     prelude::FluentBuilder as _,
 };
 
@@ -108,15 +106,13 @@ HoldToConfirm::new("purge-cache", "Hold to purge cache")
             ),
         },
     ],
-    keyboard: &[
-        KeyBindingDoc {
-            key: "Space / Enter (Hold)",
-            action: Bilingual::new(
-                "聚焦按钮后按住 `Space` 或 `Enter` 推进填充，满时长后触发确认；提前松开按键立即弹簧倒带。",
-                "Hold `Space` or `Enter` while focused to advance the fill and commit; releasing early rewinds on a spring.",
-            ),
-        },
-    ],
+    keyboard: &[KeyBindingDoc {
+        key: "Space / Enter (Hold)",
+        action: Bilingual::new(
+            "聚焦按钮后按住 `Space` 或 `Enter` 推进填充，满时长后触发确认；提前松开按键立即弹簧倒带。",
+            "Hold `Space` or `Enter` while focused to advance the fill and commit; releasing early rewinds on a spring.",
+        ),
+    }],
     accessibility: &[
         Bilingual::new(
             "声明 `Role::Button` 并随状态动态更新 `aria_label`（未完成时为 `label`，完成后为 `confirmed_label`）。",
@@ -180,9 +176,15 @@ impl Render for HoldToConfirmStory {
         let any_confirmed = danger_confirmed || accent_confirmed || neutral_confirmed;
 
         let status_text = if danger_confirmed {
-            locale.text("状态：生产集群已销毁（点击右侧重置可倒带恢复）", "Status: Production cluster destroyed (click Reset to rewind)")
+            locale.text(
+                "状态：生产集群已销毁（点击右侧重置可倒带恢复）",
+                "Status: Production cluster destroyed (click Reset to rewind)",
+            )
         } else if danger_holding {
-            locale.text("状态：正在长按…继续按住直到填充完成，松手即刻倒带取消", "Status: Holding… keep holding until full, or release to rewind")
+            locale.text(
+                "状态：正在长按…继续按住直到填充完成，松手即刻倒带取消",
+                "Status: Holding… keep holding until full, or release to rewind",
+            )
         } else {
             locale.text("提示：按住任意按钮（或聚焦后按住 Space / Enter）体验双层扫光变色与中途松手弹簧倒带", "Tip: Press and hold any button (or focus and hold Space / Enter) to see split-colour fill and spring rewind")
         };
@@ -248,7 +250,8 @@ impl Render for HoldToConfirmStory {
                     .child(
                         HoldToConfirm::new(
                             "story-hold-neutral",
-                            locale.text("长按归档工作区 (1.6s)", "Hold to archive workspace (1.6s)"),
+                            locale
+                                .text("长按归档工作区 (1.6s)", "Hold to archive workspace (1.6s)"),
                         )
                         .confirmed_label(locale.text("已归档", "Archived"))
                         .tone(HoldToConfirmTone::Neutral)

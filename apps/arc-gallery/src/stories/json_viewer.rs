@@ -3,7 +3,9 @@
 
 use arc_tokens::{ActiveArcLocale as _, Locale, Spacing};
 use arc_ui::{Badge, BadgeTone, Button, ButtonSize, ButtonVariant, JsonValue, JsonViewer};
-use gpui_kit::{Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px};
+use gpui_kit::{
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
+};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
 
@@ -235,7 +237,11 @@ impl Render for JsonViewerStory {
                             )
                             .child(
                                 Button::new("jv-q-degraded")
-                                    .label(if is_zh { "搜索 \"degraded\"" } else { "Find \"degraded\"" })
+                                    .label(if is_zh {
+                                        "搜索 \"degraded\""
+                                    } else {
+                                        "Find \"degraded\""
+                                    })
                                     .variant(if self.query.as_ref() == "degraded" {
                                         ButtonVariant::Primary
                                     } else {
@@ -251,7 +257,11 @@ impl Render for JsonViewerStory {
                             )
                             .child(
                                 Button::new("jv-q-ms")
-                                    .label(if is_zh { "搜索 \"Ms\"" } else { "Find \"Ms\"" })
+                                    .label(if is_zh {
+                                        "搜索 \"Ms\""
+                                    } else {
+                                        "Find \"Ms\""
+                                    })
                                     .variant(if self.query.as_ref() == "Ms" {
                                         ButtonVariant::Primary
                                     } else {

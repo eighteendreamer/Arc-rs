@@ -147,12 +147,14 @@ fn paint_undo_icon(cx: f32, cy: f32, color: Hsla, window: &mut Window) {
     }
 }
 
+type CardRenderer = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
 /// One card item inside [`CardStack`].
 #[derive(Clone)]
 pub struct CardStackItem {
     pub id: SharedString,
     pub label: SharedString,
-    pub render: Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>,
+    pub render: CardRenderer,
 }
 
 impl CardStackItem {
@@ -260,11 +262,7 @@ impl CardStack {
         self
     }
 
-    pub fn labels(
-        mut self,
-        left: impl Into<SharedString>,
-        right: impl Into<SharedString>,
-    ) -> Self {
+    pub fn labels(mut self, left: impl Into<SharedString>, right: impl Into<SharedString>) -> Self {
         self.left_label = left.into();
         self.right_label = right.into();
         self
@@ -373,26 +371,28 @@ impl RenderOnce for CardStack {
             let shared = shared.clone();
             let item_ids = item_ids.clone();
             let on_decide = self.on_decide.clone();
-            Rc::new(move |decision: CardDecision, window: &mut Window, cx: &mut App| {
-                let decided_id = {
-                    let mut st = shared.borrow_mut();
-                    if st.position >= item_ids.len() {
-                        return;
+            Rc::new(
+                move |decision: CardDecision, window: &mut Window, cx: &mut App| {
+                    let decided_id = {
+                        let mut st = shared.borrow_mut();
+                        if st.position >= item_ids.len() {
+                            return;
+                        }
+                        let id = item_ids[st.position].clone();
+                        st.position += 1;
+                        st.history.push((id.clone(), decision));
+                        st.dragging = false;
+                        st.drag = None;
+                        st.drag_x = 0.0;
+                        st.drag_y = 0.0;
+                        id
+                    };
+                    if let Some(cb) = &on_decide {
+                        cb(decided_id, decision, window, cx);
                     }
-                    let id = item_ids[st.position].clone();
-                    st.position += 1;
-                    st.history.push((id.clone(), decision));
-                    st.dragging = false;
-                    st.drag = None;
-                    st.drag_x = 0.0;
-                    st.drag_y = 0.0;
-                    id
-                };
-                if let Some(cb) = &on_decide {
-                    cb(decided_id, decision, window, cx);
-                }
-                window.refresh();
-            })
+                    window.refresh();
+                },
+            )
         };
 
         let undo_fn = {
@@ -551,21 +551,24 @@ impl RenderOnce for CardStack {
                     el.role(Role::Group)
                         .aria_label(format!("{}, {} of {}", item.label, idx + 1, total))
                         .cursor_grab()
-                        .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, window, cx| {
-                            window.focus(&fh, cx);
-                            let px_x = f32::from(event.position.x);
-                            let px_y = f32::from(event.position.y);
-                            let mut st = sd.borrow_mut();
-                            st.dragging = true;
-                            st.drag_x = 0.0;
-                            st.drag_y = 0.0;
-                            st.drag = Some(CardDrag {
-                                start_x: px_x,
-                                start_y: px_y,
-                                samples: vec![(Instant::now(), px_x, px_y)],
-                            });
-                            window.refresh();
-                        })
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            move |event: &MouseDownEvent, window, cx| {
+                                window.focus(&fh, cx);
+                                let px_x = f32::from(event.position.x);
+                                let px_y = f32::from(event.position.y);
+                                let mut st = sd.borrow_mut();
+                                st.dragging = true;
+                                st.drag_x = 0.0;
+                                st.drag_y = 0.0;
+                                st.drag = Some(CardDrag {
+                                    start_x: px_x,
+                                    start_y: px_y,
+                                    samples: vec![(Instant::now(), px_x, px_y)],
+                                });
+                                window.refresh();
+                            },
+                        )
                 })
                 .child(div().size_full().child(face_content));
 
@@ -752,7 +755,8 @@ impl RenderOnce for CardStack {
                     decide_key(CardDecision::Right, window, cx);
                 } else if key == "backspace"
                     || (key.eq_ignore_ascii_case("z")
-                        && (event.keystroke.modifiers.control || event.keystroke.modifiers.platform))
+                        && (event.keystroke.modifiers.control
+                            || event.keystroke.modifiers.platform))
                 {
                     undo_key(window, cx);
                 }
@@ -781,7 +785,8 @@ impl RenderOnce for CardStack {
             .bg(theme.colors.surface)
             .opacity(if has_top { 1.0 } else { 0.42 })
             .when(has_top, |el| {
-                el.cursor_pointer().hover(|s| s.bg(theme.colors.surface_muted))
+                el.cursor_pointer()
+                    .hover(|s| s.bg(theme.colors.surface_muted))
             })
             .flex()
             .items_center()
@@ -820,7 +825,8 @@ impl RenderOnce for CardStack {
             .rounded(Radii::CONTROL)
             .opacity(if can_undo { 1.0 } else { 0.42 })
             .when(can_undo, |el| {
-                el.cursor_pointer().hover(|s| s.bg(theme.colors.surface_muted))
+                el.cursor_pointer()
+                    .hover(|s| s.bg(theme.colors.surface_muted))
             })
             .flex()
             .items_center()
@@ -862,7 +868,8 @@ impl RenderOnce for CardStack {
             .bg(theme.colors.accent)
             .opacity(if has_top { 1.0 } else { 0.42 })
             .when(has_top, |el| {
-                el.cursor_pointer().hover(|s| s.bg(theme.colors.accent_strong))
+                el.cursor_pointer()
+                    .hover(|s| s.bg(theme.colors.accent_strong))
             })
             .flex()
             .items_center()

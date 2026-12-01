@@ -1,7 +1,9 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
 //! Gallery story & 15-section `uiarc.dev`-style doc page for P6 `carousel`.
 
-use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing, Typography, oklab_mix};
+use arc_tokens::{
+    ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing, Typography, oklab_mix,
+};
 use arc_ui::{Badge, BadgeTone, Button, ButtonSize, ButtonVariant, Carousel};
 use gpui_kit::{Context, IntoElement, ParentElement, Render, Styled, Window, div, px};
 
@@ -193,7 +195,11 @@ impl Render for CarouselStory {
                     .p(Spacing::S5)
                     .rounded(Radii::SURFACE)
                     .border_1()
-                    .border_color(if is_active { border_tint } else { colors.border })
+                    .border_color(if is_active {
+                        border_tint
+                    } else {
+                        colors.border
+                    })
                     .bg(bg_tint)
                     .flex()
                     .flex_col()
@@ -209,13 +215,7 @@ impl Render for CarouselStory {
                                     .text_color(tint)
                                     .child(tag),
                             )
-                            .child(
-                                div()
-                                    .w(px(10.0))
-                                    .h(px(10.0))
-                                    .rounded(Radii::PILL)
-                                    .bg(tint),
-                            ),
+                            .child(div().w(px(10.0)).h(px(10.0)).rounded(Radii::PILL).bg(tint)),
                     )
                     .child(
                         div()

@@ -268,9 +268,7 @@ impl RenderOnce for Toast {
             }
         });
 
-        if auto_timed_out
-            && let Some(cb) = self.on_open_change.clone()
-        {
+        if auto_timed_out && let Some(cb) = self.on_open_change.clone() {
             window.defer(cx, move |window, cx| {
                 cb(&false, window, cx);
             });

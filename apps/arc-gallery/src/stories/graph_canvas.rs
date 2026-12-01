@@ -1,18 +1,19 @@
-//! 本地设计（arc-graph，无 Arc registry 条目）：知识图谱画布演示与文档页（G3）。
+//! 本地设计（arc-graph，无 Arc registry 条目）：知识图谱画布演示与文档页（G4）。
 //! 方案：`docs/graph/knowledge-graph-plan.md`。
 
 use arc_graph::{Graph2D, KnowledgeGraph, NodeId};
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
-use arc_ui::Button;
+use arc_ui::{Button, InputState, SearchField};
 use gpui_kit::{
     Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, prelude::*, px,
 };
 
+use super::graph_gpu::GpuGraphPanel;
 use crate::doc_page::{Bilingual, ComponentDoc, ComponentDocPage};
 
 const GRAPH_DOC: ComponentDoc = ComponentDoc {
     id: "graph-canvas",
-    stage: "G3",
+    stage: "G4",
     registry_id: "—（本地设计 / local design）",
     name: Bilingual::new("知识图谱 Knowledge graph", "Knowledge graph"),
     description: Bilingual::new(
@@ -33,16 +34,51 @@ const GRAPH_DOC: ComponentDoc = ComponentDoc {
         "Use the flow canvas for editable node graphs; use a tree view for hierarchical data.",
     )],
     usage_intro: Bilingual::new(
-        "用 `arc_graph_core::KnowledgeGraph` 建模（节点 / 类型 / 权重），交给 `Graph2D`：布局在后台线程自动跑，交互期可发 `LayoutCommand`（重建 / 增量加点 / 固定节点）。已有坐标用 `new_static` 跳过布局。",
-        "Model data with `arc_graph_core::KnowledgeGraph` (nodes / kinds / weights) and hand it to `Graph2D`: the layout runs on a background thread and interactions issue `LayoutCommand` (rebuild / incremental / pin). Use `new_static` when positions are already known.",
+        "用 KnowledgeGraph 建模后交给 Graph2D，布局自动运行；宿主组合搜索框和类型按钮，调用 search / fly_to / set_kind_filter / expand / set_pinned。已有坐标用 new_static；无需后端、网络请求或单独服务。",
+        "Pass a KnowledgeGraph to Graph2D for automatic local layout; compose search and kind controls with search / fly_to / set_kind_filter / expand / set_pinned. Use new_static for existing positions; no backend or network service is needed.",
     ),
     usage_code: r#"let mut g = KnowledgeGraph::new();
 let person = g.add_kind("人物");
 let a = g.add_node("张三", Some(person));
 let b = g.add_node("李四", Some(person));
 g.add_edge(a, b, 1.0, Some("同事".into()))?;
-// 固定节点：worker.send(LayoutCommand::SetPinned(a, true));"#,
+let canvas = cx.new(|cx| Graph2D::new("graph", g, cx).fit_on_mount());
+// 在搜索 / 筛选按钮回调中（均为进程内 UI，无后端）：
+let hits = canvas.read(cx).search("张");
+canvas.update(cx, |view, cx| {
+    view.set_kind_filter(Some(person), cx);
+    view.fly_to(a, cx);
+    view.expand(a, cx); // 筛选时揭示一度邻居
+    view.set_pinned(a, false, cx); // 拖动后保持固定，此处解除
+});"#,
     api_props: &[
+        ApiPropDoc {
+            name: "search / fly_to / node_label",
+            ty: "query / action",
+            default: "—",
+            description: Bilingual::new(
+                "搜索可见节点并弹簧定位；node_label 供结果列表显示名称。",
+                "Search visible nodes and spring to a result; node_label provides its display name.",
+            ),
+        },
+        ApiPropDoc {
+            name: "set_kind_filter / expand",
+            ty: "action",
+            default: "None / all",
+            description: Bilingual::new(
+                "筛选类型（None 恢复全部），展开被筛选隐藏的一度邻居。",
+                "Filter by kind (None restores all) and reveal filtered one-hop neighbors.",
+            ),
+        },
+        ApiPropDoc {
+            name: "selection / set_pinned / is_pinned",
+            ty: "state / action",
+            default: "empty / graph data",
+            description: Bilingual::new(
+                "读取选择与固定状态；拖动后保持固定，可显式解除。",
+                "Read selection and pin state; dragging pins a node until explicitly released.",
+            ),
+        },
         ApiPropDoc {
             name: ".fit_on_mount()",
             ty: "builder",
@@ -83,8 +119,8 @@ g.add_edge(a, b, 1.0, Some("同事".into()))?;
         "Canvas is an Application role with a configurable name; node cards are discoverable (keyboard navigation lands in G8).",
     )],
     motion: &[Bilingual::new(
-        "布局逐帧收敛本身就是动效；G4 再加出入场 / 高亮 / 相机弹簧。",
-        "Per-frame layout convergence is the motion; enter / exit, highlight and camera springs land in G4.",
+        "类型筛选进退场、悬停高亮渐变、搜索定位相机弹簧；鼠标操作可打断相机；减弱动画时只保留透明度渐变并立即定位。",
+        "Filter enter/exit fades, hover emphasis and search camera springs; pointer input interrupts the camera; reduced motion keeps opacity only and jumps the camera immediately.",
     )],
     responsive: &[Bilingual::new(
         "画布随容器尺寸自适应，视口数学与窗口尺寸解耦。",
@@ -145,9 +181,9 @@ fn demo_graph() -> KnowledgeGraph {
 /// 随机图（固定种子算法，确定性）：`n` 节点、约 `m` 边。
 fn stress_graph(n: usize, m: usize) -> KnowledgeGraph {
     let mut g = KnowledgeGraph::new();
+    let kinds = [g.add_kind("人物"), g.add_kind("机构"), g.add_kind("概念")];
     for i in 0..n {
-        let kind = g.kinds().nth(i % 3);
-        let kind_id = kind.map(|k| k.id);
+        let kind_id = Some(kinds[i % kinds.len()]);
         g.add_node(format!("n{i}"), kind_id);
     }
     let mut added = 0u64;
@@ -166,14 +202,25 @@ fn stress_graph(n: usize, m: usize) -> KnowledgeGraph {
 
 pub struct GraphCanvasStory {
     canvas: Entity<Graph2D>,
+    /// GPU 快路径对照面板（G7）：实例化绘制 + 相机 uniform 分离。
+    gpu_panel: Entity<GpuGraphPanel>,
     /// 0 示例图，1 为 1,000 节点，2 为 5,000 节点 / 10,000 边。
     stress: u8,
+    query: Option<Entity<InputState>>,
+    query_observer: Option<gpui_kit::Subscription>,
 }
 
 impl GraphCanvasStory {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let canvas = cx.new(|cx| Graph2D::new("graph", demo_graph(), cx).fit_on_mount());
-        Self { canvas, stress: 0 }
+        let gpu_panel = cx.new(|_| GpuGraphPanel::new("graph-gpu-panel", 5_000, 10_000));
+        Self {
+            canvas,
+            gpu_panel,
+            stress: 0,
+            query: None,
+            query_observer: None,
+        }
     }
 
     fn toggle_stress(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
@@ -189,7 +236,22 @@ impl GraphCanvasStory {
 }
 
 impl Render for GraphCanvasStory {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.query.is_none() {
+            let query =
+                cx.new(|cx| InputState::new(window, cx).placeholder("搜索节点 / Search nodes"));
+            self.query_observer = Some(cx.observe(&query, |_, _, cx| cx.notify()));
+            self.query = Some(query);
+        }
+        let query = self.query.as_ref().unwrap();
+        let search_text = query.read(cx).value().to_string();
+        let hits = self.canvas.read(cx).search(&search_text);
+        let kinds: Vec<_> = self
+            .canvas
+            .read(cx)
+            .kinds()
+            .map(|k| (k.id, k.name.clone()))
+            .collect();
         let colors = cx.arc_theme().colors;
         let locale = cx.arc_locale();
         let counts = self.canvas.read(cx).rendered_counts();
@@ -211,8 +273,8 @@ impl Render for GraphCanvasStory {
             )
             .child({
                 let (zh, en) = match (self.stress + 1) % 3 {
-                    0 => ("压力测试 1,000 节点", "Stress test: 1,000 nodes"),
-                    1 => (
+                    1 => ("压力测试 1,000 节点", "Stress test: 1,000 nodes"),
+                    2 => (
                         "压力测试 5,000 节点 / 10,000 边",
                         "Stress test: 5,000 nodes / 10,000 edges",
                     ),
@@ -244,6 +306,36 @@ impl Render for GraphCanvasStory {
             .flex_col()
             .gap(Spacing::S3)
             .child(toolbar)
+            .child(SearchField::new("graph-search", locale.text("搜索节点", "Search nodes"), query))
+            .child(div().flex().flex_wrap().gap(Spacing::S2).children(hits.into_iter().map(|id| {
+                let canvas = self.canvas.clone();
+                Button::new(("graph-search-hit", id.0))
+                    .label(self.canvas.read(cx).node_label(id).unwrap_or("—").to_owned())
+                    .size(arc_ui::ButtonSize::Sm)
+                    .on_click(move |_, _, cx| canvas.update(cx, |c, cx| c.fly_to(id, cx)))
+            })))
+            .child(div().flex().flex_wrap().gap(Spacing::S2)
+                .child({
+                    let canvas = self.canvas.clone();
+                    Button::new("graph-all-kinds").label(locale.text("全部类型", "All kinds"))
+                        .size(arc_ui::ButtonSize::Sm)
+                        .on_click(move |_, _, cx| canvas.update(cx, |c, cx| c.set_kind_filter(None, cx)))
+                })
+                .children(kinds.into_iter().map(|(id, name)| {
+                    let canvas = self.canvas.clone();
+                    Button::new(("graph-kind", id.0)).label(name).size(arc_ui::ButtonSize::Sm)
+                        .on_click(move |_, _, cx| canvas.update(cx, |c, cx| c.set_kind_filter(Some(id), cx)))
+                }))
+                .child({
+                    let canvas = self.canvas.clone();
+                    Button::new("graph-unpin").label(locale.text("解除选中节点固定", "Unpin selection"))
+                        .size(arc_ui::ButtonSize::Sm)
+                        .on_click(move |_, _, cx| canvas.update(cx, |c, cx| {
+                            for id in c.selection().to_vec() { c.set_pinned(id, false, cx); }
+                        }))
+                }))
+            .child(div().text_size(Typography::TEXT_XS).text_color(colors.text_secondary)
+                .child(locale.text("悬停高亮邻居 · 点击选择 · Shift+点击多选 · Shift+背景拖动框选 · 拖动后固定 · 筛选后双击展开邻居", "Hover neighbors · Click select · Shift+click toggle · Shift+background drag select · Drag pins · Double-click expands filtered neighbors")))
             .child(
                 div()
                     .h(px(480.0))
@@ -253,6 +345,21 @@ impl Render for GraphCanvasStory {
                     .overflow_hidden()
                     .relative()
                     .child(self.canvas.clone()),
+            )
+            .child(div().text_size(Typography::TEXT_XS).text_color(colors.text_secondary)
+                .child(locale.text(
+                    "GPU 快路径对照（G7）：下方画布由 wgpu 实例化绘制——边/节点实例只构建一次，平移缩放只更新相机 uniform；拖拽平移、滚轮缩放。",
+                    "GPU fast-path comparison (G7): the canvas below is drawn by wgpu instancing — edge/node instances are built once, pan/zoom only updates the camera uniform; drag to pan, wheel to zoom.",
+                )))
+            .child(
+                div()
+                    .h(px(480.0))
+                    .rounded(Radii::PANEL)
+                    .border_1()
+                    .border_color(colors.border)
+                    .overflow_hidden()
+                    .relative()
+                    .child(self.gpu_panel.clone()),
             );
         ComponentDocPage::new(&GRAPH_DOC, preview)
     }
