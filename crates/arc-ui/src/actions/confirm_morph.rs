@@ -33,8 +33,8 @@ use arc_tokens::{ActiveArcTheme as _, ControlHeights, Radii, Shadows, Typography
 use gpui_kit::{
     AnyElement, App, Bounds, ContentMask, Corners, Edges, ElementId, FocusHandle, IntoElement,
     KeyDownEvent, KeyUpEvent, MouseButton, ParentElement, PathBuilder, RenderOnce, Role,
-    SharedString, Styled, Window, assets::IconName, base::StyledExt as _, canvas, div, point,
-    prelude::*, px, quad, svg,
+    SharedString, Styled, TestSupportExt as _, Window, assets::IconName, base::StyledExt as _,
+    canvas, div, point, prelude::*, px, quad, svg,
 };
 
 type SimpleCallback = Rc<dyn Fn(&(), &mut Window, &mut App)>;
@@ -469,11 +469,12 @@ impl RenderOnce for ConfirmMorph {
                 ElementId::NamedChild(self.id.clone().into(), SharedString::from("cm-state")),
                 cx,
                 |_, cx| {
-                    RefCell::new(ConfirmMorphInternal::new(
+                    // 事件闭包与后续帧共享同一份状态，不能 clone RefCell 的内部值。
+                    Rc::new(RefCell::new(ConfirmMorphInternal::new(
                         initial_state,
                         now,
                         cx.focus_handle(),
-                    ))
+                    )))
                 },
             )
             .read(cx)
@@ -794,6 +795,7 @@ impl RenderOnce for ConfirmMorph {
                         self.id.clone().into(),
                         SharedString::from("trigger-btn"),
                     ))
+                    .test_support()
                     .h_full()
                     .pl(px(14.0))
                     .pr(px(16.0))
@@ -854,6 +856,7 @@ impl RenderOnce for ConfirmMorph {
                         self.id.clone().into(),
                         SharedString::from("cancel-btn"),
                     ))
+                    .test_support()
                     .h(px(28.0))
                     .px(px(12.0))
                     .rounded(Radii::PILL)
@@ -914,6 +917,7 @@ impl RenderOnce for ConfirmMorph {
                             self.id.clone().into(),
                             SharedString::from("confirm-hold-btn"),
                         ))
+                        .test_support()
                         .relative()
                         .h(px(28.0))
                         .px(px(12.0))
@@ -1002,6 +1006,7 @@ impl RenderOnce for ConfirmMorph {
                             self.id.clone().into(),
                             SharedString::from("confirm-btn"),
                         ))
+                        .test_support()
                         .h(px(28.0))
                         .px(px(12.0))
                         .rounded(Radii::PILL)
@@ -1196,6 +1201,7 @@ impl RenderOnce for ConfirmMorph {
                                 self.id.clone().into(),
                                 SharedString::from("counting-cancel-btn"),
                             ))
+                            .test_support()
                             .h(px(28.0))
                             .px(px(12.0))
                             .rounded(Radii::PILL)
@@ -1372,6 +1378,7 @@ impl RenderOnce for ConfirmMorph {
                                     self.id.clone().into(),
                                     SharedString::from("undo-btn"),
                                 ))
+                                .test_support()
                                 .h(px(28.0))
                                 .px(px(12.0))
                                 .rounded(Radii::PILL)
@@ -1575,6 +1582,7 @@ impl RenderOnce for ConfirmMorph {
 
         div()
             .id(self.id)
+            .test_support()
             .role(Role::Group)
             .track_focus(&focus_handle)
             .flex_shrink_0()
@@ -1663,6 +1671,172 @@ impl RenderOnce for ConfirmMorph {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gpui_kit::{
+        Context, Render, TestAppContext,
+        test::{TestEventExt as _, TestWindowExt as _},
+    };
+
+    fn part(name: &'static str) -> ElementId {
+        ElementId::NamedChild(ElementId::from("cm-test").into(), name.into())
+    }
+
+    struct Host {
+        mode: ConfirmMorphMode,
+        confirms: Rc<std::cell::Cell<usize>>,
+        undos: Rc<std::cell::Cell<usize>>,
+    }
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let confirms = self.confirms.clone();
+            let undos = self.undos.clone();
+            div().size_full().child(
+                ConfirmMorph::new("cm-test", "Delete")
+                    .confirm_mode(self.mode)
+                    .prompt("Really delete this item?")
+                    .confirm_timeout_ms(0)
+                    .pending_duration_ms(100)
+                    .on_confirm(move |_, _, _| confirms.set(confirms.get() + 1))
+                    .on_undo(move |_, _, _| undos.set(undos.get() + 1)),
+            )
+        }
+    }
+
+    #[gpui_kit::test]
+    fn confirm_morph_click_persists_question_across_frames(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            arc_tokens::install_arc_theme(
+                arc_tokens::ThemeMode::Light,
+                arc_tokens::Accent::Neutral,
+                cx,
+            );
+        });
+        let (_, window) = cx.add_window_view(|_, _| Host {
+            mode: ConfirmMorphMode::Press,
+            confirms: Rc::default(),
+            undos: Rc::default(),
+        });
+        window.update(|window, cx| {
+            window.render_frame(cx);
+            let before = window.find(part("trigger-btn")).bounds();
+            assert!(
+                before.size.width > px(0.) && before.size.height > px(0.),
+                "trigger bounds: {before:?}"
+            );
+            window.pointer_move(before.center(), None, cx);
+            window.pointer_down(before.center(), MouseButton::Left, cx);
+            window.pointer_up(before.center(), MouseButton::Left, cx);
+            window.render_frame(cx);
+            // 不能只检查回调：旧实现修改了状态副本，下一帧又回到 Idle。
+            assert!(
+                window.try_find(part("cancel-btn")).is_some(),
+                "click must render the question face"
+            );
+            window.render_frame(cx);
+            assert!(
+                window.try_find(part("cancel-btn")).is_some(),
+                "question must persist on the next frame"
+            );
+        });
+    }
+
+    fn exercise_mode(cx: &mut TestAppContext, mode: ConfirmMorphMode) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            arc_tokens::install_arc_theme(
+                arc_tokens::ThemeMode::Light,
+                arc_tokens::Accent::Neutral,
+                cx,
+            );
+        });
+        let confirms = Rc::new(std::cell::Cell::new(0));
+        let undos = Rc::new(std::cell::Cell::new(0));
+        let (_, window) = cx.add_window_view(|_, _| Host {
+            mode,
+            confirms: confirms.clone(),
+            undos: undos.clone(),
+        });
+        window.update(|w, cx| {
+            w.render_frame(cx);
+            w.click(part("trigger-btn"), cx);
+        });
+        // 等展开弹簧结束，同时越过防误触保护期。
+        window
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(600));
+        window.update(|w, cx| {
+            w.render_frame(cx);
+        });
+        window
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(600));
+        window.update(|w, cx| {
+            w.render_frame(cx);
+            if mode == ConfirmMorphMode::Hold {
+                let p = w.find(part("confirm-hold-btn")).bounds().center();
+                w.pointer_down(p, MouseButton::Left, cx);
+            } else {
+                w.click(part("confirm-btn"), cx);
+            }
+        });
+        if mode != ConfirmMorphMode::Press {
+            window
+                .executor()
+                .advance_clock(std::time::Duration::from_millis(
+                    if mode == ConfirmMorphMode::Hold {
+                        1100
+                    } else {
+                        3100
+                    },
+                ));
+            window.update(|w, cx| {
+                w.render_frame(cx);
+            });
+        }
+        window
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(150));
+        window.update(|w, cx| {
+            w.render_frame(cx);
+        });
+        assert_eq!(confirms.get(), 1, "{mode:?} must complete exactly once");
+        window
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(600));
+        window.update(|w, cx| {
+            w.render_frame(cx);
+        });
+        window
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(600));
+        window.update(|w, cx| {
+            w.render_frame(cx);
+            w.click(part("undo-btn"), cx);
+        });
+        window
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(150));
+        window.update(|w, cx| {
+            w.render_frame(cx);
+        });
+        assert_eq!(undos.get(), 1, "{mode:?} must undo exactly once");
+    }
+
+    #[gpui_kit::test]
+    fn confirm_morph_press_completes_and_undoes(cx: &mut TestAppContext) {
+        exercise_mode(cx, ConfirmMorphMode::Press);
+    }
+
+    #[gpui_kit::test]
+    fn confirm_morph_hold_completes_and_undoes(cx: &mut TestAppContext) {
+        exercise_mode(cx, ConfirmMorphMode::Hold);
+    }
+
+    #[gpui_kit::test]
+    fn confirm_morph_countdown_completes_and_undoes(cx: &mut TestAppContext) {
+        exercise_mode(cx, ConfirmMorphMode::Countdown);
+    }
 
     #[test]
     fn confirm_morph_countdown_metrics_drains_and_ticks_whole_seconds() {

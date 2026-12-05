@@ -19,9 +19,10 @@
 
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Locale, Radii, Spacing, Typography};
 use gpui_kit::{
-    AnyElement, App, ClipboardItem, ElementId, IntoElement, ParentElement, RenderOnce, ScrollEvent,
-    ScrollHandle, SharedString, Styled, TestSupportExt as _, Window, base::StyledExt as _, div,
-    point, prelude::*, px,
+    AnyElement, App, BorderStyle, ClipboardItem, Corners, Edges, ElementId, IntoElement,
+    ParentElement, RenderOnce, ScrollEvent, ScrollHandle, SharedString, Styled,
+    TestSupportExt as _, Window, base::StyledExt as _, canvas, div, point, prelude::*, px, quad,
+    size,
 };
 
 /// Bilingual static copy pair (`zh-CN` / `en-US`).
@@ -238,11 +239,442 @@ mod installation_tests {
     }
 }
 
+/// Gallery 本地展示策略，不改变 SDK 组件的尺寸或窗口级浮层语义。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PreviewSize {
+    Standard,
+    Large,
+    Canvas,
+}
+
+impl PreviewSize {
+    pub fn height(self) -> gpui_kit::Pixels {
+        px(match self {
+            Self::Standard => 360.0,
+            Self::Large => 560.0,
+            Self::Canvas => 720.0,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PreviewAlign {
+    Center,
+    Start,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PreviewScroll {
+    Both,
+    Vertical,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct PreviewConfig {
+    pub size: PreviewSize,
+    pub vertical: PreviewAlign,
+    pub horizontal: PreviewAlign,
+    pub scroll: PreviewScroll,
+}
+
+impl Default for PreviewConfig {
+    fn default() -> Self {
+        Self {
+            size: PreviewSize::Standard,
+            vertical: PreviewAlign::Center,
+            horizontal: PreviewAlign::Center,
+            scroll: PreviewScroll::Both,
+        }
+    }
+}
+
+impl PreviewConfig {
+    /// 分类只影响 Gallery 展示；弹出层/模态层仍由组件自身挂到窗口。
+    fn for_doc(doc: &ComponentDoc) -> Self {
+        let size = match doc.id {
+            "flow-canvas" | "graph-canvas" => PreviewSize::Canvas,
+            "calendar"
+            | "date-range-picker"
+            | "rich-text-editor"
+            | "resizable-panels"
+            | "scroll-area"
+            | "tree-view"
+            | "tree-table"
+            | "sortable-data-table"
+            | "chat-thread"
+            | "comment-thread"
+            | "timeline"
+            | "card-stack"
+            | "image-compare"
+            | "carousel"
+            | "command-palette"
+            | "onboarding-checklist"
+            | "cookie-consent"
+            | "in-view-title"
+            | "text-reveal"
+            | "elastic-slider"
+            | "fold-text"
+            | "folder-float"
+            | "accordion-gallery"
+            | "music-player"
+            | "option-wheel"
+            | "reflective-card"
+            | "branched-menu"
+            | "stroke-text"
+            | "button" => PreviewSize::Large,
+            _ if doc.stage == "P7" || doc.id.ends_with("-chart") => PreviewSize::Large,
+            _ => PreviewSize::Standard,
+        };
+        // 弹性滑块只有三条控件，撑不满 Large，垂直居中比贴顶稳定。
+        let centered = size == PreviewSize::Standard
+            || doc.id == "elastic-slider"
+            || doc.id == "stroke-text"
+            || doc.id == "fold-text"
+            || doc.id == "folder-float"
+            || doc.id == "music-player"
+            || doc.id == "option-wheel"
+            || doc.id == "reflective-card"
+            || doc.id == "branched-menu"
+            || doc.id == "accordion-gallery";
+        Self {
+            size,
+            vertical: if centered {
+                PreviewAlign::Center
+            } else {
+                PreviewAlign::Start
+            },
+            horizontal: if matches!(
+                doc.id,
+                "flow-canvas" | "graph-canvas" | "rich-text-editor" | "in-view-title"
+            ) {
+                PreviewAlign::Start
+            } else {
+                PreviewAlign::Center
+            },
+            scroll: if doc.id == "in-view-title" {
+                PreviewScroll::Vertical
+            } else {
+                PreviewScroll::Both
+            },
+        }
+    }
+}
+
+/// 固定预览区只裁剪普通内容；SDK 的 deferred 浮层继续在窗口层绘制和命中。
+#[derive(IntoElement)]
+struct PreviewFrame {
+    id: ElementId,
+    config: PreviewConfig,
+    content: AnyElement,
+}
+
+impl RenderOnce for PreviewFrame {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let colors = cx.arc_theme().colors;
+        let frame_id = self.id.clone();
+        let scroll_id = ElementId::NamedChild(frame_id.clone().into(), "scroll".into());
+        let content_id = ElementId::NamedChild(frame_id.clone().into(), "content".into());
+        let scroll = window.use_keyed_state(
+            ElementId::NamedChild(frame_id.clone().into(), "scroll-state".into()),
+            cx,
+            |_, _| ScrollHandle::new(),
+        );
+        let scroll = scroll.read(cx).clone();
+        // 固定区域保留 padding 与边框；高内容自然增高，以内部滚动访问，不缩放或压扁。
+        let height = self.config.size.height();
+        let content_height = (height - Spacing::S5 * 2.0 - px(2.0)).max(px(0.0));
+        // 预览框自己接管滚轮：内层还能滚就吃掉这次滚轮，避免整页文档被一起拖走；
+        // 滚到边界后不再拦截，让滚动链回到文档页。
+        let wheel_handler =
+            arc_motion::scroll_chain_handler(&scroll, self.config.scroll == PreviewScroll::Both);
+        // 滚动提示条画在绘制阶段：只有布局结束后才知道内容到底溢出了多少，
+        // 放在 render 里读只能拿到上一帧（首帧永远没有滚动条）。
+        let bar_scroll = scroll.clone();
+        let bar_color = colors.border_strong;
+        let scrollbar = canvas(
+            |_, _, _| {},
+            move |rect, _, window, _| {
+                let max = bar_scroll.max_offset();
+                let viewport = rect.size.height;
+                if max.y <= px(0.0) || viewport <= px(0.0) {
+                    return;
+                }
+                let visible = (viewport / (viewport + max.y)).clamp(0.0, 1.0);
+                let thumb_height = (viewport * visible).max(px(28.0));
+                let travel = (viewport - thumb_height).max(px(0.0));
+                let progress = (-bar_scroll.offset().y / max.y).clamp(0.0, 1.0);
+                window.paint_quad(quad(
+                    gpui_kit::Bounds {
+                        origin: point(rect.origin.x, rect.origin.y + travel * progress),
+                        size: size(rect.size.width, thumb_height),
+                    },
+                    Corners::all(px(1.5)),
+                    bar_color,
+                    Edges::all(px(0.0)),
+                    bar_color,
+                    BorderStyle::Solid,
+                ));
+            },
+        )
+        .absolute()
+        .top(Spacing::S5)
+        .right(px(3.0))
+        .w(px(3.0))
+        .h(content_height);
+        div()
+            .id(frame_id)
+            .test_support()
+            .relative()
+            .w_full()
+            .min_w_0()
+            .h(height)
+            .flex_none()
+            .rounded(Radii::PANEL)
+            .border_1()
+            .border_color(colors.border)
+            .bg(colors.surface_raised)
+            .child(
+                div()
+                    .id(scroll_id)
+                    .test_support()
+                    .size_full()
+                    .rounded(Radii::PANEL)
+                    .track_scroll(&scroll)
+                    .when(self.config.scroll == PreviewScroll::Both, |s| {
+                        s.overflow_scroll()
+                    })
+                    .when(self.config.scroll == PreviewScroll::Vertical, |s| {
+                        s.overflow_y_scroll()
+                    })
+                    .on_scroll(wheel_handler)
+                    .p(Spacing::S5)
+                    .child(
+                        div()
+                            .id(content_id)
+                            .test_support()
+                            .w_full()
+                            .min_w_0()
+                            .min_h(content_height)
+                            .flex()
+                            .flex_col()
+                            // 内容高于可视区时不能再纵向居中：居中会把上半截顶到
+                            // 滚动起点之外，滚到底也找不回来。
+                            .when(self.config.vertical == PreviewAlign::Center, |s| {
+                                s.justify_center()
+                            })
+                            .child(
+                                div()
+                                    .w_full()
+                                    .min_w_0()
+                                    .flex_none()
+                                    .flex()
+                                    .flex_col()
+                                    .when(self.config.horizontal == PreviewAlign::Center, |s| {
+                                        s.items_center()
+                                    })
+                                    .child(self.content),
+                            ),
+                    ),
+            )
+            .child(scrollbar)
+    }
+}
+
+#[cfg(test)]
+mod preview_tests {
+    use super::*;
+    use arc_tokens::{Accent, ThemeMode, install_arc_theme};
+    use gpui_kit::{
+        Context, InputEvent, Render, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, size,
+        test::{TestEventExt as _, TestWindowExt as _},
+    };
+
+    struct OverflowHost;
+
+    impl Render for OverflowHost {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .child(PreviewFrame {
+                    id: "overflow-preview".into(),
+                    config: PreviewConfig::default(),
+                    content: div()
+                        .h(px(720.0))
+                        .flex_none()
+                        .flex()
+                        .flex_col()
+                        .justify_between()
+                        .child(div().child("顶部"))
+                        .child(
+                            div()
+                                .id("overflow-bottom")
+                                .test_support()
+                                .h(px(30.0))
+                                .child("底部"),
+                        )
+                        .into_any_element(),
+                })
+                .child(
+                    div()
+                        .id("after-preview")
+                        .test_support()
+                        .h(px(30.0))
+                        .child("后续文档"),
+                )
+        }
+    }
+
+    struct NestedScrollHost {
+        document: ScrollHandle,
+        list: ScrollHandle,
+    }
+
+    impl Render for NestedScrollHost {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .id("nested-document")
+                .size_full()
+                .overflow_y_scroll()
+                .track_scroll(&self.document)
+                .child(PreviewFrame {
+                    id: "nested-preview".into(),
+                    config: PreviewConfig::default(),
+                    content: div()
+                        .id("nested-list")
+                        .test_support()
+                        .w_full()
+                        .h(px(180.0))
+                        .overflow_y_scroll()
+                        .track_scroll(&self.list)
+                        .on_scroll(arc_motion::scroll_chain_handler(&self.list, false))
+                        .child(div().h(px(900.0)).flex_none())
+                        .into_any_element(),
+                })
+                .child(div().h(px(1600.0)).flex_none())
+        }
+    }
+
+    #[gpui_kit::test]
+    fn nested_preview_scroll_consumes_wheel_until_child_boundary(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let document = ScrollHandle::new();
+        let list = ScrollHandle::new();
+        let (_, window) = cx.add_window_view(|_, _| NestedScrollHost {
+            document: document.clone(),
+            list: list.clone(),
+        });
+        window.simulate_resize(size(px(700.0), px(800.0)));
+        window.update(|w, cx| {
+            w.render_frame(cx);
+            let position = w.find("nested-list").bounds().center();
+            w.pointer_move(position, None, cx);
+            for delta in [-60.0, -2000.0, -60.0] {
+                let before = list.offset();
+                w.dispatch_event(
+                    ScrollEvent {
+                        position,
+                        delta: ScrollDelta::Pixels(point(px(0.0), px(delta))),
+                        modifiers: Default::default(),
+                        touch_phase: TouchPhase::Moved,
+                        source: Default::default(),
+                    }
+                    .to_platform_input(),
+                    cx,
+                );
+                w.render_frame(cx);
+                if delta != -60.0 || before.y == px(0.0) {
+                    assert_eq!(
+                        document.offset().y,
+                        px(0.0),
+                        "内层移动（含到边界的那次）不能同时滚动文档"
+                    );
+                    assert!(list.offset().y < before.y);
+                } else {
+                    assert!(document.offset().y < px(0.0), "已在边界才交还文档");
+                }
+            }
+            let document_before = document.offset();
+            let position = w.find("nested-list").bounds().center();
+            w.pointer_move(position, None, cx);
+            for (index, delta) in [30.0, 2000.0, 30.0].into_iter().enumerate() {
+                w.dispatch_event(
+                    ScrollEvent {
+                        position,
+                        delta: ScrollDelta::Pixels(point(px(0.0), px(delta))),
+                        modifiers: Default::default(),
+                        touch_phase: TouchPhase::Moved,
+                        source: Default::default(),
+                    }
+                    .to_platform_input(),
+                    cx,
+                );
+                w.render_frame(cx);
+                if index < 2 {
+                    assert_eq!(
+                        document.offset(),
+                        document_before,
+                        "向上滚动及到顶那次不能带走文档"
+                    );
+                } else {
+                    assert!(
+                        document.offset().y > document_before.y,
+                        "已在顶部才交还向上滚动"
+                    );
+                }
+            }
+        });
+    }
+
+    #[gpui_kit::test]
+    fn fixed_preview_scrolls_tall_content_without_moving_document(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (_, cx) = cx.add_window_view(|_, _| OverflowHost);
+        cx.simulate_resize(size(px(420.0), px(800.0)));
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            let frame = w.find("overflow-preview").bounds();
+            let after = w.find("after-preview").bounds();
+            let bottom = w.find("overflow-bottom").bounds();
+            assert_eq!(frame.size.height, px(360.0));
+            assert!(bottom.top() > frame.bottom());
+            w.pointer_move(frame.center(), None, cx);
+            w.dispatch_event(
+                ScrollEvent {
+                    position: frame.center(),
+                    delta: ScrollDelta::Pixels(point(px(0.0), px(-600.0))),
+                    modifiers: Default::default(),
+                    touch_phase: TouchPhase::Moved,
+                    source: Default::default(),
+                }
+                .to_platform_input(),
+                cx,
+            );
+            w.render_frame(cx);
+            let scrolled_bottom = w.find("overflow-bottom").bounds();
+            assert!(scrolled_bottom.bottom() <= frame.bottom());
+            assert!(scrolled_bottom.top() >= frame.top());
+            assert_eq!(w.find("overflow-preview").bounds(), frame);
+            assert_eq!(w.find("after-preview").bounds(), after);
+        });
+    }
+}
+
 /// Reusable `uiarc.dev`-style documentation page element wrapping any live component preview.
 #[derive(IntoElement)]
 pub struct ComponentDocPage {
     doc: &'static ComponentDoc,
     preview: AnyElement,
+    preview_config: Option<PreviewConfig>,
+    preview_controls: Option<AnyElement>,
+    preview_panel: Option<AnyElement>,
 }
 
 impl ComponentDocPage {
@@ -250,7 +682,28 @@ impl ComponentDocPage {
         Self {
             doc,
             preview: preview.into_any_element(),
+            preview_config: Some(PreviewConfig::for_doc(doc)),
+            preview_controls: None,
+            preview_panel: None,
         }
+    }
+
+    /// 默认所有文档页使用分类预览策略，页面可以显式覆盖展示配置。
+    pub fn preview_frame(mut self, config: PreviewConfig) -> Self {
+        self.preview_config = Some(config);
+        self
+    }
+
+    /// 演示控制位于预览区外，使用 Story 的同一份状态驱动内部组件。
+    pub fn preview_controls(mut self, controls: impl IntoElement) -> Self {
+        self.preview_controls = Some(controls.into_any_element());
+        self
+    }
+
+    /// 参数面板放在展示框下方：配置多行时不把预览挤出首屏（参照 uiarc.dev 的 Customize）。
+    pub fn preview_panel(mut self, panel: impl IntoElement) -> Self {
+        self.preview_panel = Some(panel.into_any_element());
+        self
     }
 
     fn section_heading(title: &'static str, colors: arc_tokens::ArcColors) -> AnyElement {
@@ -472,6 +925,7 @@ impl RenderOnce for ComponentDocPage {
                     )
                     .child(
                         div()
+                            .max_w(px(660.0))
                             .text_size(Typography::TEXT_SM)
                             .text_color(colors.text_secondary)
                             .child(doc.description.get(locale)),
@@ -581,9 +1035,71 @@ impl RenderOnce for ComponentDocPage {
                             },
                         )
                     } else {
-                        self.preview
+                        let preview = match self.preview_config {
+                            Some(config) => PreviewFrame {
+                                id: format!("doc-preview-frame-{}", doc.id).into(),
+                                config,
+                                content: self.preview,
+                            }
+                            .into_any_element(),
+                            None => self.preview,
+                        };
+                        match self.preview_controls {
+                            Some(controls) => div()
+                                .w_full()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .gap(Spacing::S3)
+                                // 演示控制有明确归属：一条浅色工具条 + “演示”标签，
+                                // 而不是漂在标签页和展示框之间的一行无主文字。
+                                .child(
+                                    div()
+                                        .id(ElementId::Name(
+                                            format!("doc-preview-controls-{}", doc.id).into(),
+                                        ))
+                                        .test_support()
+                                        .w_full()
+                                        .flex()
+                                        .flex_wrap()
+                                        .items_center()
+                                        .gap(Spacing::S2)
+                                        .px(Spacing::S3)
+                                        .py(px(6.0))
+                                        .rounded(Radii::CONTROL)
+                                        .bg(colors.surface_muted)
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .items_center()
+                                                .gap(px(5.0))
+                                                .pr(Spacing::S2)
+                                                .text_size(Typography::TEXT_XS)
+                                                .text_color(colors.text_muted)
+                                                .child(
+                                                    div()
+                                                        .size(px(5.0))
+                                                        .rounded(Radii::PILL)
+                                                        .bg(colors.accent_strong),
+                                                )
+                                                .child(locale.text("演示", "Demo")),
+                                        )
+                                        .child(
+                                            div()
+                                                .w(px(1.0))
+                                                .h(px(14.0))
+                                                .bg(colors.border)
+                                                .flex_none(),
+                                        )
+                                        .child(controls),
+                                )
+                                .child(preview)
+                                .into_any_element(),
+                            None => preview,
+                        }
                     }),
             )
+            .when_some(self.preview_panel, |el, panel| el.child(panel))
             // 5. 何时使用 (When to use) & 6. 何时不使用 (When not to use)
             .child(
                 div()

@@ -181,97 +181,94 @@ impl Render for SparklineStory {
         };
         let label_vec: Vec<SharedString> = labels.into_iter().map(SharedString::from).collect();
 
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(Spacing::S2)
-                    .child(
-                        Button::new("story-sparkline-swap")
-                            .label(if locale == Locale::ZhCn {
-                                "切换数据集"
+        let controls = div().flex().flex_wrap().gap(Spacing::S4).child(
+            div()
+                .flex()
+                .items_center()
+                .gap(Spacing::S2)
+                .child(
+                    Button::new("story-sparkline-swap")
+                        .label(if locale == Locale::ZhCn {
+                            "切换数据集"
+                        } else {
+                            "Switch dataset"
+                        })
+                        .variant(ButtonVariant::Secondary)
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_ds.update(cx, |this, cx| {
+                                this.dataset = 1 - this.dataset;
+                                cx.notify();
+                            });
+                        }),
+                )
+                .child(
+                    Button::new("story-sparkline-area")
+                        .label(if self.show_area {
+                            if locale == Locale::ZhCn {
+                                "隐藏面积填充"
                             } else {
-                                "Switch dataset"
-                            })
-                            .variant(ButtonVariant::Secondary)
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_ds.update(cx, |this, cx| {
-                                    this.dataset = 1 - this.dataset;
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        Button::new("story-sparkline-area")
-                            .label(if self.show_area {
-                                if locale == Locale::ZhCn {
-                                    "隐藏面积填充"
-                                } else {
-                                    "Hide area"
-                                }
-                            } else if locale == Locale::ZhCn {
-                                "显示面积填充"
+                                "Hide area"
+                            }
+                        } else if locale == Locale::ZhCn {
+                            "显示面积填充"
+                        } else {
+                            "Show area"
+                        })
+                        .variant(ButtonVariant::Ghost)
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_area.update(cx, |this, cx| {
+                                this.show_area = !this.show_area;
+                                cx.notify();
+                            });
+                        }),
+                ),
+        );
+        let preview = div().w_full().child(
+            div()
+                .w_full()
+                .flex()
+                .flex_wrap()
+                .gap(Spacing::S4)
+                .child(
+                    div().flex_1().min_w(px(260.0)).child(
+                        Sparkline::new("story-sparkline-signups", "Daily signups", series_a)
+                            .value(if self.dataset == 0 { "920" } else { "760" })
+                            .change(if self.dataset == 0 {
+                                "+18.4%"
                             } else {
-                                "Show area"
+                                "-14.6%"
                             })
-                            .variant(ButtonVariant::Ghost)
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_area.update(cx, |this, cx| {
-                                    this.show_area = !this.show_area;
-                                    cx.notify();
-                                });
-                            }),
+                            .tone(if self.dataset == 0 {
+                                ChartTone::Accent
+                            } else {
+                                ChartTone::Warning
+                            })
+                            .labels(label_vec.clone())
+                            .area(self.show_area)
+                            .format_value(|v, _| SharedString::from(format!("{:.0} users", v))),
                     ),
-            )
-            .child(
-                div()
-                    .w_full()
-                    .flex()
-                    .flex_wrap()
-                    .gap(Spacing::S4)
-                    .child(
-                        div().flex_1().min_w(px(260.0)).child(
-                            Sparkline::new("story-sparkline-signups", "Daily signups", series_a)
-                                .value(if self.dataset == 0 { "920" } else { "760" })
-                                .change(if self.dataset == 0 {
-                                    "+18.4%"
-                                } else {
-                                    "-14.6%"
-                                })
-                                .tone(if self.dataset == 0 {
-                                    ChartTone::Accent
-                                } else {
-                                    ChartTone::Warning
-                                })
-                                .labels(label_vec.clone())
-                                .area(self.show_area)
-                                .format_value(|v, _| SharedString::from(format!("{:.0} users", v))),
-                        ),
-                    )
-                    .child(
-                        div().flex_1().min_w(px(260.0)).child(
-                            Sparkline::new("story-sparkline-latency", "P95 latency", series_b)
-                                .value(if self.dataset == 0 { "31 ms" } else { "71 ms" })
-                                .change(if self.dataset == 0 { "-54%" } else { "+153%" })
-                                .tone(if self.dataset == 0 {
-                                    ChartTone::Success
-                                } else {
-                                    ChartTone::Danger
-                                })
-                                .labels(label_vec)
-                                .area(self.show_area)
-                                .format_value(|v, _| SharedString::from(format!("{:.0} ms", v))),
-                        ),
+                )
+                .child(
+                    div().flex_1().min_w(px(260.0)).child(
+                        Sparkline::new("story-sparkline-latency", "P95 latency", series_b)
+                            .value(if self.dataset == 0 { "31 ms" } else { "71 ms" })
+                            .change(if self.dataset == 0 { "-54%" } else { "+153%" })
+                            .tone(if self.dataset == 0 {
+                                ChartTone::Success
+                            } else {
+                                ChartTone::Danger
+                            })
+                            .labels(label_vec)
+                            .area(self.show_area)
+                            .format_value(|v, _| SharedString::from(format!("{:.0} ms", v))),
                     ),
-            );
+                ),
+        );
 
-        ComponentDocPage::new(&SPARKLINE_DOC, preview).into_any_element()
+        ComponentDocPage::new(&SPARKLINE_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

@@ -197,37 +197,33 @@ impl Render for ActivityHeatmapStory {
             chart = chart.selected_date(Some(sel.clone()));
         }
 
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
-            .child(
-                div().flex().items_center().gap(Spacing::S2).child(
-                    Button::new("story-heatmap-weekstart")
-                        .label(if self.monday_start {
-                            if locale == Locale::ZhCn {
-                                "每周起始：周一"
-                            } else {
-                                "Week start: Monday"
-                            }
-                        } else if locale == Locale::ZhCn {
-                            "每周起始：周日"
+        let controls = div().flex().flex_wrap().gap(Spacing::S4).child(
+            div().flex().items_center().gap(Spacing::S2).child(
+                Button::new("story-heatmap-weekstart")
+                    .label(if self.monday_start {
+                        if locale == Locale::ZhCn {
+                            "每周起始：周一"
                         } else {
-                            "Week start: Sunday"
-                        })
-                        .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Sm)
-                        .on_click(move |_, _, cx| {
-                            e_wk.update(cx, |this, cx| {
-                                this.monday_start = !this.monday_start;
-                                cx.notify();
-                            });
-                        }),
-                ),
-            )
-            .child(chart);
+                            "Week start: Monday"
+                        }
+                    } else if locale == Locale::ZhCn {
+                        "每周起始：周日"
+                    } else {
+                        "Week start: Sunday"
+                    })
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(move |_, _, cx| {
+                        e_wk.update(cx, |this, cx| {
+                            this.monday_start = !this.monday_start;
+                            cx.notify();
+                        });
+                    }),
+            ),
+        );
 
-        ComponentDocPage::new(&ACTIVITY_HEATMAP_DOC, preview).into_any_element()
+        ComponentDocPage::new(&ACTIVITY_HEATMAP_DOC, chart)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

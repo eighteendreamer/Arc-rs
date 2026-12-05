@@ -13,19 +13,26 @@
 //! 11. Path truncation (`pathLength`) & morphing (`icon-morph`)
 //! 12. Reduced motion + MotionClock (0.25x slow-mo) + curve tracing
 
+pub mod alpha_mask;
 pub mod bezier;
 pub mod blur;
 pub mod clock;
 pub mod drag;
+pub mod exponential;
 pub mod gradient;
 pub mod in_view;
 pub mod layout;
 pub mod path;
 pub mod presence;
 pub mod reduced_motion;
+pub mod scroll;
+pub use scroll::scroll_chain_handler;
 pub mod spring;
 pub mod trace;
 pub mod transform;
+pub use exponential::ExponentialSmoother;
+pub mod tween;
+pub use tween::{ScalarTween, TweenEase};
 pub mod value;
 
 pub use bezier::CubicBezier;
@@ -47,8 +54,8 @@ pub use path::{PathPoint, PolylinePath};
 pub use presence::{ArcPresence, ArcPresenceConfig, ArcPresenceSample};
 pub use reduced_motion::{ReducedMotionChoice, is_reduced_motion, set_reduced_motion};
 pub use spring::{
-    SpringChannelState, SpringSample, SpringSolver, arc_spring, arc_spring_with_options,
-    arc_transition,
+    SpringChannelState, SpringSample, SpringSolver, arc_measured_spring, arc_spring,
+    arc_spring_with_options, arc_transition,
 };
 pub use trace::{CurveSample, CurveTrace, max_curve_error_pct};
 pub use transform::{

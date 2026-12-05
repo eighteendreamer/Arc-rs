@@ -31,6 +31,43 @@ pub fn contact(a: &Convex, b: &Convex) -> Option<Penetration> {
     }
 }
 
+/// XY 平面矩形 SAT：不把薄片厚度当成最短分离轴，避免标签沿 Z 脱离。
+/// 旋转限于绕 Z 轴；三维物体继续走原来的 GJK/EPA。
+pub(crate) fn planar_contact(a: &Convex, b: &Convex) -> Option<Penetration> {
+    let (Shape::Cuboid { half_extents: ha }, Shape::Cuboid { half_extents: hb }) =
+        (a.shape, b.shape)
+    else {
+        return contact(a, b);
+    };
+    let axes_a = [a.rotation.rotate(Vec3::X), a.rotation.rotate(Vec3::Y)];
+    let axes_b = [b.rotation.rotate(Vec3::X), b.rotation.rotate(Vec3::Y)];
+    let delta = b.position - a.position;
+    let mut depth = f32::INFINITY;
+    let mut normal = Vec3::X;
+    for axis in axes_a.into_iter().chain(axes_b) {
+        let axis = Vec3::new(axis.x, axis.y, 0.0).normalize();
+        if axis == Vec3::ZERO {
+            continue;
+        }
+        let ra = ha.x * axes_a[0].dot(axis).abs() + ha.y * axes_a[1].dot(axis).abs();
+        let rb = hb.x * axes_b[0].dot(axis).abs() + hb.y * axes_b[1].dot(axis).abs();
+        let distance = delta.dot(axis);
+        let overlap = ra + rb - distance.abs();
+        if overlap <= 0.0 {
+            return None;
+        }
+        if overlap < depth {
+            depth = overlap;
+            normal = if distance < 0.0 { -axis } else { axis };
+        }
+    }
+    Some(Penetration {
+        normal,
+        depth,
+        point: (a.position + b.position) * 0.5,
+    })
+}
+
 fn sphere_sphere(
     center_a: Vec3,
     radius_a: f32,

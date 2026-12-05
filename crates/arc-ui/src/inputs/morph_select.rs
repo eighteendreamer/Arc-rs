@@ -677,8 +677,9 @@ impl RenderOnce for MorphSelect {
         let anchor_w = if reduced {
             trigger_w
         } else {
-            arc_spring(
+            arc_motion::arc_measured_spring(
                 (self.id.clone(), "anchor-w"),
+                (measured_w > 40.0).then_some(trigger_w),
                 trigger_w,
                 width_spec,
                 window,
@@ -688,8 +689,9 @@ impl RenderOnce for MorphSelect {
         let shape_w = if reduced {
             target_shape_w
         } else {
-            arc_spring(
+            arc_motion::arc_measured_spring(
                 (self.id.clone(), "shape-w"),
+                (measured_w > 40.0 || is_open).then_some(target_shape_w),
                 target_shape_w,
                 if is_open { shape_spec } else { width_spec },
                 window,
@@ -909,7 +911,7 @@ impl RenderOnce for MorphSelect {
                 if w > 40.0 {
                     let prev = *measure_w_ref.borrow();
                     *measure_w_ref.borrow_mut() = w;
-                    if (prev - w).abs() > 0.5 && prev > 0.0 {
+                    if (prev - w).abs() > 0.5 {
                         window.request_animation_frame();
                     }
                 }

@@ -189,6 +189,27 @@ impl Render for HoldToConfirmStory {
             locale.text("提示：按住任意按钮（或聚焦后按住 Space / Enter）体验双层扫光变色与中途松手弹簧倒带", "Tip: Press and hold any button (or focus and hold Space / Enter) to see split-colour fill and spring rewind")
         };
 
+        let controls = div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(Spacing::S2)
+            .when(any_confirmed, |this| {
+                this.child(
+                    Button::new("story-hold-reset")
+                        .label(locale.text("重置全部状态", "Reset all"))
+                        .variant(ButtonVariant::Ghost)
+                        .size(ButtonSize::Sm)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.danger_confirmed = false;
+                            this.danger_holding = false;
+                            this.accent_confirmed = false;
+                            this.neutral_confirmed = false;
+                            cx.notify();
+                        })),
+                )
+            });
+
         let preview = div()
             .w_full()
             .flex()
@@ -262,24 +283,11 @@ impl Render for HoldToConfirmStory {
                             this.neutral_confirmed = true;
                             cx.notify();
                         })),
-                    )
-                    .when(any_confirmed, |this| {
-                        this.child(
-                            Button::new("story-hold-reset")
-                                .label(locale.text("重置全部状态", "Reset all"))
-                                .variant(ButtonVariant::Ghost)
-                                .size(ButtonSize::Sm)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.danger_confirmed = false;
-                                    this.danger_holding = false;
-                                    this.accent_confirmed = false;
-                                    this.neutral_confirmed = false;
-                                    cx.notify();
-                                })),
-                        )
-                    }),
+                    ),
             );
 
-        ComponentDocPage::new(&HOLD_TO_CONFIRM_DOC, preview).into_any_element()
+        ComponentDocPage::new(&HOLD_TO_CONFIRM_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

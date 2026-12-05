@@ -196,73 +196,70 @@ impl Render for LineChartStory {
                 .value("target", 1900.0),
         ];
 
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(Spacing::S2)
-                    .child(
-                        Button::new("story-line-curve")
-                            .label(if self.curve == LineCurve::Smooth {
-                                if locale == Locale::ZhCn {
-                                    "切换为折线 Linear"
-                                } else {
-                                    "Switch to Linear"
-                                }
-                            } else if locale == Locale::ZhCn {
-                                "切换为平滑 Smooth"
+        let controls = div().flex().flex_wrap().gap(Spacing::S4).child(
+            div()
+                .flex()
+                .items_center()
+                .gap(Spacing::S2)
+                .child(
+                    Button::new("story-line-curve")
+                        .label(if self.curve == LineCurve::Smooth {
+                            if locale == Locale::ZhCn {
+                                "切换为折线 Linear"
                             } else {
-                                "Switch to Smooth"
-                            })
-                            .variant(ButtonVariant::Secondary)
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_curve.update(cx, |this, cx| {
-                                    this.curve = if this.curve == LineCurve::Smooth {
-                                        LineCurve::Linear
-                                    } else {
-                                        LineCurve::Smooth
-                                    };
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        Button::new("story-line-loading")
-                            .label(if self.loading {
-                                if locale == Locale::ZhCn {
-                                    "结束加载态"
+                                "Switch to Linear"
+                            }
+                        } else if locale == Locale::ZhCn {
+                            "切换为平滑 Smooth"
+                        } else {
+                            "Switch to Smooth"
+                        })
+                        .variant(ButtonVariant::Secondary)
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_curve.update(cx, |this, cx| {
+                                this.curve = if this.curve == LineCurve::Smooth {
+                                    LineCurve::Linear
                                 } else {
-                                    "Clear loading"
-                                }
-                            } else if locale == Locale::ZhCn {
-                                "模拟加载态"
+                                    LineCurve::Smooth
+                                };
+                                cx.notify();
+                            });
+                        }),
+                )
+                .child(
+                    Button::new("story-line-loading")
+                        .label(if self.loading {
+                            if locale == Locale::ZhCn {
+                                "结束加载态"
                             } else {
-                                "Simulate loading"
-                            })
-                            .variant(ButtonVariant::Ghost)
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_load.update(cx, |this, cx| {
-                                    this.loading = !this.loading;
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .child(
-                LineChart::new("story-line-chart-demo", "Weekly signups", series, data)
-                    .unit("users")
-                    .curve(self.curve)
-                    .loading(self.loading)
-                    .height(228.0),
-            );
+                                "Clear loading"
+                            }
+                        } else if locale == Locale::ZhCn {
+                            "模拟加载态"
+                        } else {
+                            "Simulate loading"
+                        })
+                        .variant(ButtonVariant::Ghost)
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_load.update(cx, |this, cx| {
+                                this.loading = !this.loading;
+                                cx.notify();
+                            });
+                        }),
+                ),
+        );
+        let preview = div().w_full().child(
+            LineChart::new("story-line-chart-demo", "Weekly signups", series, data)
+                .unit("users")
+                .curve(self.curve)
+                .loading(self.loading)
+                .height(228.0),
+        );
 
-        ComponentDocPage::new(&LINE_CHART_DOC, preview).into_any_element()
+        ComponentDocPage::new(&LINE_CHART_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

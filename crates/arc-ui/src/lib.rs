@@ -7,6 +7,17 @@ pub use arc_motion as motion;
 /// Re-exported design tokens (`arc-tokens`) so consumers can access theme, colors, radii,
 /// spacing, typography, i18n, and spring specs without adding a separate dependency.
 pub use arc_tokens as tokens;
+pub use overlay::folder_float::{
+    FolderFloat, FolderFloatConfig, FolderFloatItem, FolderFloatSelection, FolderFloatTrigger,
+};
+pub use text::fold_text::{
+    FoldEase, FoldHinge, FoldSplit, FoldStaggerFrom, FoldStyle, FoldText, FoldTextConfig,
+    FoldTrigger, prepare_fold_text,
+};
+pub use text::stroke_text::{
+    StrokeEase, StrokeFill, StrokeStyle, StrokeText, StrokeTextConfig, StrokeTrigger, WipeFrom,
+    prepare_stroke_text,
+};
 
 pub mod actions;
 pub mod blocks;
@@ -46,6 +57,10 @@ pub use actions::hold_to_confirm::{
     hold_linear_progress,
 };
 pub use actions::icon_morph::{ChevronPointing, IconMorph, IconMorphName};
+pub use actions::pulse_heart::{
+    FLIP_POINT, PRESS_SCALE, PulseHeart, PulseHeartChange, PulseHeartConfig, PulseHeartGlyph,
+    pulse_format_count, pulse_roll_plan, pulse_swell,
+};
 pub use actions::reactions::{
     REACTION_KICK_SPRING, REACTION_PICKER_OPTION_GAP_PX, REACTION_PICKER_OPTION_SIZE_PX, Reaction,
     ReactionChange, ReactionOption, Reactions, reaction_picker_highlight_x, toggle_reaction_list,
@@ -60,6 +75,7 @@ pub use actions::swipe_actions::{
     SwipeActionTone, SwipeActions, SwipeActionsRow, SwipeSide, swipe_action_layer_metrics,
     swipe_constrain_x, swipe_full_threshold, swipe_rubber_band,
 };
+pub use actions::swipe_row::{SwipeRow, SwipeRowAction, SwipeRowConfig, SwipeRowDirection};
 pub use actions::theme_switch::{ThemeSwitch, ThemeSwitchVariant};
 pub use blocks::changelog_feed::{ChangelogEntry, ChangelogFeed, ChangelogKind, ChangelogMedia};
 pub use blocks::comparison_table::{
@@ -123,8 +139,15 @@ pub use chart::treemap::{
 pub use chart::waffle_chart::{
     WaffleCategory, WaffleCell, WaffleCellShape, WaffleChart, waffle_allocate, waffle_reassign,
 };
+pub use data::accordion_gallery::{
+    AccordionGallery, AccordionGalleryActivation, AccordionGalleryConfig, AccordionGalleryEase,
+    AccordionGalleryItem, AccordionGalleryTrigger,
+};
 pub use data::avatar::{Avatar, AvatarSize, AvatarStatus, initials_for};
 pub use data::avatar_group::{AvatarGroup, AvatarGroupMember};
+pub use data::branched_menu::{
+    BranchedMenu, BranchedMenuConfig, BranchedMenuItem, BranchedMenuSelection, BranchedMenuToggle,
+};
 pub use data::card::{
     CARD_HOVER_LIFT_PX, CARD_QUICK_LOOK_MAX_W, CARD_STATUS_WORD_STAGGER_SECS, Card,
     card_details_reveal_sample, card_status_exit_sample, card_status_word_sample,
@@ -151,9 +174,14 @@ pub use data::comment_thread::{
     append_comment_reply, collect_comment_authors, count_comment_tree, delete_comment_in_tree,
     edit_comment_in_tree, path_to_comment, split_comment_mentions, toggle_comment_reaction,
 };
+pub use data::commit::{Commit, CommitFile, commit_file_icon};
 pub use data::empty_state::{EmptyState, empty_state_copy_sample, empty_state_icon_sample};
 pub use data::filter_toolbar::{
     FilterChip, FilterField, FilterOption, FilterToolbar, upsert_filter_chip,
+};
+pub use data::folder::{
+    Folder, FolderConfig, FolderDrop, FolderItem, FolderLayout, FolderMode, FolderOpenOn,
+    FolderSelection, FolderTabPosition, FolderTheme, FolderVariant,
 };
 pub use data::image_compare::{
     ImageCompare, ImageCompareOrientation, clamp_compare_position, image_compare_rubber,
@@ -165,6 +193,10 @@ pub use data::json_viewer::{
 pub use data::metric_card::{
     MetricCard, MetricTrend, metric_card_extract_number, metric_card_swap_direction,
     metric_card_swap_sample, metric_card_trend,
+};
+pub use data::reflective_card::{
+    ReflectiveCard, ReflectiveCardConfig, ReflectiveCardError, ReflectiveCardFrame,
+    ReflectiveCardTexture, ReflectiveCardTheme,
 };
 pub use data::reorderable_list::{
     REORDER_ROW_PITCH_PX, ReorderableItem, ReorderableList, reorder_move_item,
@@ -211,6 +243,9 @@ pub use disclosure::scroll_area::{
     scroll_area_edge_fades, scroll_area_thumb_metrics,
 };
 pub use disclosure::tabs::{TabItem, Tabs};
+pub use feedback::ai_orb::{
+    AiOrb, AiOrbState, AiOrbTone, AiOrbVariant, orb_aria_label, orb_settle_secs,
+};
 pub use feedback::alert::{Alert, AlertTone};
 pub use feedback::announcement_bar::{
     ANNOUNCEMENT_DEFAULT_INTERVAL_SECS, Announcement, AnnouncementAction, AnnouncementBar,
@@ -229,6 +264,10 @@ pub use feedback::cookie_consent::{
 pub use feedback::countdown::{
     Countdown, CountdownUnit, CountdownVariant, countdown_split_units, countdown_wheel_bases,
     countdown_wheel_digit_offset, countdown_wheel_shortest_target,
+};
+pub use feedback::lattice_loader::{
+    LatticeCells, LatticeLit, LatticeLoader, LatticePattern, LatticeStatus, LatticeWave,
+    lattice_cell_opacity, lattice_format_ds, lattice_mark_cells, lattice_spoken_ds,
 };
 pub use feedback::onboarding_checklist::{
     ONBOARDING_SETTLE_SECS, OnboardingChecklist, OnboardingStep, onboarding_next_expanded_id,
@@ -330,11 +369,17 @@ pub use inputs::multi_select::{
     MultiSelectOption, estimate_multi_select_slot_width, multi_select_count_roll_sample,
     next_enabled_multi_select_option, toggle_multi_select_value,
 };
+pub use inputs::music_player::{
+    MusicPlayer, MusicPlayerConfig, MusicPlayerEvent, MusicPlayerState, MusicTrack,
+};
 pub use inputs::number_field::{
     NUMBER_FIELD_LIMIT_HINT_SECS, NUMBER_FIELD_PUSH_CAP, NUMBER_FIELD_PUSH_GAIN,
     NUMBER_FIELD_PUSH_WINDOW_SECS, NUMBER_FIELD_RUBBER_LIMIT_PX, NUMBER_FIELD_SCRUB_PX,
     NumberField, NumberFieldAffix, NumberFieldSize, number_field_bump_offset,
     number_field_icon_shake_x, number_field_rubber, number_field_step_from,
+};
+pub use inputs::option_wheel::{
+    OptionWheel, OptionWheelChange, OptionWheelConfig, OptionWheelSide,
 };
 pub use inputs::password_field::PasswordField;
 pub use inputs::password_strength::{
@@ -384,11 +429,13 @@ pub use inputs::signature_pad::{
     SIGNATURE_PAD_WIDTH, SignaturePad, signature_outline_to_path, signature_stroke_outline,
     signature_stroke_path, signature_to_svg,
 };
+pub use inputs::slide_commit::{SlideCommit, SlideCommitConfig, SlideCommitConfirm};
 pub use inputs::slider::{
     SLIDER_BUMP_PX, SLIDER_LINGER_SECS, SLIDER_SNAP_PX, SLIDER_STRETCH_PX, Slider, SliderMark,
     SliderValue, slider_format_default, slider_glyph_opacity, slider_pct_of,
     slider_project_velocity, slider_snap, slider_thumb_spring,
 };
+pub use inputs::spring_check::{SpringCheck, SpringCheckChange, SpringCheckConfig, StrikeOrigin};
 pub use inputs::switch::Switch;
 pub use inputs::tag_input::{
     TAG_DUPLICATE_PULSE_SECS, TAG_INPUT_MIN_CONTENT_H_PX, TagInput, tag_duplicate_pulse_scale,

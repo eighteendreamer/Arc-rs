@@ -293,40 +293,44 @@ impl Render for ActionButtonStory {
                                     this.controlled_state = ActionButtonState::Pending;
                                     cx.notify();
                                 })),
-                            )
-                            .child(
-                                Button::new("story-action-set-idle")
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .label("Idle")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.controlled_state = ActionButtonState::Idle;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-action-set-pending")
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .label("Pending")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.controlled_state = ActionButtonState::Pending;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-action-set-success")
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .label("Success")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.controlled_state = ActionButtonState::Success;
-                                        cx.notify();
-                                    })),
                             ),
                     ),
             );
+        let controls = div()
+            .flex()
+            .flex_wrap()
+            .gap(Spacing::S2)
+            .child(
+                Button::new("story-action-set-idle")
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .label("Idle")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.controlled_state = ActionButtonState::Idle;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("story-action-set-pending")
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .label("Pending")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.controlled_state = ActionButtonState::Pending;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("story-action-set-success")
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .label("Success")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.controlled_state = ActionButtonState::Success;
+                        cx.notify();
+                    })),
+            );
 
-        ComponentDocPage::new(&ACTION_BUTTON_DOC, preview)
+        ComponentDocPage::new(&ACTION_BUTTON_DOC, preview).preview_controls(controls)
     }
 }

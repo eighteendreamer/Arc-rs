@@ -210,7 +210,7 @@ impl Render for UsageMeterStory {
         let locale = cx.arc_locale();
         let segments = self.current_segments(locale);
 
-        let preview = div()
+        let controls = div()
             .w_full()
             .max_w(px(640.0))
             .flex()
@@ -253,7 +253,9 @@ impl Render for UsageMeterStory {
                             )
                             .child(
                                 Button::new("story-um-preset-near")
-                                    .label(locale.text("即将满额 (92.5 GB)", "Near limit (92.5 GB)"))
+                                    .label(
+                                        locale.text("即将满额 (92.5 GB)", "Near limit (92.5 GB)"),
+                                    )
                                     .variant(if self.preset == UsagePreset::NearLimit {
                                         ButtonVariant::Primary
                                     } else {
@@ -267,7 +269,9 @@ impl Render for UsageMeterStory {
                             )
                             .child(
                                 Button::new("story-um-preset-over")
-                                    .label(locale.text("超出限额 (116.5 GB)", "Over limit (116.5 GB)"))
+                                    .label(
+                                        locale.text("超出限额 (116.5 GB)", "Over limit (116.5 GB)"),
+                                    )
                                     .variant(if self.preset == UsagePreset::OverLimit {
                                         ButtonVariant::Danger
                                     } else {
@@ -298,7 +302,8 @@ impl Render for UsageMeterStory {
                                 cx.notify();
                             })),
                     ),
-            )
+            );
+        let preview = div().w_full().max_w(px(640.0)).flex().flex_col().gap(Spacing::S4)
             .child(
                 div()
                     .w_full()
@@ -345,6 +350,8 @@ impl Render for UsageMeterStory {
                     ),
             );
 
-        ComponentDocPage::new(&USAGE_METER_DOC, preview).into_any_element()
+        ComponentDocPage::new(&USAGE_METER_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

@@ -130,53 +130,50 @@ impl Render for SlopeChartStory {
             SlopeItem::new("java", "Java", 54.0, 44.0),
         ];
 
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
-            .child(
-                div().flex().items_center().gap(Spacing::S2).child(
-                    Button::new("story-slope-ranks")
-                        .label(if self.show_ranks {
-                            if locale == Locale::ZhCn {
-                                "隐藏排名变化徽标"
-                            } else {
-                                "Hide rank deltas"
-                            }
-                        } else if locale == Locale::ZhCn {
-                            "显示排名变化徽标"
+        let controls = div().flex().flex_wrap().gap(Spacing::S4).child(
+            div().flex().items_center().gap(Spacing::S2).child(
+                Button::new("story-slope-ranks")
+                    .label(if self.show_ranks {
+                        if locale == Locale::ZhCn {
+                            "隐藏排名变化徽标"
                         } else {
-                            "Show rank deltas"
-                        })
-                        .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Sm)
-                        .on_click(move |_, _, cx| {
-                            e_rk.update(cx, |this, cx| {
-                                this.show_ranks = !this.show_ranks;
-                                cx.notify();
-                            });
-                        }),
-                ),
-            )
-            .child(
-                SlopeChart::new(
-                    "story-slope-demo",
-                    items,
-                    if locale == Locale::ZhCn {
-                        "开发者最喜爱语言占比变化"
+                            "Hide rank deltas"
+                        }
+                    } else if locale == Locale::ZhCn {
+                        "显示排名变化徽标"
                     } else {
-                        "Most admired languages shift"
-                    },
-                    "2023",
-                    "2026",
-                )
-                .format_value(|v| format!("{v:.0}%"))
-                .highlight_key("rust")
-                .ranks(self.show_ranks)
-                .height(330.0),
-            );
+                        "Show rank deltas"
+                    })
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(move |_, _, cx| {
+                        e_rk.update(cx, |this, cx| {
+                            this.show_ranks = !this.show_ranks;
+                            cx.notify();
+                        });
+                    }),
+            ),
+        );
+        let preview = div().w_full().child(
+            SlopeChart::new(
+                "story-slope-demo",
+                items,
+                if locale == Locale::ZhCn {
+                    "开发者最喜爱语言占比变化"
+                } else {
+                    "Most admired languages shift"
+                },
+                "2023",
+                "2026",
+            )
+            .format_value(|v| format!("{v:.0}%"))
+            .highlight_key("rust")
+            .ranks(self.show_ranks)
+            .height(330.0),
+        );
 
-        ComponentDocPage::new(&SLOPE_CHART_DOC, preview).into_any_element()
+        ComponentDocPage::new(&SLOPE_CHART_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

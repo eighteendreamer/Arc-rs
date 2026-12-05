@@ -216,6 +216,7 @@ impl Render for ButtonGroupStory {
                                     cx.notify();
                                 })),
                             ButtonGroupItem::new("lock", locale.text("锁定", "Lock"))
+                                .icon(IconName::Lock)
                                 .disabled(true),
                         ])
                         .menu(ButtonGroupMenu::new(
@@ -233,6 +234,7 @@ impl Render for ButtonGroupStory {
                                     },
                                 )),
                                 ButtonGroupMenuItem::new("del", locale.text("删除文档", "Delete"))
+                                    .icon(IconName::Trash)
                                     .destructive(true)
                                     .on_select(cx.listener(|this, _, _, cx| {
                                         this.last_action = "Menu -> Delete".into();

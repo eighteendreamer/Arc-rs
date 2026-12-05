@@ -279,7 +279,7 @@ impl Render for StepperStory {
             }
         };
 
-        let preview = div()
+        let controls = div()
             .w_full()
             .max_w(px(720.0))
             .flex()
@@ -435,7 +435,13 @@ impl Render for StepperStory {
                                     })),
                             ),
                     ),
-            )
+            );
+        let preview = div()
+            .w_full()
+            .max_w(px(720.0))
+            .flex()
+            .flex_col()
+            .gap(Spacing::S4)
             // Card 1: Horizontal Stepper
             .child(
                 div()
@@ -528,6 +534,8 @@ impl Render for StepperStory {
                     .child(status_text),
             );
 
-        ComponentDocPage::new(&STEPPER_DOC, preview).into_any_element()
+        ComponentDocPage::new(&STEPPER_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

@@ -137,6 +137,53 @@ impl Render for SlotTextStory {
         let locale = cx.arc_locale();
         let (word_zh, word_en) = WORDS[self.word_index % WORDS.len()];
 
+        let controls = div()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .items_center()
+            .gap(Spacing::S2)
+            .child(
+                Button::new("story-slot-plus")
+                    .label("+1,000")
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.price += 1_000.0;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("story-slot-minus")
+                    .label("-250")
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.price = (this.price - 250.0).max(0.0);
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("story-slot-reset")
+                    .label(locale.text("重置", "Reset"))
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.price = 12_480.0;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("story-slot-word-next")
+                    .label(locale.text("换一个词", "Next word"))
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.word_index += 1;
+                        cx.notify();
+                    })),
+            );
+
         let preview = div()
             .flex()
             .flex_col()
@@ -147,53 +194,12 @@ impl Render for SlotTextStory {
             .border_1()
             .border_color(colors.border)
             .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(Spacing::S4)
-                    .child(
-                        SlotText::new("story-slot-price", self.price)
-                            .align(SlotAlign::End)
-                            .format(|value| format!("¥{value:.0}"))
-                            .text_size(Typography::TEXT_4XL),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .flex_wrap()
-                            .gap(Spacing::S2)
-                            .child(
-                                Button::new("story-slot-plus")
-                                    .label("+1,000")
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.price += 1_000.0;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-slot-minus")
-                                    .label("-250")
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.price = (this.price - 250.0).max(0.0);
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-slot-reset")
-                                    .label(locale.text("重置", "Reset"))
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.price = 12_480.0;
-                                        cx.notify();
-                                    })),
-                            ),
-                    ),
+                div().flex().flex_col().gap(Spacing::S4).child(
+                    SlotText::new("story-slot-price", self.price)
+                        .align(SlotAlign::End)
+                        .format(|value| format!("¥{value:.0}"))
+                        .text_size(Typography::TEXT_4XL),
+                ),
             )
             .child(
                 div()
@@ -216,16 +222,6 @@ impl Render for SlotTextStory {
                                 SlotText::new("story-slot-word", locale.text(word_zh, word_en))
                                     .spins(1)
                                     .text_size(Typography::TEXT_2XL),
-                            )
-                            .child(
-                                Button::new("story-slot-word-next")
-                                    .label(locale.text("换一个词", "Next word"))
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.word_index += 1;
-                                        cx.notify();
-                                    })),
                             ),
                     ),
             )
@@ -259,6 +255,6 @@ impl Render for SlotTextStory {
                     .text_size(Typography::TEXT_XL),
             );
 
-        ComponentDocPage::new(&SLOT_TEXT_DOC, preview)
+        ComponentDocPage::new(&SLOT_TEXT_DOC, preview).preview_controls(controls)
     }
 }

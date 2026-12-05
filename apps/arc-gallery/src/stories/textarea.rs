@@ -179,23 +179,23 @@ impl Render for TextareaStory {
                             "Supports multiline editing, soft wrap, and native shortcuts.",
                         ))
                         .error_opt(error),
-                    )
-                    .child(
-                        Button::new("story-textarea-toggle-error")
-                            .label(if self.show_error {
-                                locale.text("清除错误提示", "Clear error")
-                            } else {
-                                locale.text("显示校验错误", "Show validation error")
-                            })
-                            .variant(ButtonVariant::Secondary)
-                            .size(ButtonSize::Sm)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.show_error = !this.show_error;
-                                cx.notify();
-                            })),
                     ),
             );
+        let controls = div().child(
+            Button::new("story-textarea-toggle-error")
+                .label(if self.show_error {
+                    locale.text("清除错误提示", "Clear error")
+                } else {
+                    locale.text("显示校验错误", "Show validation error")
+                })
+                .variant(ButtonVariant::Secondary)
+                .size(ButtonSize::Sm)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.show_error = !this.show_error;
+                    cx.notify();
+                })),
+        );
 
-        ComponentDocPage::new(&TEXTAREA_DOC, preview)
+        ComponentDocPage::new(&TEXTAREA_DOC, preview).preview_controls(controls)
     }
 }

@@ -4,11 +4,13 @@
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
 use arc_ui::{ContextMenu, ContextMenuItem};
 use gpui_kit::{
-    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window,
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, assets::IconName,
     base::StyledExt as _, div, px,
 };
 
-use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
+use crate::doc_page::{
+    ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc, PreviewConfig,
+};
 
 const CONTEXT_MENU_DOC: ComponentDoc = ComponentDoc {
     id: "context-menu",
@@ -23,8 +25,10 @@ const CONTEXT_MENU_DOC: ComponentDoc = ComponentDoc {
     .label("项目操作")
     .items([
         ContextMenuItem::new("pin", "置顶到工作区").checked(true),
-        ContextMenuItem::new("copy", "复制链接"),
-        ContextMenuItem::new("delete", "删除项目").destructive(true),
+        ContextMenuItem::new("copy", "复制链接").icon(IconName::Copy),
+        ContextMenuItem::new("delete", "删除项目")
+            .icon(IconName::Trash)
+            .destructive(true),
     ])
     .child(target_surface)"#,
     when_to_use: &[Bilingual::new(
@@ -177,47 +181,123 @@ impl Render for ContextMenuStory {
                     )),
             );
 
-        let preview = div()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S5)
-            .p(Spacing::S5)
-            .rounded(Radii::PANEL)
-            .bg(colors.surface_raised)
-            .border_1()
-            .border_color(colors.border)
-            .child(
-                ContextMenu::new("story-context-menu-zone")
-                    .label(locale.text("画布上下文菜单", "Canvas context menu"))
-                    .items([
-                        ContextMenuItem::new("pin", locale.text("置顶到侧栏", "Pin to sidebar"))
-                            .checked(pinned)
-                            .on_select(cx.listener(|this, _, _, cx| {
-                                this.pinned = !this.pinned;
-                                this.last_event = "Toggled pin".into();
-                                cx.notify();
-                            })),
-                        ContextMenuItem::new("copy", locale.text("复制链接", "Copy link"))
-                            .on_select(cx.listener(|this, _, _, cx| {
-                                this.last_event = "Copy link".into();
-                                cx.notify();
-                            })),
-                        ContextMenuItem::new(
-                            "export",
-                            locale.text("导出快照（禁用）", "Export snapshot (disabled)"),
-                        )
-                        .disabled(true),
-                        ContextMenuItem::new("delete", locale.text("删除项目", "Delete project"))
-                            .destructive(true)
-                            .on_select(cx.listener(|this, _, _, cx| {
-                                this.last_event = "Delete project".into();
-                                cx.notify();
-                            })),
-                    ])
-                    .child(target_card),
-            )
-            .child(div().h(px(190.0)));
+        let preview = ContextMenu::new("story-context-menu-zone")
+            .label(locale.text("画布上下文菜单", "Canvas context menu"))
+            .items([
+                ContextMenuItem::new("pin", locale.text("置顶到侧栏", "Pin to sidebar"))
+                    .checked(pinned)
+                    .on_select(cx.listener(|this, _, _, cx| {
+                        this.pinned = !this.pinned;
+                        this.last_event = "Toggled pin".into();
+                        cx.notify();
+                    })),
+                ContextMenuItem::new("copy", locale.text("复制链接", "Copy link"))
+                    .icon(IconName::Copy)
+                    .on_select(cx.listener(|this, _, _, cx| {
+                        this.last_event = "Copy link".into();
+                        cx.notify();
+                    })),
+                ContextMenuItem::new(
+                    "export",
+                    locale.text("导出快照（禁用）", "Export snapshot (disabled)"),
+                )
+                .icon(IconName::Download)
+                .disabled(true),
+                ContextMenuItem::new("delete", locale.text("删除项目", "Delete project"))
+                    .icon(IconName::Trash)
+                    .destructive(true)
+                    .on_select(cx.listener(|this, _, _, cx| {
+                        this.last_event = "Delete project".into();
+                        cx.notify();
+                    })),
+            ])
+            .child(target_card);
 
-        ComponentDocPage::new(&CONTEXT_MENU_DOC, preview)
+        ComponentDocPage::new(&CONTEXT_MENU_DOC, preview).preview_frame(PreviewConfig::default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arc_motion::{ReducedMotionChoice, set_reduced_motion};
+    use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
+    use gpui_kit::{
+        ElementId, MouseButton, TestAppContext, point, size,
+        test::{TestEventExt as _, TestWindowExt as _},
+    };
+
+    fn child(name: &'static str) -> ElementId {
+        ElementId::NamedChild(
+            ElementId::from("story-context-menu-zone").into(),
+            name.into(),
+        )
+    }
+
+    #[gpui_kit::test]
+    fn fixed_preview_menu_escapes_clip_and_keeps_interactions(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+            set_reduced_motion(ReducedMotionChoice::Reduce, cx);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| ContextMenuStory::new());
+        for width in [900.0, 420.0] {
+            cx.simulate_resize(size(px(width), px(1000.0)));
+            for mode in [ThemeMode::Light, ThemeMode::Dark, ThemeMode::Light] {
+                cx.update(|w, cx| {
+                    install_arc_theme(mode, Accent::Neutral, cx);
+                    w.render_frame(cx);
+                    w.render_frame(cx);
+                    let frame = w.find("doc-preview-frame-context-menu").bounds();
+                    assert_eq!(frame.size.height, px(360.0));
+                    assert!(frame.size.width <= px(width));
+                    // 左键菜单锚定目标底部；最后一行越过预览边缘，验证真实命中而非只查布局。
+                    w.click(child("target"), cx);
+                    w.render_frame(cx);
+                    w.render_frame(cx);
+                    let delete = w.find(child("item-delete")).bounds();
+                    assert!(delete.center().y > frame.bottom());
+                    assert!(delete.right() <= px(width));
+                    let last_event = view.read(cx).last_event.clone();
+                    w.click(child("item-export"), cx);
+                    w.render_frame(cx);
+                    assert!(w.try_find(child("menu")).is_some());
+                    assert_eq!(view.read(cx).last_event, last_event);
+                    w.click(child("item-delete"), cx);
+                    w.render_frame(cx);
+                    w.render_frame(cx);
+                    assert_eq!(view.read(cx).last_event.as_ref(), "Delete project");
+                    assert!(w.try_find(child("menu")).is_none());
+                    assert_eq!(w.find("doc-preview-frame-context-menu").bounds(), frame);
+                    w.click(child("target"), cx);
+                    w.render_frame(cx);
+                    w.press("escape", cx);
+                    w.render_frame(cx);
+                    w.render_frame(cx);
+                    assert!(w.try_find(child("menu")).is_none());
+                    let target = w.find(child("target")).bounds();
+                    let pos = target.center();
+                    w.pointer_down(pos, MouseButton::Right, cx);
+                    w.pointer_up(pos, MouseButton::Right, cx);
+                    w.render_frame(cx);
+                    w.render_frame(cx);
+                    let pinned = view.read(cx).pinned;
+                    w.click(child("item-pin"), cx);
+                    w.render_frame(cx);
+                    w.render_frame(cx);
+                    assert_eq!(view.read(cx).pinned, !pinned);
+                    w.click(child("target"), cx);
+                    w.render_frame(cx);
+                    let outside = point(frame.right() - px(5.0), frame.top() + px(5.0));
+                    w.pointer_down(outside, MouseButton::Left, cx);
+                    w.pointer_up(outside, MouseButton::Left, cx);
+                    w.render_frame(cx);
+                    w.render_frame(cx);
+                    assert!(w.try_find(child("menu")).is_none());
+                });
+            }
+        }
     }
 }

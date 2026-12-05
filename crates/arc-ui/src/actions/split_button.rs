@@ -12,20 +12,21 @@
 //!   at 4), rotating `0° -> 180°` chevron (`PathBuilder` + `motion.spring.snappy`), keyboard
 //!   navigation (`ArrowDown`/`ArrowUp`/`Enter`/`Escape`), destructive styling, and outside dismiss.
 
-use std::{cell::RefCell, rc::Rc, time::Duration};
+use std::{cell::RefCell, rc::Rc};
 
 use arc_motion::{
     ArcPresence, ArcPresenceConfig, BlurFallback, CubicBezier, TransformOrigin, arc_spring,
     arc_spring_with_options, is_reduced_motion, motion_now, scaled_bounds, spring::SpringOptions,
 };
 use arc_tokens::{
-    ActiveArcTheme as _, ControlHeights, Radii, Shadows, Spacing, Typography, oklab_mix,
+    ActiveArcTheme as _, ControlHeights, Radii, Shadows, Spacing, SplitButtonTokens as T,
+    Typography, oklab_mix,
 };
 use gpui_kit::{
-    App, BorderStyle, Corners, Edges, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent,
-    MouseButton, MouseDownEvent, ParentElement, PathBuilder, RenderOnce, Role, SharedString,
-    Styled, TestSupportExt as _, Window, assets::IconName, base::Button as BaseButton, canvas,
-    deferred, div, point, prelude::*, px, quad,
+    Anchor, App, BorderStyle, Corners, Edges, ElementId, FocusHandle, Hsla, IntoElement,
+    KeyDownEvent, MouseButton, MouseDownEvent, ParentElement, PathBuilder, RenderOnce, Role,
+    SharedString, Styled, TestSupportExt as _, Window, anchored, assets::IconName,
+    base::Button as BaseButton, canvas, deferred, div, point, prelude::*, px, quad, svg,
 };
 
 type ActionCallback = Rc<dyn Fn(&(), &mut Window, &mut App)>;
@@ -97,10 +98,23 @@ struct SplitButtonInternal {
     group_bounds: Rc<RefCell<Option<gpui_kit::Bounds<gpui_kit::Pixels>>>>,
     menu_bounds: Rc<RefCell<Option<gpui_kit::Bounds<gpui_kit::Pixels>>>>,
     focus_handle: FocusHandle,
+    trigger_focus: FocusHandle,
+    label: SharedString,
+    previous_label: SharedString,
+    icon: Option<IconName>,
+    previous_icon: Option<IconName>,
+    icon_changed_at_secs: f64,
 }
 
 impl SplitButtonInternal {
-    fn new(initial_key: SharedString, now: f64, focus_handle: FocusHandle) -> Self {
+    fn new(
+        initial_key: SharedString,
+        label: SharedString,
+        icon: Option<IconName>,
+        now: f64,
+        focus_handle: FocusHandle,
+        trigger_focus: FocusHandle,
+    ) -> Self {
         Self {
             open: false,
             opened_at_secs: now - 10.0,
@@ -117,6 +131,12 @@ impl SplitButtonInternal {
             group_bounds: Rc::new(RefCell::new(None)),
             menu_bounds: Rc::new(RefCell::new(None)),
             focus_handle,
+            trigger_focus,
+            label,
+            previous_label: "".into(),
+            icon,
+            previous_icon: None,
+            icon_changed_at_secs: now - 10.0,
         }
     }
 }
@@ -198,6 +218,30 @@ fn paint_rotated_chevron(cx: f32, cy: f32, angle_deg: f32, color: Hsla, window: 
     }
 }
 
+/// 与上游一致，仅保留至少两个字符的共同前后缀身份。
+fn shared_edges(previous: &str, next: &str) -> (usize, usize) {
+    let previous: Vec<_> = previous.chars().collect();
+    let next: Vec<_> = next.chars().collect();
+    let mut start = previous
+        .iter()
+        .zip(&next)
+        .take_while(|(a, b)| a == b)
+        .count();
+    let mut end = previous[start..]
+        .iter()
+        .rev()
+        .zip(next[start..].iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    if start < 2 {
+        start = 0;
+    }
+    if end < 2 {
+        end = 0;
+    }
+    (start, end)
+}
+
 fn next_enabled_index(
     actions: &[SplitButtonAction],
     current: Option<usize>,
@@ -242,7 +286,14 @@ impl RenderOnce for SplitButton {
         let state_id =
             ElementId::NamedChild(self.id.clone().into(), "__arc-split-button-state".into());
         let internal = window.use_keyed_state(state_id, cx, |_, cx| {
-            SplitButtonInternal::new(content_key.clone(), now, cx.focus_handle())
+            SplitButtonInternal::new(
+                content_key.clone(),
+                self.label.clone(),
+                self.icon,
+                now,
+                cx.focus_handle(),
+                cx.focus_handle(),
+            )
         });
 
         {
@@ -250,18 +301,35 @@ impl RenderOnce for SplitButton {
             if prev != content_key {
                 internal.update(cx, |s, _| {
                     s.last_key = content_key.clone();
-                    s.morph_armed_until_secs = now + 0.7;
-                    s.label_changed_at_secs = now;
+                    s.morph_armed_until_secs = now + T::MORPH_WINDOW;
+                    if s.label != self.label {
+                        s.previous_label = s.label.clone();
+                        s.label = self.label.clone();
+                        s.label_changed_at_secs = now;
+                    }
+                    if s.icon != self.icon {
+                        s.previous_icon = s.icon;
+                        s.icon = self.icon;
+                        s.icon_changed_at_secs = now;
+                    }
                 });
             }
         }
 
+        if self.disabled {
+            internal.update(cx, |s, _| {
+                s.open = false;
+                s.highlighted = None;
+                s.primary_pressed = false;
+                s.trigger_pressed = false;
+            });
+        }
         let snap = internal.read(cx).clone();
         let is_open = snap.open && !self.disabled;
 
         // Primary half scales the whole pill to 0.97; trigger half never scales.
         let target_scale = if !self.disabled && !reduced && snap.primary_pressed {
-            0.97
+            T::PRESS_SCALE
         } else {
             1.0
         };
@@ -295,7 +363,7 @@ impl RenderOnce for SplitButton {
             && *snap.has_measured.borrow()
             && measured_w > 0.0
             && now <= snap.morph_armed_until_secs;
-        let morphed_w = if measured_w > 0.0 {
+        let morphed_w = if measured_w > 0.0 && !reduced {
             let sample = arc_spring_with_options(
                 (self.id.clone(), "slot-width"),
                 measured_w,
@@ -312,36 +380,114 @@ impl RenderOnce for SplitButton {
             None
         };
 
-        // Label crossfade with subtle blur fallback.
+        // 字符自然排版负责精确测宽；仅变化的中间段退场/入场，共同前后缀保持可见。
         let label_elapsed = (now - snap.label_changed_at_secs).max(0.0);
         let label_dur = if reduced {
-            motion.duration.instant.as_secs_f64()
+            motion.duration.instant
         } else {
-            motion.duration.standard.as_secs_f64()
-        };
-        let (label_op, label_y) = if label_elapsed < label_dur {
-            window.request_animation_frame();
-            let t = (label_elapsed / label_dur).clamp(0.0, 1.0) as f32;
+            motion.duration.standard
+        }
+        .as_secs_f64();
+        let (shared_start, shared_end) = shared_edges(&snap.previous_label, &self.label);
+        let count = self.label.chars().count();
+        let glyphs = self.label.chars().enumerate().map(|(index, ch)| {
+            let kept = index < shared_start || index >= count.saturating_sub(shared_end);
+            let delay = if reduced || kept {
+                0.0
+            } else {
+                (index as f64 * motion.stagger.char.as_secs_f64()).min(T::GLYPH_DELAY_CAP)
+            };
+            let t = if kept {
+                1.0
+            } else {
+                ((label_elapsed - delay) / label_dur).clamp(0.0, 1.0) as f32
+            };
+            if t < 1.0 {
+                window.request_animation_frame();
+            }
             let e = if reduced {
                 t
             } else {
                 CubicBezier::from_spec(motion.ease.enter).sample(t)
             };
-            let blur = BlurFallback::evaluate(px((1.0 - e) * f32::from(motion.blur.soft)), reduced);
-            (
-                (e * blur.opacity_multiplier).clamp(0.0, 1.0),
-                if reduced { 0.0 } else { 5.0 * (1.0 - e) },
-            )
-        } else {
-            (1.0, 0.0)
-        };
+            let blur = BlurFallback::evaluate(motion.blur.soft * (1.0 - e), reduced);
+            div()
+                .relative()
+                .flex_none()
+                .top(if reduced {
+                    px(0.0)
+                } else {
+                    T::ENTER_Y * (1.0 - e)
+                })
+                .opacity(e * blur.opacity_multiplier)
+                .child(SharedString::from(if ch == ' ' {
+                    "\u{00a0}".to_owned()
+                } else {
+                    ch.to_string()
+                }))
+        });
+        let previous = snap.previous_label.clone();
+        let old_count = previous.chars().count();
+        let exit_progress = (label_elapsed
+            / if reduced {
+                motion.duration.instant
+            } else {
+                motion.duration.fast
+            }
+            .as_secs_f64())
+        .clamp(0.0, 1.0) as f32;
+        let old_glyphs = previous.chars().enumerate().map(|(index, ch)| {
+            let kept = index < shared_start || index >= old_count.saturating_sub(shared_end);
+            div()
+                .flex_none()
+                .opacity(if kept { 0.0 } else { 1.0 - exit_progress })
+                .child(SharedString::from(if ch == ' ' {
+                    "\u{00a0}".to_owned()
+                } else {
+                    ch.to_string()
+                }))
+        });
+        let label_el = div()
+            .relative()
+            .flex_none()
+            .whitespace_nowrap()
+            .child(div().flex().children(glyphs))
+            .when(!previous.is_empty() && exit_progress < 1.0, |this| {
+                window.request_animation_frame();
+                this.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top(if reduced {
+                            px(0.0)
+                        } else {
+                            T::EXIT_Y * exit_progress
+                        })
+                        .flex()
+                        .children(old_glyphs),
+                )
+            });
+        let icon_progress = ((now - snap.icon_changed_at_secs).max(0.0)
+            / motion.duration.fast.as_secs_f64())
+        .clamp(0.0, 1.0) as f32;
+        if icon_progress < 1.0 {
+            window.request_animation_frame();
+        }
 
         // Menu presence (`130ms` exit matches split-button.module.css line 41).
         let menu_presence = ArcPresence::new((self.id.clone(), "menu-presence"), is_open)
             .animate_initial(false)
             .config(ArcPresenceConfig {
-                enter_duration: motion.duration.fast,
-                exit_duration: Duration::from_millis(130),
+                enter_duration: if reduced {
+                    motion.duration.instant
+                } else {
+                    motion.duration.fast
+                },
+                exit_duration: if reduced {
+                    motion.duration.instant
+                } else {
+                    T::MENU_EXIT
+                },
                 enter_ease: motion.ease.enter,
                 exit_ease: motion.ease.standard,
                 fade_on_reduced_motion: true,
@@ -359,7 +505,12 @@ impl RenderOnce for SplitButton {
         } else {
             ControlHeights::MD
         };
-        let trigger_w = if is_secondary { px(28.0) } else { px(32.0) };
+        // 与上游一致：主按钮箭头半 38px，次按钮 32px。
+        let trigger_w = if is_secondary {
+            T::SECONDARY_TRIGGER_WIDTH
+        } else {
+            T::TRIGGER_WIDTH
+        };
 
         let (base_bg, border_color, fg, divider_color, primary_bg, trigger_bg) = if is_secondary {
             let hover_bg = colors.surface_muted;
@@ -421,6 +572,34 @@ impl RenderOnce for SplitButton {
             )
         };
 
+        let icon_el = div()
+            .relative()
+            .flex_none()
+            .size(Spacing::S4)
+            .when_some(self.icon, |this, icon| {
+                this.child(
+                    svg()
+                        .path(icon.path())
+                        .size_full()
+                        .text_color(fg)
+                        .opacity(icon_progress),
+                )
+            })
+            .when_some(
+                snap.previous_icon.filter(|_| icon_progress < 1.0),
+                |this, icon| {
+                    this.child(
+                        svg()
+                            .absolute()
+                            .inset_0()
+                            .path(icon.path())
+                            .size_full()
+                            .text_color(fg)
+                            .opacity(1.0 - icon_progress),
+                    )
+                },
+            );
+
         let group_bounds_ref = snap.group_bounds.clone();
         let menu_bounds_for_outside = snap.menu_bounds.clone();
         let group_bounds_for_outside = snap.group_bounds.clone();
@@ -438,9 +617,11 @@ impl RenderOnce for SplitButton {
                 );
                 window.paint_quad(quad(
                     paint_rect,
-                    Corners::all(radius),
+                    Corners::all(radius.min(paint_rect.size.height * 0.5)),
                     base_bg,
-                    Edges::all(px(1.0)),
+                    // 描边交给外层容器：画布铺在两半下面，边框画在这里会被
+                    // 不透明的按钮底色整片盖住，次按钮就只剩一片白。
+                    Edges::all(px(0.0)),
                     border_color,
                     BorderStyle::Solid,
                 ));
@@ -505,6 +686,9 @@ impl RenderOnce for SplitButton {
         let is_disabled = self.disabled;
         let focus_for_open = snap.focus_handle.clone();
         let actions_for_trigger = self.actions.clone();
+        let int_t_key = internal.clone();
+        let actions_for_key = self.actions.clone();
+        let menu_key_focus = snap.focus_handle.clone();
 
         let primary_btn = BaseButton::new(primary_id)
             .disabled(self.disabled)
@@ -524,18 +708,19 @@ impl RenderOnce for SplitButton {
             .justify_center()
             .min_h(min_h)
             .when(is_secondary, |this| {
-                this.min_w(px(142.0))
+                this.min_w(T::SECONDARY_MIN_WIDTH)
                     .px(Spacing::S3)
                     .text_size(Typography::TEXT_XS)
             })
             .when(!is_secondary, |this| {
                 this.px(Spacing::S4).text_size(Typography::TEXT_SM)
             })
-            .rounded_tl(radius)
-            .rounded_bl(radius)
+            .flex_none()
+            .whitespace_nowrap()
+            .rounded_tl((radius - px(1.0)).max(px(0.0)))
+            .rounded_bl((radius - px(1.0)).max(px(0.0)))
             .bg(primary_bg)
             .text_color(fg)
-            .when(self.disabled, |this| this.opacity(0.52))
             .when(!self.disabled, |this| this.cursor_pointer())
             .on_hover(move |hovered, window, cx| {
                 int_p_hover.update(cx, |s, _| {
@@ -575,17 +760,39 @@ impl RenderOnce for SplitButton {
                             .flex_row()
                             .items_center()
                             .gap(Spacing::S2)
-                            .mt(px(label_y))
-                            .opacity(label_op)
                             .child(slot_probe)
-                            .when_some(self.icon, |this, icon| this.child(icon))
-                            .child(self.label.clone()),
+                            .when(
+                                self.icon.is_some()
+                                    || (snap.previous_icon.is_some() && icon_progress < 1.0),
+                                |this| this.child(icon_el),
+                            )
+                            .child(label_el),
                     ),
             );
 
         let trigger_label = SharedString::from(format!("{} more actions", self.label));
         let trigger_btn = BaseButton::new(trigger_id)
+            .track_focus(&snap.trigger_focus)
             .disabled(self.disabled)
+            .aria_expanded(is_open)
+            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                let key = event.keystroke.key.as_str();
+                if !is_disabled && matches!(key, "down" | "up") && !actions_for_key.is_empty() {
+                    let now = motion_now(cx);
+                    int_t_key.update(cx, |s, _| {
+                        s.open = true;
+                        s.opened_at_secs = now;
+                        s.highlighted = next_enabled_index(
+                            &actions_for_key,
+                            None,
+                            if key == "up" { -1 } else { 1 },
+                        );
+                    });
+                    window.focus(&menu_key_focus, cx);
+                    window.refresh();
+                    cx.stop_propagation();
+                }
+            })
             .accessibility_label(trigger_label)
             .on_click(move |_, window, cx| {
                 if is_disabled {
@@ -613,14 +820,14 @@ impl RenderOnce for SplitButton {
             .items_center()
             .justify_center()
             .w(trigger_w)
+            .flex_none()
             .min_h(min_h)
             .border_l_1()
             .border_color(divider_color)
-            .rounded_tr(radius)
-            .rounded_br(radius)
+            .rounded_tr((radius - px(1.0)).max(px(0.0)))
+            .rounded_br((radius - px(1.0)).max(px(0.0)))
             .bg(trigger_bg)
             .text_color(fg)
-            .when(self.disabled, |this| this.opacity(0.52))
             .when(!self.disabled, |this| this.cursor_pointer())
             .on_hover(move |hovered, window, cx| {
                 int_t_hover.update(cx, |s, _| {
@@ -661,7 +868,11 @@ impl RenderOnce for SplitButton {
         // Floating menu rendered via `deferred` overlay with staggered item entrance.
         let menu_el = if menu_presence.should_render() && !self.actions.is_empty() {
             let p = menu_presence.progress.clamp(0.0, 1.0);
-            let menu_y = if reduced { 0.0 } else { -5.0 * (1.0 - p) };
+            let menu_y = if reduced {
+                0.0
+            } else {
+                -f32::from(T::ENTER_Y) * (1.0 - p)
+            };
             let menu_elapsed = (now - snap.opened_at_secs).max(0.0);
             let menu_bounds_ref = snap.menu_bounds.clone();
             let menu_probe = canvas(
@@ -678,6 +889,33 @@ impl RenderOnce for SplitButton {
             let menu_id = ElementId::NamedChild(self.id.clone().into(), "menu".into());
             let focus_handle = snap.focus_handle.clone();
             let highlighted = snap.highlighted;
+            let return_focus = snap.trigger_focus.clone();
+            let has_icons = self.actions.iter().any(|a| a.icon.is_some());
+            let viewport = window.viewport_size();
+            let menu_width =
+                T::MENU_MIN_WIDTH.min((viewport.width - Spacing::S3 * 2.0).max(px(0.0)));
+            let menu_height =
+                ControlHeights::SM * self.actions.len() as f32 + T::MENU_PADDING * 2.0 + px(2.0);
+            let target = snap.group_bounds.borrow().unwrap_or_default();
+            let above = target.bottom() + Spacing::S1 + menu_height > viewport.height - Spacing::S3
+                && target.top() > viewport.height - target.bottom();
+            let layer = anchored()
+                .anchor(if above {
+                    Anchor::BottomRight
+                } else {
+                    Anchor::TopRight
+                })
+                .position(point(
+                    target
+                        .right()
+                        .clamp(Spacing::S3 + menu_width, viewport.width - Spacing::S3),
+                    if above {
+                        target.top() - Spacing::S1 - px(menu_y)
+                    } else {
+                        target.bottom() + Spacing::S1 + px(menu_y)
+                    },
+                ))
+                .snap_to_window_with_margin(Spacing::S3);
 
             let item_rows = self.actions.into_iter().enumerate().map(|(idx, action)| {
                 let is_hi = highlighted == Some(idx);
@@ -688,7 +926,7 @@ impl RenderOnce for SplitButton {
                 let stagger_delay = if reduced {
                     0.0
                 } else {
-                    (idx.min(4) as f64) * 0.035
+                    (idx.min(4) as f64) * motion.stagger.item.as_secs_f64()
                 };
                 let item_op = if reduced || !is_open {
                     1.0
@@ -706,6 +944,8 @@ impl RenderOnce for SplitButton {
                 let int_sel = internal.clone();
                 let on_select = action.on_select.clone();
                 let item_disabled = action.disabled;
+                let item_inert = item_disabled || !is_open;
+                let item_return_focus = snap.trigger_focus.clone();
                 let item_fg = if action.destructive {
                     colors.danger
                 } else {
@@ -725,10 +965,10 @@ impl RenderOnce for SplitButton {
                     .flex()
                     .flex_row()
                     .items_center()
-                    .gap(px(10.0))
+                    .gap(T::ITEM_GAP)
                     .min_h(ControlHeights::SM)
-                    .px(px(10.0))
-                    .rounded(px(6.0))
+                    .px(T::ITEM_PADDING)
+                    .rounded(Radii::PANEL - Spacing::S1 - px(2.0))
                     .text_size(Typography::TEXT_SM)
                     .text_color(item_fg)
                     .bg(if is_hi && !item_disabled {
@@ -739,7 +979,7 @@ impl RenderOnce for SplitButton {
                     .opacity(if item_disabled { 0.45 } else { item_op })
                     .when(!item_disabled, |this| this.cursor_pointer())
                     .on_hover(move |hovered, window, cx| {
-                        if item_disabled {
+                        if item_inert {
                             return;
                         }
                         int_hi.update(cx, |s, _| {
@@ -752,86 +992,105 @@ impl RenderOnce for SplitButton {
                         window.refresh();
                     })
                     .on_click(move |_, window, cx| {
-                        if item_disabled {
+                        if item_inert {
                             return;
                         }
                         int_sel.update(cx, |s, _| {
                             s.open = false;
                             s.highlighted = None;
                         });
+                        window.focus(&item_return_focus, cx);
                         if let Some(cb) = &on_select {
                             cb(&(), window, cx);
                         }
+                        cx.stop_propagation();
                         window.refresh();
                     })
-                    .when_some(action.icon, |this, icon| this.child(icon))
+                    .when(has_icons, |this| {
+                        this.child(div().flex_none().size(Spacing::S4).when_some(
+                            action.icon,
+                            |this, icon| {
+                                this.child(svg().path(icon.path()).size_full().text_color(item_fg))
+                            },
+                        ))
+                    })
                     .child(action.label)
             });
 
             Some(
                 deferred(
-                    div()
-                        .id(menu_id)
-                        .test_support()
-                        .track_focus(&focus_handle)
-                        .role(Role::Menu)
-                        .absolute()
-                        .top(min_h + px(4.0 + menu_y))
-                        .right_0()
-                        .min_w(px(192.0))
-                        .p(px(5.0))
-                        .rounded(Radii::PANEL)
-                        .border_1()
-                        .border_color(colors.border)
-                        .bg(colors.surface_raised)
-                        .shadow(Shadows::floating(theme.mode))
-                        .opacity(p)
-                        .flex()
-                        .flex_col()
-                        .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                            match event.keystroke.key.as_str() {
-                                "escape" => {
-                                    int_key.update(cx, |s, _| {
-                                        s.open = false;
-                                        s.highlighted = None;
-                                    });
-                                    window.refresh();
+                    layer.child(
+                        div()
+                            .id(menu_id)
+                            .test_support()
+                            .track_focus(&focus_handle)
+                            .role(Role::Menu)
+                            .w(menu_width)
+                            .max_h((viewport.height - Spacing::S3 * 2.0).max(ControlHeights::SM))
+                            .overflow_y_scroll()
+                            .p(T::MENU_PADDING)
+                            .rounded(Radii::PANEL)
+                            .border_1()
+                            .border_color(colors.border)
+                            .bg(colors.surface_raised)
+                            .shadow(Shadows::floating(theme.mode))
+                            .opacity(p)
+                            .flex()
+                            .flex_col()
+                            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                                if !int_key.read(cx).open {
+                                    return;
                                 }
-                                "down" => {
-                                    int_key.update(cx, |s, _| {
-                                        s.highlighted =
-                                            next_enabled_index(&actions_key, s.highlighted, 1);
-                                    });
-                                    window.refresh();
+                                let key = event.keystroke.key.as_str();
+                                if matches!(key, "escape" | "down" | "up" | "enter" | "space") {
+                                    cx.stop_propagation();
                                 }
-                                "up" => {
-                                    int_key.update(cx, |s, _| {
-                                        s.highlighted =
-                                            next_enabled_index(&actions_key, s.highlighted, -1);
-                                    });
-                                    window.refresh();
-                                }
-                                "enter" | "space" => {
-                                    let sel = int_key.read(cx).highlighted;
-                                    if let Some(idx) = sel
-                                        && let Some(act) = actions_key.get(idx)
-                                        && !act.disabled
-                                    {
+                                match key {
+                                    "escape" => {
+                                        window.focus(&return_focus, cx);
                                         int_key.update(cx, |s, _| {
                                             s.open = false;
                                             s.highlighted = None;
                                         });
-                                        if let Some(cb) = &act.on_select {
-                                            cb(&(), window, cx);
-                                        }
                                         window.refresh();
                                     }
+                                    "down" => {
+                                        int_key.update(cx, |s, _| {
+                                            s.highlighted =
+                                                next_enabled_index(&actions_key, s.highlighted, 1);
+                                        });
+                                        window.refresh();
+                                    }
+                                    "up" => {
+                                        int_key.update(cx, |s, _| {
+                                            s.highlighted =
+                                                next_enabled_index(&actions_key, s.highlighted, -1);
+                                        });
+                                        window.refresh();
+                                    }
+                                    "enter" | "space" => {
+                                        let sel = int_key.read(cx).highlighted;
+                                        if let Some(idx) = sel
+                                            && let Some(act) = actions_key.get(idx)
+                                            && !act.disabled
+                                        {
+                                            int_key.update(cx, |s, _| {
+                                                s.open = false;
+                                                s.highlighted = None;
+                                            });
+                                            window.focus(&return_focus, cx);
+                                            if let Some(cb) = &act.on_select {
+                                                cb(&(), window, cx);
+                                            }
+                                            window.refresh();
+                                        }
+                                    }
+                                    _ => {}
                                 }
-                                _ => {}
-                            }
-                        })
-                        .child(menu_probe)
-                        .children(item_rows),
+                            })
+                            .child(menu_probe)
+                            .children(item_rows),
+                    ),
                 )
                 .with_priority(1),
             )
@@ -842,12 +1101,17 @@ impl RenderOnce for SplitButton {
         div()
             .id(self.id)
             .relative()
-            .self_start()
             .flex()
             .flex_row()
             .items_stretch()
-            .p(px(1.0))
+            .flex_none()
             .rounded(radius)
+            // 外轮廓画在容器上，而不是画在垫底的画布上：画布与两半同尺寸，
+            // 描边会被按钮自己的底色覆盖，次按钮就看不到边界。
+            .border_1()
+            .border_color(border_color)
+            // 禁用态整块降透明度：只降文字会让黑色主按钮看起来仍然可用。
+            .when(self.disabled, |this| this.opacity(0.52))
             .child(backdrop)
             .child(primary_btn)
             .child(trigger_btn)
@@ -891,6 +1155,121 @@ mod tests {
                     ]),
             )
         }
+    }
+
+    #[test]
+    fn split_button_character_identity_and_navigation() {
+        assert_eq!(shared_edges("Copy page", "Copied"), (3, 0));
+        assert_eq!(shared_edges("压缩合并", "变基合并"), (0, 2));
+        let actions = [
+            SplitButtonAction::new("a"),
+            SplitButtonAction::new("b").disabled(true),
+            SplitButtonAction::new("close").destructive(true),
+        ];
+        assert_eq!(next_enabled_index(&actions, Some(0), -1), Some(2));
+        assert_eq!(next_enabled_index(&actions, Some(2), 1), Some(0));
+        assert_eq!(next_enabled_index(&actions, Some(0), 1), Some(2));
+    }
+
+    #[gpui_kit::test]
+    fn split_button_keyboard_escape_returns_to_trigger(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+        });
+        let menu_clicks = Rc::new(Cell::new(0));
+        let (_, cx) = cx.add_window_view(|_, _| SplitHost {
+            primary_clicks: Rc::new(Cell::new(0)),
+            menu_clicks: menu_clicks.clone(),
+        });
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let t = window
+                .find_by_label("Merge pull request more actions")
+                .bounds()
+                .center();
+            window.pointer_down(t, MouseButton::Left, cx);
+            window.pointer_up(t, MouseButton::Left, cx);
+            window.render_frame(cx);
+        });
+        cx.simulate_keystrokes("escape");
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+        });
+        // Escape 后再次以箭头键展开，只有焦点归还 trigger 才能工作。
+        cx.simulate_keystrokes("down");
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(
+                window.find_by_label("Squash and merge").role(),
+                Some(Role::MenuItem)
+            );
+        });
+        cx.simulate_keystrokes("down enter");
+        cx.run_until_parked();
+        assert_eq!(menu_clicks.get(), 1, "跳过禁用项并循环回首项，只执行一次");
+    }
+
+    struct EdgeHost {
+        disabled: bool,
+    }
+    impl Render for EdgeHost {
+        fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .w(window.viewport_size().width)
+                .h(window.viewport_size().height)
+                .flex()
+                .items_end()
+                .justify_end()
+                .p(Spacing::S1)
+                .child(
+                    SplitButton::new("edge-split", "Edge")
+                        .disabled(self.disabled)
+                        .actions([
+                            SplitButtonAction::new("Alternative"),
+                            SplitButtonAction::new("Close").destructive(true),
+                        ]),
+                )
+        }
+    }
+
+    #[gpui_kit::test]
+    fn split_button_menu_avoids_edges_and_can_reenable(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Dark, Accent::Violet, cx);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| EdgeHost { disabled: false });
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let t = window.find_by_label("Edge more actions").bounds().center();
+            window.pointer_down(t, MouseButton::Left, cx);
+            window.pointer_up(t, MouseButton::Left, cx);
+            window.render_frame(cx);
+            let item = window.find_by_label("Alternative").bounds();
+            assert!(
+                item.bottom() <= t.y,
+                "底部空间不足时应向上打开: item={item:?}, trigger={t:?}, viewport={:?}",
+                window.viewport_size()
+            );
+            assert!(item.left() >= Spacing::S3);
+            assert!(item.right() <= window.viewport_size().width - Spacing::S3);
+            view.update(cx, |this, cx| {
+                this.disabled = true;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            view.update(cx, |this, cx| {
+                this.disabled = false;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            let t = window.find_by_label("Edge more actions").bounds().center();
+            window.pointer_down(t, MouseButton::Left, cx);
+            window.pointer_up(t, MouseButton::Left, cx);
+            window.render_frame(cx);
+            assert!(window.find_by_label("Alternative").bounds().bottom() <= t.y);
+        });
     }
 
     #[gpui_kit::test]

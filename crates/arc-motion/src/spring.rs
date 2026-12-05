@@ -238,6 +238,22 @@ pub fn arc_spring(
     arc_spring_with_options(id, target, SpringOptions::new(spec), window, cx).value
 }
 
+/// 测量驱动的布局弹簧：未知尺寸只占位，首次真实测量直接落位，后续变化保留弹簧。
+/// 不给估算尺寸建立通道，避免组件挂载时把排版校正误播成入场动效。
+pub fn arc_measured_spring(
+    id: impl Into<TransitionId>,
+    measured: Option<f32>,
+    fallback: f32,
+    spec: SpringSpec,
+    window: &mut Window,
+    cx: &mut App,
+) -> f32 {
+    match measured.filter(|value| value.is_finite()) {
+        Some(target) => arc_spring(id, target, spec, window, cx),
+        None => fallback,
+    }
+}
+
 /// Full-featured keyed spring hook returning position, velocity, and settled flag.
 pub fn arc_spring_with_options(
     id: impl Into<TransitionId>,
@@ -448,6 +464,64 @@ mod tests {
     use arc_tokens::ArcMotionTokens;
 
     use super::*;
+
+    struct MeasuredHost {
+        measured: Option<f32>,
+        value: f32,
+    }
+    impl gpui_kit::Render for MeasuredHost {
+        fn render(
+            &mut self,
+            w: &mut Window,
+            cx: &mut gpui_kit::Context<Self>,
+        ) -> impl gpui_kit::IntoElement {
+            self.value = arc_measured_spring(
+                "measured-test",
+                self.measured,
+                36.0,
+                ArcMotionTokens::DEFAULT.spring.smooth,
+                w,
+                cx,
+            );
+            gpui_kit::div()
+        }
+    }
+    #[gpui_kit::test]
+    fn measured_spring_snaps_first_measurement_but_animates_later_changes(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        use gpui_kit::test::TestWindowExt as _;
+        let (view, cx) = cx.add_window_view(|_, _| MeasuredHost {
+            measured: None,
+            value: 0.0,
+        });
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            assert_eq!(view.read(cx).value, 36.0);
+        });
+        view.update(cx, |v, cx| {
+            v.measured = Some(104.0);
+            cx.notify();
+        });
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            assert_eq!(view.read(cx).value, 104.0);
+        });
+        view.update(cx, |v, cx| {
+            v.measured = Some(180.0);
+            cx.notify();
+        });
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            assert_eq!(view.read(cx).value, 104.0);
+        });
+        cx.executor().advance_clock(Duration::from_millis(32));
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            let value = view.read(cx).value;
+            assert!(value > 104.0 && value < 180.0);
+        });
+    }
 
     /// Exact port of Motion's `spring.mjs` `resolveSpring` for 16ms frame-by-frame validation.
     fn motion_spring_at_ms(

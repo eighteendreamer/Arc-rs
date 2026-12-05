@@ -5,7 +5,7 @@ use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typo
 use arc_ui::{ThemePreference, UserMenu, UserMenuAlign, UserMenuItem, UserMenuUser, UserStatus};
 use gpui_kit::{
     Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, assets::IconName,
-    div, px,
+    div,
 };
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
@@ -241,6 +241,7 @@ impl Render for UserMenuStory {
                                             cx.notify();
                                         })),
                                     UserMenuItem::new(locale.text("键盘快捷键", "Shortcuts"))
+                                        .icon(IconName::Keyboard)
                                         .keys(["?"])
                                         .on_select(cx.listener(|this, _, _, cx| {
                                             this.last_action = "Shortcuts".into();
@@ -301,8 +302,7 @@ impl Render for UserMenuStory {
                                 self.last_action
                             )),
                     ),
-            )
-            .child(div().h(px(320.0)));
+            );
 
         ComponentDocPage::new(&USER_MENU_DOC, preview)
     }

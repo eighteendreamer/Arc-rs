@@ -4,26 +4,22 @@
 //! P2 Components #8–11: `theme-switch`, `theme-switch-eclipse`, `theme-switch-split`,
 //! `theme-switch-rise` (unified component with 4 `ThemeSwitchVariant` presets per `arc-rust-plan.md`).
 //!
-//! - Composes `arc_ui::Button` (`ButtonSize::Sm`, `ButtonVariant::Secondary`) + `IconMorphName::Theme`
-//!   (sun ↔ crescent moon with rotating rays) + variant-specific spring icon nudge:
-//!   - `Reveal`: scale `1.0 -> 1.08`
-//!   - `Eclipse`: `x: 0 -> -2px`
-//!   - `Split`: `x: 0 -> +1px`
-//!   - `Rise`: `y: 0 -> -2px`
-//! - Honors `is_reduced_motion(cx)` by snapping icon and nudges immediately.
+//! 同款 secondary Button + Sun/Moon 交叉旋转；variant 仅提供图标微移与宿主过渡标识。
+//! 页面揭幕由宿主处理，不能用微移图标冒充四种页面动效。
+//! 减弱动画关闭微移、旋转与缩放，保留短淡入。
 
 use std::rc::Rc;
 
-use arc_motion::{arc_spring, is_reduced_motion};
-use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Spacing, ThemeMode};
+use arc_motion::{arc_spring, arc_transition, is_reduced_motion};
+use arc_tokens::{
+    ActiveArcLocale as _, ActiveArcTheme as _, Spacing, ThemeMode, ThemeSwitchTokens as T,
+};
 use gpui_kit::{
-    App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, px,
+    App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window,
+    assets::IconName, div, px, svg,
 };
 
-use crate::actions::{
-    button::{Button, ButtonSize, ButtonVariant},
-    icon_morph::{IconMorph, IconMorphName},
-};
+use crate::actions::button::{Button, ButtonSize, ButtonVariant};
 
 type ThemeChangeHandler = Rc<dyn Fn(&(ThemeMode, ThemeSwitchVariant), &mut Window, &mut App)>;
 
@@ -129,12 +125,35 @@ impl RenderOnce for ThemeSwitch {
             )
         };
 
-        let (nudge_x, nudge_y, icon_size) = match self.variant {
-            ThemeSwitchVariant::Reveal => (0.0, 0.0, 18.0 * (1.0 + 0.08 * dark_t)),
-            ThemeSwitchVariant::Eclipse => (-2.0 * dark_t, 0.0, 18.0),
-            ThemeSwitchVariant::Split => (1.0 * dark_t, 0.0, 18.0),
-            ThemeSwitchVariant::Rise => (0.0, -2.0 * dark_t, 18.0),
+        let (nudge_x, nudge_y, icon_scale) = if reduced {
+            (0.0, 0.0, 1.0)
+        } else {
+            match self.variant {
+                ThemeSwitchVariant::Reveal => (0.0, 0.0, 1.0 + (T::REVEAL_SCALE - 1.0) * dark_t),
+                ThemeSwitchVariant::Eclipse => (T::ECLIPSE_X * dark_t, 0.0, 1.0),
+                ThemeSwitchVariant::Split => (T::SPLIT_X * dark_t, 0.0, 1.0),
+                ThemeSwitchVariant::Rise => (0.0, T::RISE_Y * dark_t, 1.0),
+            }
         };
+        let fade = arc_transition(
+            (self.id.clone(), "theme-fade"),
+            if is_dark { 1.0 } else { 0.0 },
+            if reduced {
+                motion.duration.instant
+            } else {
+                motion.duration.fast
+            },
+            motion.ease.enter,
+            window,
+            cx,
+        );
+        let swap = arc_spring(
+            (self.id.clone(), "theme-turn"),
+            if is_dark { 1.0 } else { 0.0 },
+            motion.spring.snappy,
+            window,
+            cx,
+        );
 
         let next_mode = if is_dark {
             ThemeMode::Light
@@ -153,33 +172,57 @@ impl RenderOnce for ThemeSwitch {
             .unwrap_or_else(|| locale.text("切换主题", "Switch theme").into());
         let a11y = self.label.unwrap_or(default_a11y);
 
-        let icon_el = div()
-            .w(px(20.0))
-            .h(px(20.0))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .ml(px(nudge_x))
-            .mt(px(nudge_y))
-            .child(
-                IconMorph::new(
-                    ElementId::NamedChild(self.id.clone().into(), "sun-moon".into()),
-                    IconMorphName::Theme,
+        let icon_layer = |icon: IconName, opacity: f32, progress: f32, angle: f32| {
+            let scale = if reduced {
+                1.0
+            } else {
+                (T::ICON_ENTER_SCALE + (1.0 - T::ICON_ENTER_SCALE) * progress) * icon_scale
+            };
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .opacity(opacity)
+                .child(
+                    svg()
+                        .path(icon.path())
+                        .size(T::ICON_SIZE)
+                        .text_color(theme.colors.foreground)
+                        .with_transformation(
+                            gpui_kit::Transformation::scale(gpui_kit::size(scale, scale))
+                                .with_rotation(gpui_kit::radians(if reduced {
+                                    0.0
+                                } else {
+                                    angle.to_radians()
+                                })),
+                        ),
                 )
-                .state(is_dark)
-                .size(px(icon_size))
-                .stroke_width(1.75),
-            );
+        };
+        let icon_el = div()
+            .relative()
+            .size(T::ICON_SLOT)
+            .flex_none()
+            .left(px(nudge_x))
+            .top(px(nudge_y))
+            .child(icon_layer(
+                IconName::Sun,
+                1.0 - fade,
+                1.0 - swap,
+                T::ICON_ANGLE * swap,
+            ))
+            .child(icon_layer(
+                IconName::Moon,
+                fade,
+                swap,
+                -T::ICON_ANGLE * (1.0 - swap),
+            ));
 
         let variant = self.variant;
         let on_change = self.on_theme_change;
-        let content_key = SharedString::from(format!(
-            "{}:{}:{}",
-            variant.registry_id(),
-            if is_dark { "dark" } else { "light" },
-            self.icon_only
-        ));
+        let content_key =
+            SharedString::from(format!("{}:{}", variant.registry_id(), self.icon_only));
 
         let mut btn = Button::new(self.id)
             .variant(ButtonVariant::Secondary)
@@ -198,6 +241,10 @@ impl RenderOnce for ThemeSwitch {
                     .child(icon_el)
                     .child(visible_label)
             });
+
+        if self.icon_only {
+            btn = btn.square(T::ICON_BUTTON);
+        }
 
         if let Some(handler) = on_change {
             btn = btn.on_click(move |_, window, cx| {
@@ -242,6 +289,32 @@ mod tests {
                     )),
             )
         }
+    }
+
+    struct IconHost;
+    impl Render for IconHost {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            ThemeSwitch::new("disabled-theme")
+                .theme(ThemeMode::Dark)
+                .icon_only(true)
+                .disabled(true)
+                .on_theme_change(|_, _, _| panic!("禁用主题按钮不能触发"))
+        }
+    }
+    #[gpui_kit::test]
+    fn theme_switch_icon_only_has_square_bounds_and_disabled_guard(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Dark, Accent::Neutral, cx);
+        });
+        let (_, cx) = cx.add_window_view(|_, _| IconHost);
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let b = window.find("disabled-theme").bounds();
+            assert_eq!(b.size, gpui_kit::size(T::ICON_BUTTON, T::ICON_BUTTON));
+            window.pointer_down(b.center(), MouseButton::Left, cx);
+            window.pointer_up(b.center(), MouseButton::Left, cx);
+        });
     }
 
     #[gpui_kit::test]

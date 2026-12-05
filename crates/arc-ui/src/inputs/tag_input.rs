@@ -119,7 +119,7 @@ struct TagInputInternal {
     last_draft: SharedString,
     control_hovered: bool,
     pressed_remove: Option<SharedString>,
-    measured_content_h: Rc<RefCell<f32>>,
+    measured_content_h: Rc<RefCell<Option<f32>>>,
     content_bounds: Rc<RefCell<Option<Bounds<Pixels>>>>,
     tag_rects: TagRectMap,
     draft_input: Entity<InputState>,
@@ -140,7 +140,7 @@ impl TagInputInternal {
             last_draft: "".into(),
             control_hovered: false,
             pressed_remove: None,
-            measured_content_h: Rc::new(RefCell::new(TAG_INPUT_MIN_CONTENT_H_PX)),
+            measured_content_h: Rc::new(RefCell::new(None)),
             content_bounds: Rc::new(RefCell::new(None)),
             tag_rects: Rc::new(RefCell::new(HashMap::new())),
             draft_input,
@@ -337,21 +337,19 @@ impl RenderOnce for TagInput {
             .is_focused(window);
 
         // Shell height spring (`motion.spring.smooth`).
-        let measured_h = (*snap.measured_content_h.borrow()).max(TAG_INPUT_MIN_CONTENT_H_PX);
-        let shell_h = if reduced {
-            measured_h
-        } else {
-            arc_spring_with_options(
-                (self.id.clone(), "control-h"),
-                measured_h,
-                SpringOptions::new(motion.spring.smooth)
-                    .with_initial_value(TAG_INPUT_MIN_CONTENT_H_PX),
-                window,
-                cx,
-            )
-            .value
-            .max(TAG_INPUT_MIN_CONTENT_H_PX)
-        };
+        let measured_h = snap
+            .measured_content_h
+            .borrow()
+            .map(|h| h.max(TAG_INPUT_MIN_CONTENT_H_PX));
+        let shell_h = arc_motion::arc_measured_spring(
+            (self.id.clone(), "control-h"),
+            measured_h,
+            TAG_INPUT_MIN_CONTENT_H_PX,
+            motion.spring.smooth,
+            window,
+            cx,
+        )
+        .max(TAG_INPUT_MIN_CONTENT_H_PX);
 
         // Pick ring geometry & spring glide (`motion.spring.morph`).
         let active_rect = active_pick
@@ -491,8 +489,8 @@ impl RenderOnce for TagInput {
                 *content_b_ref.borrow_mut() = Some(rect);
                 let h = f32::from(rect.size.height).max(TAG_INPUT_MIN_CONTENT_H_PX);
                 let prev = *content_h_ref.borrow();
-                *content_h_ref.borrow_mut() = h;
-                if (prev - h).abs() > 0.5 {
+                *content_h_ref.borrow_mut() = Some(h);
+                if prev.is_none_or(|prev| (prev - h).abs() > 0.5) {
                     window.request_animation_frame();
                 }
             },

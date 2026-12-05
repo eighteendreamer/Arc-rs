@@ -23,7 +23,7 @@ use arc_motion::{is_reduced_motion, motion_now};
 use arc_tokens::{ActiveArcTheme as _, Radii, Shadows, Typography, oklab_mix};
 use gpui_kit::{
     App, ElementId, Entity, Hsla, IntoElement, KeyDownEvent, MouseButton, ParentElement,
-    PathBuilder, RenderOnce, Role, SharedString, Styled, Window, canvas,
+    PathBuilder, RenderOnce, Role, SharedString, Styled, TestSupportExt as _, Window, canvas,
     component::input::{Input as KitInput, InputState},
     div, point,
     prelude::*,
@@ -354,6 +354,7 @@ type RetryCallback = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 struct ChatThreadInternal {
     picker_for: Option<SharedString>,
     input_state: Entity<InputState>,
+    scroll: gpui_kit::ScrollHandle,
 }
 
 /// Arc `ChatThread` — grouped chat messages, reactions, read receipts, typing dots, and composer.
@@ -482,12 +483,14 @@ impl RenderOnce for ChatThread {
                 Rc::new(RefCell::new(ChatThreadInternal {
                     picker_for: None,
                     input_state,
+                    scroll: gpui_kit::ScrollHandle::new(),
                 }))
             },
         );
         let shared = state.read(cx).clone();
         let picker_for = shared.borrow().picker_for.clone();
         let input_state = shared.borrow().input_state.clone();
+        let scroll = shared.borrow().scroll.clone();
 
         let people: HashMap<SharedString, ChatParticipant> = self
             .participants
@@ -544,10 +547,13 @@ impl RenderOnce for ChatThread {
             .id(ElementId::Name(
                 format!("arc-chat-thread-log-{:?}", self.id).into(),
             ))
+            .test_support()
             .role(Role::Log)
             .aria_label(self.label)
             .flex_1()
             .overflow_y_scroll()
+            .track_scroll(&scroll)
+            .on_scroll(arc_motion::scroll_chain_handler(&scroll, false))
             .px(px(16.0))
             .py(px(12.0))
             .flex()

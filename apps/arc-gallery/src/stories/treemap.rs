@@ -205,37 +205,33 @@ impl Render for TreemapStory {
             });
         }
 
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
-            .child(
-                div().flex().items_center().gap(Spacing::S2).child(
-                    Button::new("story-treemap-color")
-                        .label(if self.color_mode {
-                            if locale == Locale::ZhCn {
-                                "着色模式：第二指标色阶"
-                            } else {
-                                "Color: Secondary metric"
-                            }
-                        } else if locale == Locale::ZhCn {
-                            "着色模式：分组类别色"
+        let controls = div().flex().flex_wrap().gap(Spacing::S4).child(
+            div().flex().items_center().gap(Spacing::S2).child(
+                Button::new("story-treemap-color")
+                    .label(if self.color_mode {
+                        if locale == Locale::ZhCn {
+                            "着色模式：第二指标色阶"
                         } else {
-                            "Color: Branch category"
-                        })
-                        .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Sm)
-                        .on_click(move |_, _, cx| {
-                            e_mode.update(cx, |this, cx| {
-                                this.color_mode = !this.color_mode;
-                                cx.notify();
-                            });
-                        }),
-                ),
-            )
-            .child(chart);
+                            "Color: Secondary metric"
+                        }
+                    } else if locale == Locale::ZhCn {
+                        "着色模式：分组类别色"
+                    } else {
+                        "Color: Branch category"
+                    })
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(move |_, _, cx| {
+                        e_mode.update(cx, |this, cx| {
+                            this.color_mode = !this.color_mode;
+                            cx.notify();
+                        });
+                    }),
+            ),
+        );
 
-        ComponentDocPage::new(&TREEMAP_DOC, preview).into_any_element()
+        ComponentDocPage::new(&TREEMAP_DOC, chart)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

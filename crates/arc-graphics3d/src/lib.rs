@@ -9,6 +9,10 @@
 //! OBJ 支持三角形/凸共面四边形、分组和法线，不应用 MTL/纹理。暂不承诺完整 PBR、
 //! 骨骼动画、glTF 或刚体物理。
 
+pub mod projected_image;
+pub use projected_image::{ProjectedImageParams, ProjectedImageRenderer};
+pub mod reflective;
+pub use reflective::{ReflectiveParams, ReflectiveRenderer, ReflectiveTexture};
 mod bvh;
 mod obj;
 mod renderer;

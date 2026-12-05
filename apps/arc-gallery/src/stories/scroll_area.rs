@@ -242,7 +242,7 @@ impl Render for ScrollAreaStory {
             ScrollbarsVisibility::Auto
         };
 
-        let preview = div()
+        let controls = div()
             .w_full()
             .max_w(px(560.0))
             .mx_auto()
@@ -298,7 +298,13 @@ impl Render for ScrollAreaStory {
                                 }
                             }),
                     ),
-            )
+            );
+        let preview = div()
+            .w_full()
+            .max_w(px(560.0))
+            .flex()
+            .flex_col()
+            .gap(Spacing::S4)
             .child(
                 div()
                     .w_full()
@@ -341,6 +347,8 @@ impl Render for ScrollAreaStory {
                     ),
             );
 
-        ComponentDocPage::new(&SCROLL_AREA_DOC, preview).into_any_element()
+        ComponentDocPage::new(&SCROLL_AREA_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

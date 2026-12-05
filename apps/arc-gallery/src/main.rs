@@ -7,6 +7,7 @@ mod app;
 mod doc_page;
 mod home;
 mod lightfall;
+mod startup;
 mod stories;
 
 use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
@@ -89,38 +90,53 @@ fn main() {
         set_locale(Locale::ZhCn, cx);
         install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
 
-        let options = WindowOptions {
-            titlebar: Some(TitlebarOptions {
-                title: Some("Arc-rs Gallery".into()),
-                ..Default::default()
-            }),
-            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                None,
-                size(px(1200.0), px(780.0)),
-                cx,
-            ))),
-            focus: true,
-            show: true,
-            ..Default::default()
-        };
-
-        gpui_kit::open_window(options, cx, |window, cx| {
-            let boot = std::time::Instant::now();
-            let view = cx.new(|cx| GalleryApp::new(window, cx));
-            // 诊断用：ARC_GALLERY_BOOT_LOG=1 输出启动各阶段耗时。
-            if std::env::var_os("ARC_GALLERY_BOOT_LOG").is_some() {
-                eprintln!(
-                    "boot: gallery state {:.1} ms",
-                    boot.elapsed().as_secs_f64() * 1000.0
-                );
+        cx.on_window_closed(|cx, _| {
+            if cx.windows().is_empty() {
+                cx.quit();
             }
-            #[cfg(all(debug_assertions, target_os = "windows"))]
-            app::start_home_preview(view.clone(), window, cx);
-            view
         })
-        .expect("failed to open arc-gallery window");
+        .detach();
+        if std::env::var_os("ARC_GALLERY_SKIP_SPLASH").is_some() {
+            open_gallery(true, cx).expect("failed to open arc-gallery window");
+        } else {
+            startup::open(cx).expect("failed to open startup window");
+        }
         cx.activate(true);
     });
+}
+
+fn open_gallery(show: bool, cx: &mut gpui_kit::App) -> gpui_kit::Result<gpui_kit::AnyWindowHandle> {
+    let options = WindowOptions {
+        titlebar: Some(TitlebarOptions {
+            title: Some("Arc-rs Gallery".into()),
+            ..Default::default()
+        }),
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+            None,
+            size(px(1200.0), px(780.0)),
+            cx,
+        ))),
+        focus: show,
+        show,
+        app_id: Some("arc-gallery".into()),
+        ..Default::default()
+    };
+
+    let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+        let boot = std::time::Instant::now();
+        let view = cx.new(|cx| GalleryApp::new(window, cx));
+        // 诊断用：ARC_GALLERY_BOOT_LOG=1 输出启动各阶段耗时。
+        if std::env::var_os("ARC_GALLERY_BOOT_LOG").is_some() {
+            eprintln!(
+                "boot: gallery state {:.1} ms",
+                boot.elapsed().as_secs_f64() * 1000.0
+            );
+        }
+        #[cfg(all(debug_assertions, target_os = "windows"))]
+        app::start_home_preview(view.clone(), window, cx);
+        view
+    })?;
+    Ok(handle)
 }
 
 #[cfg(all(test, not(target_family = "wasm")))]

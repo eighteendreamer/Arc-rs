@@ -21,14 +21,13 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use arc_motion::{
-    arc_spring, arc_spring_with_options, is_reduced_motion, motion_now, spring::SpringOptions,
-};
+use arc_motion::{arc_spring, is_reduced_motion, motion_now};
 use arc_tokens::{ActiveArcTheme as _, Radii, Spacing, SpringSpec, Typography, oklab_mix};
 use gpui_kit::{
     AnyElement, App, Bounds, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent, MouseButton,
-    ParentElement, PathBuilder, Pixels, RenderOnce, Role, SharedString, Styled, Window,
-    assets::IconName, base::StyledExt as _, canvas, div, point, prelude::*, px, svg,
+    ParentElement, PathBuilder, Pixels, RenderOnce, Role, SharedString, Styled,
+    TestSupportExt as _, Window, assets::IconName, base::StyledExt as _, canvas, div, point,
+    prelude::*, px, svg,
 };
 
 type OpenChangeCallback = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
@@ -218,7 +217,7 @@ struct AnnouncementInternalState {
     last_tick_at: f64,
     slide_started_at: f64,
     ended_countdowns: HashSet<SharedString>,
-    measured_viewport_height: Rc<RefCell<f32>>,
+    measured_viewport_height: Rc<RefCell<Option<f32>>>,
     measured_bar_height: Rc<RefCell<f32>>,
     focus_handle: FocusHandle,
 }
@@ -477,7 +476,7 @@ impl RenderOnce for AnnouncementBar {
                     last_tick_at: now,
                     slide_started_at: now - 1.0,
                     ended_countdowns: HashSet::new(),
-                    measured_viewport_height: Rc::new(RefCell::new(34.0)),
+                    measured_viewport_height: Rc::new(RefCell::new(None)),
                     measured_bar_height: Rc::new(RefCell::new(48.0)),
                     focus_handle: cx.focus_handle(),
                 }))
@@ -934,23 +933,16 @@ impl RenderOnce for AnnouncementBar {
         }
 
         let vp_h_ref = snapshot.measured_viewport_height.clone();
-        let target_vp_h = {
-            let h = *vp_h_ref.borrow();
-            if h >= 32.0 { h } else { 34.0 }
-        };
-        let animated_vp_h = if reduced {
-            target_vp_h
-        } else {
-            arc_spring_with_options(
-                (self.id.clone(), "viewport-height"),
-                target_vp_h,
-                SpringOptions::new(SpringSpec::visual(0.32, 0.0)).with_initial_value(target_vp_h),
-                window,
-                cx,
-            )
-            .value
-            .max(32.0)
-        };
+        let target_vp_h = vp_h_ref.borrow().map(|h| h.max(32.0));
+        let animated_vp_h = arc_motion::arc_measured_spring(
+            (self.id.clone(), "viewport-height"),
+            target_vp_h,
+            34.0,
+            SpringSpec::visual(0.32, 0.0),
+            window,
+            cx,
+        )
+        .max(32.0);
         let measure_vp_ref = vp_h_ref.clone();
 
         let bar_surface = bar_surface
@@ -978,8 +970,8 @@ impl RenderOnce for AnnouncementBar {
                                 if let Some(b) = children_bounds.first() {
                                     let h = f32::from(b.size.height).max(32.0);
                                     let prev = *measure_vp_ref.borrow();
-                                    if (prev - h).abs() > 0.5 {
-                                        *measure_vp_ref.borrow_mut() = h;
+                                    if prev.is_none_or(|prev| (prev - h).abs() > 0.5) {
+                                        *measure_vp_ref.borrow_mut() = Some(h);
                                         window.request_animation_frame();
                                     }
                                 }
@@ -1007,6 +999,7 @@ impl RenderOnce for AnnouncementBar {
         let open_clamped = open_scale.clamp(0.0, 1.0);
         let mut outer = div()
             .id(self.id)
+            .test_support()
             .role(Role::Region)
             .track_focus(&focus_handle)
             .w_full()

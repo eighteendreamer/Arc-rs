@@ -138,6 +138,8 @@ pub struct DatePicker {
     disabled: bool,
     width: Option<Pixels>,
     on_change: Option<DatePickerValueHandler>,
+    #[cfg(test)]
+    changed_probe: Option<Rc<RefCell<f64>>>,
 }
 
 impl DatePicker {
@@ -156,6 +158,8 @@ impl DatePicker {
             disabled: false,
             width: None,
             on_change: None,
+            #[cfg(test)]
+            changed_probe: None,
         }
     }
 
@@ -250,7 +254,10 @@ impl RenderOnce for DatePicker {
                 day: 1,
             }));
         let internal = window.use_keyed_state(state_id, cx, |_, cx| {
-            DatePickerInternal::new(initial_month, cx)
+            let mut state = DatePickerInternal::new(initial_month, cx);
+            // 首次受控值是初始内容，不是用户改值。
+            state.seen_value = Some(self.value.or(self.default_value));
+            state
         });
 
         // A picked day lets the highlight glide onto it and the footer confirm it, then the
@@ -297,6 +304,10 @@ impl RenderOnce for DatePicker {
             seen.unwrap_or(self.default_value)
         };
         let snap_state = internal.read(cx).clone();
+        #[cfg(test)]
+        if let Some(probe) = self.changed_probe.as_ref() {
+            *probe.borrow_mut() = snap_state.changed_at_secs;
+        }
         let open = snap_state.open && !self.disabled;
         let shown = value
             .map(format_date)
@@ -872,6 +883,47 @@ mod tests {
             window.click(dp_element("trigger"), cx);
             window.render_frame(cx);
             assert!(window.try_find(dp_element("popover")).is_none());
+        });
+    }
+
+    #[gpui_kit::test]
+    fn date_picker_initial_controlled_value_does_not_roll(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+            arc_motion::set_reduced_motion(arc_motion::ReducedMotionChoice::Allow, cx);
+        });
+        struct InitialHost {
+            day: u32,
+            probe: Rc<RefCell<f64>>,
+        }
+        impl Render for InitialHost {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let mut picker = DatePicker::new("initial-date", "Date").value(CalendarDate {
+                    year: 2026,
+                    month: 11,
+                    day: self.day,
+                });
+                picker.changed_probe = Some(self.probe.clone());
+                div().w(px(420.0)).child(picker)
+            }
+        }
+        let probe = Rc::new(RefCell::new(0.0));
+        let (view, cx) = cx.add_window_view(|_, _| InitialHost {
+            day: 10,
+            probe: probe.clone(),
+        });
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            assert_eq!(*probe.borrow(), f64::NEG_INFINITY);
+        });
+        view.update(cx, |v, cx| {
+            v.day = 15;
+            cx.notify();
+        });
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            assert!(probe.borrow().is_finite(), "真实外部更新仍保留翻滚动效");
         });
     }
 

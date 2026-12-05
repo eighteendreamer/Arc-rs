@@ -13,14 +13,14 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use arc_motion::{
-    BlurFallback, CubicBezier, TransformOrigin, arc_spring, arc_spring_with_options,
-    is_reduced_motion, motion_now, scaled_bounds, spring::SpringOptions,
+    BlurFallback, CubicBezier, arc_spring, arc_spring_with_options, is_reduced_motion, motion_now,
+    spring::SpringOptions,
 };
 use arc_tokens::{ActiveArcTheme as _, ControlHeights, Radii, Spacing, Typography, oklab_mix};
 use gpui_kit::{
-    App, BorderStyle, Corners, Edges, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent,
-    KeyUpEvent, MouseButton, ParentElement, PathBuilder, Pixels, RenderOnce, SharedString, Styled,
-    Window, assets::IconName, base::Button as BaseButton, canvas, div, point, prelude::*, px, quad,
+    App, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent, KeyUpEvent, MouseButton,
+    ParentElement, PathBuilder, Pixels, RenderOnce, SharedString, Styled, Window, assets::IconName,
+    base::Button as BaseButton, canvas, div, point, prelude::*, px,
 };
 
 type ValueChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
@@ -120,7 +120,6 @@ struct ActionSwapInternal {
     phase_changed_at_secs: f64,
     hovered: bool,
     pressed: bool,
-    measured_btn_w: Rc<RefCell<f32>>,
     measured_label_w: Rc<RefCell<f32>>,
     has_measured: Rc<RefCell<bool>>,
 }
@@ -137,7 +136,6 @@ impl ActionSwapInternal {
             phase_changed_at_secs: now - 10.0,
             hovered: false,
             pressed: false,
-            measured_btn_w: Rc::new(RefCell::new(0.0)),
             measured_label_w: Rc::new(RefCell::new(0.0)),
             has_measured: Rc::new(RefCell::new(false)),
         }
@@ -404,25 +402,6 @@ impl RenderOnce for ActionSwap {
         let inactive = self.disabled || self.states.len() < 2;
         let inert = inactive || working;
 
-        // Press scale (`>220px -> 0.985`, else `0.97`)
-        let btn_w = *snap.measured_btn_w.borrow();
-        let target_scale = if !inert && !reduced && snap.pressed {
-            if btn_w > 220.0 { 0.985 } else { 0.97 }
-        } else {
-            1.0
-        };
-        let animated_scale = if reduced {
-            1.0
-        } else {
-            arc_spring(
-                (self.id.clone(), "press-scale"),
-                target_scale,
-                motion.spring.snappy,
-                window,
-                cx,
-            )
-        };
-
         // Fold spring (`0 -> 1`): eases horizontal padding down until the pill becomes a circle.
         let fold = if reduced {
             if folded { 1.0 } else { 0.0 }
@@ -544,30 +523,16 @@ impl RenderOnce for ActionSwap {
             ),
         };
 
-        let btn_w_ref = snap.measured_btn_w.clone();
-        let backdrop = canvas(
-            move |rect, _, _| {
-                *btn_w_ref.borrow_mut() = f32::from(rect.size.width);
-            },
-            move |rect, _, window, _| {
-                let paint_rect = scaled_bounds(
-                    rect,
-                    animated_scale,
-                    animated_scale,
-                    TransformOrigin::CENTER,
-                );
-                window.paint_quad(quad(
-                    paint_rect,
-                    Corners::all(Radii::PILL),
-                    bg,
-                    Edges::all(px(1.0)),
-                    border,
-                    BorderStyle::Solid,
-                ));
-            },
-        )
-        .absolute()
-        .inset_0();
+        // 背景用真实元素绘制：本组件的绝对定位画布在 GPUI 下拿不到绘制回调，
+        // 底色与描边整块不出现（白字落在白底上等于消失）。按压反馈改为轻微压暗。
+        let backdrop = div()
+            .absolute()
+            .inset_0()
+            .rounded(Radii::PILL)
+            .bg(bg)
+            .border_1()
+            .border_color(border)
+            .when(snap.pressed && !inert, |this| this.opacity(0.92));
 
         let label_w_ref = snap.measured_label_w.clone();
         let has_m_ref = snap.has_measured.clone();

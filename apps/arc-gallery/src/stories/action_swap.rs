@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
+use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Spacing, Typography};
 use arc_ui::{ActionSwap, ActionSwapSize, ActionSwapState, ActionSwapTone};
 use gpui_kit::{
     Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, assets::IconName,
@@ -124,7 +124,7 @@ ActionSwap::new("send-mail")
             "Width and `fold` padding share `motion.spring.morph`; omitting `pending_label` folds cleanly into a circle with a 750ms ring spinner.",
         ),
         Bilingual::new(
-            "支持 `Success` / `Warning` 浅色语义底色 + 高亮图标，减弱动画下取消缩放与位移动画。",
+            "支持 `Success` / `Warning` 浅色语义底色 + 高亮图标；减弱动画时取消位移与文字入场。",
             "Tinted `Success`/`Warning` tones highlight the icon while Reduce Motion snaps transitions immediately.",
         ),
     ],
@@ -159,15 +159,13 @@ impl Render for ActionSwapStory {
         let colors = cx.arc_theme().colors;
         let locale = cx.arc_locale();
 
+        // 不再套一层白卡片：固定预览框本身已经是带边界的表面，再包一层会出现
+        // “框里还有一个框”，三个胶囊也被挤到卡片右侧。
         let preview = div()
             .flex()
             .flex_col()
-            .gap(Spacing::S4)
-            .p(Spacing::S5)
-            .rounded(Radii::PANEL)
-            .bg(colors.surface_raised)
-            .border_1()
-            .border_color(colors.border)
+            .items_center()
+            .gap(Spacing::S5)
             .child(
                 div()
                     .flex()

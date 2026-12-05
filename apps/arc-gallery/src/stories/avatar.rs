@@ -151,20 +151,20 @@ impl Render for AvatarStory {
                             .size(AvatarSize::Xl)
                             .status_opt(status),
                     ),
-            )
-            .child(
-                div().child(
-                    Button::new("story-avatar-status")
-                        .label(locale.text("切换在线状态（在线 / 离线 / 隐藏）", "Cycle status"))
-                        .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Sm)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.status_idx += 1;
-                            cx.notify();
-                        })),
-                ),
             );
+        let controls = div().child(
+            div().child(
+                Button::new("story-avatar-status")
+                    .label(locale.text("切换在线状态（在线 / 离线 / 隐藏）", "Cycle status"))
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.status_idx += 1;
+                        cx.notify();
+                    })),
+            ),
+        );
 
-        ComponentDocPage::new(&AVATAR_DOC, preview)
+        ComponentDocPage::new(&AVATAR_DOC, preview).preview_controls(controls)
     }
 }

@@ -154,6 +154,8 @@ struct ContextMenuInternal {
     open: bool,
     opened_at_secs: f64,
     anchor_window_pt: Point<Pixels>,
+    /// 打开时目标自身的窗口原点；之后目标因文档滚动而移动时，用它计算位移补偿。
+    anchor_target_origin: Option<Point<Pixels>>,
     highlighted: Option<usize>,
     pressed_item: Option<usize>,
     pointer_mode: bool,
@@ -171,6 +173,7 @@ impl ContextMenuInternal {
             open: false,
             opened_at_secs: now - 10.0,
             anchor_window_pt: point(px(0.0), px(0.0)),
+            anchor_target_origin: None,
             highlighted: None,
             pressed_item: None,
             pointer_mode: false,
@@ -279,6 +282,24 @@ impl RenderOnce for ContextMenu {
         let snap = internal.read(cx).clone();
         let is_open = snap.open;
 
+        // 目标位于可滚动文档中时，滚动会改变目标的窗口坐标。这里把锚点按目标的
+        // 实际位移一起平移，避免菜单停留在旧屏幕位置、与内容脱节。
+        let mut anchor_pt = snap.anchor_window_pt;
+        if is_open
+            && let (Some(opened_origin), Some(target)) =
+                (snap.anchor_target_origin, *snap.target_bounds.borrow())
+        {
+            let dx = target.origin.x - opened_origin.x;
+            let dy = target.origin.y - opened_origin.y;
+            if dx != px(0.0) || dy != px(0.0) {
+                anchor_pt = point(anchor_pt.x + dx, anchor_pt.y + dy);
+                internal.update(cx, |s, _| {
+                    s.anchor_window_pt = anchor_pt;
+                    s.anchor_target_origin = Some(target.origin);
+                });
+            }
+        }
+
         let menu_presence = ArcPresence::new((self.id.clone(), "menu-presence"), is_open)
             .animate_initial(false)
             .config(ArcPresenceConfig {
@@ -324,6 +345,7 @@ impl RenderOnce for ContextMenu {
         let int_right = internal.clone();
         let int_left = internal.clone();
         let target_b_for_left = snap.target_bounds.clone();
+        let target_b_for_right = snap.target_bounds.clone();
         let focus_for_right = snap.menu_focus.clone();
         let focus_for_left = snap.menu_focus.clone();
 
@@ -339,6 +361,7 @@ impl RenderOnce for ContextMenu {
                     s.open = true;
                     s.opened_at_secs = t_now;
                     s.anchor_window_pt = event.position;
+                    s.anchor_target_origin = target_b_for_right.borrow().map(|b| b.origin);
                     s.highlighted = None;
                     s.last_highlight_rect = None;
                     s.grace_until_secs = None;
@@ -365,6 +388,7 @@ impl RenderOnce for ContextMenu {
                     s.open = true;
                     s.opened_at_secs = t_now;
                     s.anchor_window_pt = point(rect.origin.x + px(12.0), rect.bottom() + px(8.0));
+                    s.anchor_target_origin = Some(rect.origin);
                     s.highlighted = None;
                     s.last_highlight_rect = None;
                     s.grace_until_secs = None;
@@ -382,8 +406,8 @@ impl RenderOnce for ContextMenu {
             let vp = window.viewport_size();
             let est_h = (self.items.len() as f32 * ROW_HEIGHT + 12.0).min(300.0);
             let (clamped_x, clamped_y) = clamp_to_viewport(
-                f32::from(snap.anchor_window_pt.x),
-                f32::from(snap.anchor_window_pt.y),
+                f32::from(anchor_pt.x),
+                f32::from(anchor_pt.y),
                 MENU_WIDTH,
                 est_h,
                 f32::from(vp.width),
@@ -758,7 +782,8 @@ mod tests {
 
     use arc_tokens::{Accent, Spacing, ThemeMode, install_arc_theme};
     use gpui_kit::{
-        Context, MouseButton, Render, Role, TestAppContext, div,
+        Context, MouseButton, Render, Role, ScrollHandle, TestAppContext, TestSupportExt as _, div,
+        point, px, size,
         test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _},
     };
 
@@ -835,6 +860,82 @@ mod tests {
             window.pointer_down(ipos, MouseButton::Left, cx);
             window.pointer_up(ipos, MouseButton::Left, cx);
             assert_eq!(copied.get(), 1);
+        });
+    }
+
+    /// 可滚动文档中打开菜单后再滚动：菜单锚点应与目标同步位移，而不是停在旧屏幕位置。
+    struct ScrollHost {
+        scroll: ScrollHandle,
+    }
+
+    impl Render for ScrollHost {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(
+                div()
+                    .id("ctx-scroll-host")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(div().h(px(320.0)))
+                            .child(
+                                ContextMenu::new("scroll-ctx")
+                                    .label("滚动菜单目标")
+                                    .items([
+                                        ContextMenuItem::new("copy", "复制链接"),
+                                        ContextMenuItem::new("del", "删除项目"),
+                                    ])
+                                    .child(
+                                        div()
+                                            .id("scroll-ctx-anchor")
+                                            .test_support()
+                                            .w(px(240.0))
+                                            .h(px(80.0))
+                                            .child("右键此处"),
+                                    ),
+                            )
+                            .child(div().h(px(700.0))),
+                    ),
+            )
+        }
+    }
+
+    #[gpui_kit::test]
+    fn context_menu_follows_target_when_document_scrolls(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| ScrollHost {
+            scroll: ScrollHandle::new(),
+        });
+        cx.simulate_resize(size(px(800.0), px(600.0)));
+
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let before = window.find("scroll-ctx-anchor").bounds();
+            window.pointer_down(before.center(), MouseButton::Right, cx);
+            window.pointer_up(before.center(), MouseButton::Right, cx);
+            window.render_frame(cx);
+            let item_before = window.find_by_label("复制链接").bounds();
+
+            let scroll = view.read(cx).scroll.clone();
+            scroll.set_offset(point(px(0.0), px(-120.0)));
+            window.render_frame(cx);
+            window.render_frame(cx);
+
+            let after = window.find("scroll-ctx-anchor").bounds();
+            let item_after = window.find_by_label("复制链接").bounds();
+            let target_dy = f32::from(after.origin.y) - f32::from(before.origin.y);
+            let menu_dy = f32::from(item_after.origin.y) - f32::from(item_before.origin.y);
+            assert!(target_dy < -100.0, "目标应随文档上移，实际 {target_dy}px");
+            assert!(
+                (target_dy - menu_dy).abs() <= 1.5,
+                "菜单应与目标同步位移：目标 {target_dy}px，菜单 {menu_dy}px"
+            );
         });
     }
 }

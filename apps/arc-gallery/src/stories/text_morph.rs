@@ -105,6 +105,43 @@ impl Render for TextMorphStory {
         let locale = cx.arc_locale();
         let (zh, en) = PUBLISH[self.step % PUBLISH.len()];
 
+        let controls = div()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .items_center()
+            .gap(Spacing::S2)
+            .child(
+                Button::new("story-morph-next")
+                    .label(locale.text("下一个状态", "Next state"))
+                    .variant(ButtonVariant::Primary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.step += 1;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("story-morph-reset")
+                    .label(locale.text("重置", "Reset"))
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.step = 0;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("story-morph-follow-toggle")
+                    .label(locale.text("切换关注", "Toggle follow"))
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.following = !this.following;
+                        cx.notify();
+                    })),
+            );
+
         let preview =
             div()
                 .flex()
@@ -116,41 +153,10 @@ impl Render for TextMorphStory {
                 .border_1()
                 .border_color(colors.border)
                 .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(Spacing::S4)
-                        .child(
-                            TextMorph::new("story-morph-publish", locale.text(zh, en))
-                                .text_size(Typography::TEXT_3XL),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_row()
-                                .flex_wrap()
-                                .gap(Spacing::S2)
-                                .child(
-                                    Button::new("story-morph-next")
-                                        .label(locale.text("下一个状态", "Next state"))
-                                        .variant(ButtonVariant::Primary)
-                                        .size(ButtonSize::Sm)
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.step += 1;
-                                            cx.notify();
-                                        })),
-                                )
-                                .child(
-                                    Button::new("story-morph-reset")
-                                        .label(locale.text("重置", "Reset"))
-                                        .variant(ButtonVariant::Secondary)
-                                        .size(ButtonSize::Sm)
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.step = 0;
-                                            cx.notify();
-                                        })),
-                                ),
-                        ),
+                    div().flex().flex_col().gap(Spacing::S4).child(
+                        TextMorph::new("story-morph-publish", locale.text(zh, en))
+                            .text_size(Typography::TEXT_3XL),
+                    ),
                 )
                 .child(
                     div()
@@ -168,16 +174,6 @@ impl Render for TextMorphStory {
                                 },
                             )
                             .text_size(Typography::TEXT_XL),
-                        )
-                        .child(
-                            Button::new("story-morph-follow-toggle")
-                                .label(locale.text("切换关注", "Toggle follow"))
-                                .variant(ButtonVariant::Secondary)
-                                .size(ButtonSize::Sm)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.following = !this.following;
-                                    cx.notify();
-                                })),
                         ),
                 )
                 .child(
@@ -207,6 +203,6 @@ impl Render for TextMorphStory {
                         ),
                 );
 
-        ComponentDocPage::new(&TEXT_MORPH_DOC, preview)
+        ComponentDocPage::new(&TEXT_MORPH_DOC, preview).preview_controls(controls)
     }
 }

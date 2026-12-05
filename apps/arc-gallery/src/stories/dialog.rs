@@ -133,7 +133,7 @@ impl Render for DialogStory {
 
         let (title, description, body_note) = match step {
             0 => (
-                locale.text("发布 Arc-rs v0.3.0", "Publish Arc-rs v0.3.0"),
+                locale.text("发布 Arc-rs v0.4.0", "Publish Arc-rs v0.4.0"),
                 locale.text(
                     "将向工作区推送最新 P3 浮层组件包并更新变更日志。",
                     "This will publish the P3 overlay package and update the workspace changelog.",
@@ -250,5 +250,77 @@ impl Render for DialogStory {
             );
 
         ComponentDocPage::new(&DIALOG_DOC, preview)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arc_motion::{ReducedMotionChoice, set_reduced_motion};
+    use arc_tokens::{Accent, ThemeMode, install_arc_theme};
+    use gpui_kit::{
+        App, ElementId, MouseButton, TestAppContext, point, px, size,
+        test::{TestEventExt as _, TestWindowExt as _},
+    };
+
+    fn child(name: &'static str) -> ElementId {
+        ElementId::NamedChild(ElementId::from("story-arc-dialog").into(), name.into())
+    }
+
+    /// 测试时钟默认冻结；推进时钟并多渲染几帧，让退场遮罩完成卸载。
+    /// 否则上一轮的整窗 deferred 遮罩会留在最上层，挡住后续点击。
+    fn settle(w: &mut Window, cx: &mut App) {
+        cx.background_executor()
+            .advance_clock(std::time::Duration::from_millis(400));
+        for _ in 0..3 {
+            w.render_frame(cx);
+        }
+    }
+
+    #[gpui_kit::test]
+    fn fixed_preview_dialog_uses_window_backdrop_and_preserves_frame(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+            set_reduced_motion(ReducedMotionChoice::Reduce, cx);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| DialogStory::new());
+        for width in [900.0, 420.0] {
+            cx.simulate_resize(size(px(width), px(1000.0)));
+            cx.update(|w, cx| {
+                w.render_frame(cx);
+                w.render_frame(cx);
+                let frame = w.find("doc-preview-frame-dialog").bounds();
+                w.click(child("trigger"), cx);
+                w.render_frame(cx);
+                w.render_frame(cx);
+                assert!(view.read(cx).open);
+                let backdrop = w.find(child("backdrop")).bounds();
+                assert_eq!(backdrop.origin, point(px(0.0), px(0.0)));
+                assert_eq!(backdrop.size, size(px(width), px(1000.0)));
+                w.click("dialog-step-toggle", cx);
+                w.render_frame(cx);
+                assert_eq!(view.read(cx).step, 1);
+                w.press("escape", cx);
+                w.render_frame(cx);
+                assert!(!view.read(cx).open);
+                settle(w, cx);
+                w.click(child("trigger"), cx);
+                w.render_frame(cx);
+                // 窗口级“外部按下”监听会用 1ms 打开窗口过滤掉触发的同一次点击；
+                // 测试时钟默认冻结，需要显式推进，模拟真实用户稍后点击遮罩。
+                cx.background_executor()
+                    .advance_clock(std::time::Duration::from_millis(5));
+                w.render_frame(cx);
+                assert!(view.read(cx).open);
+                let outside = point(px(4.0), px(4.0));
+                w.pointer_down(outside, MouseButton::Left, cx);
+                w.pointer_up(outside, MouseButton::Left, cx);
+                w.render_frame(cx);
+                assert!(!view.read(cx).open);
+                assert_eq!(w.find("doc-preview-frame-dialog").bounds(), frame);
+                settle(w, cx);
+            });
+        }
     }
 }

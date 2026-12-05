@@ -307,7 +307,7 @@ impl Render for BottomSheetStory {
             }));
 
         let view_mode = cx.entity().downgrade();
-        let preview = div()
+        let controls = div()
             .w_full()
             .flex()
             .flex_col()
@@ -325,7 +325,10 @@ impl Render for BottomSheetStory {
                             .size(ButtonSize::Sm)
                             .variant(ButtonVariant::Ghost)
                             .label(if three_stops {
-                                locale.text("当前：三档 [40%, 66%, 92%]", "Mode: 3 detents [40%, 66%, 92%]")
+                                locale.text(
+                                    "当前：三档 [40%, 66%, 92%]",
+                                    "Mode: 3 detents [40%, 66%, 92%]",
+                                )
                             } else {
                                 locale.text("当前：两档 [45%, 92%]", "Mode: 2 detents [45%, 92%]")
                             })
@@ -339,8 +342,8 @@ impl Render for BottomSheetStory {
                                 }
                             }),
                     ),
-            )
-            .child(
+            );
+        let preview = div().child(
                 BottomSheet::new(
                     "demo-bottom-sheet",
                     locale.text("交互声学与物理播放列表", "Interactive Physics Playlist"),
@@ -376,6 +379,68 @@ impl Render for BottomSheetStory {
                 .content(sheet_body),
             );
 
-        ComponentDocPage::new(&BOTTOM_SHEET_DOC, preview).into_any_element()
+        ComponentDocPage::new(&BOTTOM_SHEET_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arc_motion::{ReducedMotionChoice, set_reduced_motion};
+    use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
+    use gpui_kit::{App, ElementId, TestAppContext, point, px, size, test::TestWindowExt as _};
+
+    fn child(name: &'static str) -> ElementId {
+        ElementId::NamedChild(ElementId::from("demo-bottom-sheet").into(), name.into())
+    }
+
+    fn settle(w: &mut Window, cx: &mut App) {
+        cx.background_executor()
+            .advance_clock(std::time::Duration::from_millis(400));
+        for _ in 0..3 {
+            w.render_frame(cx);
+        }
+    }
+
+    /// 底部面板在固定预览内打开时仍铺满窗口底部，关闭后容器尺寸保持不变。
+    #[gpui_kit::test]
+    fn fixed_preview_bottom_sheet_uses_window_layer_and_closes(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+            set_reduced_motion(ReducedMotionChoice::Reduce, cx);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| BottomSheetStory::new());
+        for width in [900.0, 420.0] {
+            cx.simulate_resize(size(px(width), px(1000.0)));
+            cx.update(|w, cx| {
+                w.render_frame(cx);
+                w.render_frame(cx);
+                let frame = w.find("doc-preview-frame-bottom-sheet").bounds();
+                w.click("open-bottom-sheet-btn", cx);
+                w.render_frame(cx);
+                w.render_frame(cx);
+                assert!(view.read(cx).open);
+
+                let backdrop = w.find(child("backdrop")).bounds();
+                assert_eq!(backdrop.origin, point(px(0.0), px(0.0)));
+                assert_eq!(backdrop.size, size(px(width), px(1000.0)));
+                let sheet = w.find(child("content")).bounds();
+                assert!(
+                    sheet.bottom() >= px(1000.0) - px(1.0),
+                    "面板应贴住窗口底部：{sheet:?}"
+                );
+                assert!(sheet.size.width <= px(width));
+
+                w.click("sheet-close-action", cx);
+                w.render_frame(cx);
+                assert!(!view.read(cx).open);
+                settle(w, cx);
+                assert_eq!(w.find("doc-preview-frame-bottom-sheet").bounds(), frame);
+            });
+        }
     }
 }

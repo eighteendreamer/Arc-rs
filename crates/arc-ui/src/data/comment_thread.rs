@@ -13,16 +13,21 @@
 //!   - Thread-level Resolve / Reopen morphing the full thread into a compact resolved chip.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
     rc::Rc,
 };
 
-use arc_tokens::{ActiveArcTheme as _, Radii, Typography, oklab_mix};
+use arc_motion::{
+    ArcPresence, CubicBezier, arc_spring, arc_spring_with_options, is_reduced_motion, motion_now,
+    spring::SpringOptions,
+};
+use arc_tokens::{ActiveArcTheme as _, Radii, SpringSpec, Typography, oklab_mix};
 use gpui_kit::{
-    AnyElement, App, ElementId, Entity, Hsla, IntoElement, KeyDownEvent, MouseButton,
-    ParentElement, PathBuilder, RenderOnce, Role, SharedString, Styled, Window, canvas,
-    component::input::{Input as KitInput, InputState},
+    AnyElement, App, ElementId, Entity, Focusable as _, Hsla, IntoElement, KeyDownEvent,
+    MouseButton, ParentElement, PathBuilder, RenderOnce, Role, SharedString, Styled,
+    TestSupportExt as _, Window, canvas,
+    component::input::{Input as KitInput, InputEvent, InputState},
     div, point,
     prelude::*,
     px,
@@ -330,16 +335,19 @@ fn paint_check(cx: f32, cy: f32, color: Hsla, window: &mut Window) {
     }
 }
 
-fn paint_chevron_toggle(cx: f32, cy: f32, expanded: bool, color: Hsla, window: &mut Window) {
+fn paint_chevron_toggle(cx: f32, cy: f32, degrees: f32, color: Hsla, window: &mut Window) {
     let mut pb = PathBuilder::stroke(px(1.5));
-    if expanded {
-        pb.move_to(point(px(cx - 3.5), px(cy - 1.8)));
-        pb.line_to(point(px(cx), px(cy + 2.2)));
-        pb.line_to(point(px(cx + 3.5), px(cy - 1.8)));
-    } else {
-        pb.move_to(point(px(cx - 1.8), px(cy - 3.5)));
-        pb.line_to(point(px(cx + 2.2), px(cy)));
-        pb.line_to(point(px(cx - 1.8), px(cy + 3.5)));
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    for (i, (x, y)) in [(-1.8, -3.5), (2.2, 0.0), (-1.8, 3.5)]
+        .into_iter()
+        .enumerate()
+    {
+        let p = point(px(cx + x * cos - y * sin), px(cy + x * sin + y * cos));
+        if i == 0 {
+            pb.move_to(p);
+        } else {
+            pb.line_to(p);
+        }
     }
     if let Ok(p) = pb.build() {
         window.paint_path(p, color);
@@ -348,6 +356,133 @@ fn paint_chevron_toggle(cx: f32, cy: f32, expanded: bool, color: Hsla, window: &
 
 type CommentsCallback = Rc<dyn Fn(Vec<ThreadComment>, &mut Window, &mut App)>;
 type ResolvedCallback = Rc<dyn Fn(bool, &mut Window, &mut App)>;
+
+/// 上游 AutoHeight / grow 共用的自然高度探针；只使用 arc-motion 的时钟与弹簧。
+/// 内层按可用宽度自然排版，外层裁剪动画高度，避免测到自身收缩后的高度。
+fn animated_comment_height(
+    id: ElementId,
+    present: bool,
+    content: impl IntoElement,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let theme = cx.arc_theme().clone();
+    let measured = window
+        .use_keyed_state(
+            ElementId::NamedChild(id.clone().into(), "natural-height".into()),
+            cx,
+            |_, _| Rc::new(Cell::new(None::<f32>)),
+        )
+        .read(cx)
+        .clone();
+    let natural_height = measured.get();
+    let target = if present {
+        natural_height.unwrap_or(0.0)
+    } else {
+        0.0
+    };
+    // 上游 physical(.42, 0)：不是 visualDuration 的默认弹簧近似。
+    let height_spec = SpringSpec::visual(0.42, 0.0).as_physical();
+    let height = if natural_height.is_some() {
+        arc_spring_with_options(
+            (id.clone(), "height"),
+            target,
+            SpringOptions::new(height_spec),
+            window,
+            cx,
+        )
+    } else {
+        arc_motion::SpringSample {
+            value: 0.0,
+            velocity: 0.0,
+            settled: true,
+        }
+    };
+    let fade = ArcPresence::new((id.clone(), "fade"), present)
+        .animate_initial(false)
+        .enter(theme.motion.duration.standard, theme.motion.ease.enter)
+        .exit(theme.motion.duration.instant, theme.motion.ease.standard)
+        .sample(window, cx);
+    if !present && height.settled && !fade.should_render() {
+        return div().into_any_element();
+    }
+    let probe_height = measured.clone();
+    let probe = canvas(
+        move |b, window, _| {
+            let next = f32::from(b.size.height);
+            if probe_height
+                .get()
+                .is_none_or(|last| (last - next).abs() > 0.1)
+            {
+                probe_height.set(Some(next));
+                window.refresh();
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0();
+    let mut inner = div()
+        .relative()
+        .w_full()
+        .flex()
+        .flex_col()
+        .opacity(fade.progress)
+        .child(probe)
+        .child(content);
+    let mut outer = div()
+        .id(id)
+        .test_support()
+        .relative()
+        .w_full()
+        .flex_shrink_0()
+        .overflow_hidden();
+    if measured.get().is_some() {
+        inner = inner.absolute().top_0().left_0();
+        outer = outer.h(px(height.value.max(0.0)));
+    }
+    outer.child(inner).into_any_element()
+}
+
+fn animated_comment_swap(
+    id: ElementId,
+    phase: &str,
+    content: impl IntoElement,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let now = motion_now(cx);
+    let theme = cx.arc_theme().clone();
+    let state = window.use_keyed_state(
+        ElementId::NamedChild(id.clone().into(), "face".into()),
+        cx,
+        |_, _| (phase.to_string(), None::<f64>),
+    );
+    if state.read(cx).0 != phase {
+        state.update(cx, |s, _| {
+            s.0 = phase.to_string();
+            s.1 = Some(now);
+        });
+    }
+    let alpha = if is_reduced_motion(cx) {
+        1.0
+    } else if let Some(start) = state.read(cx).1 {
+        let p = ((now - start) / theme.motion.duration.fast.as_secs_f64()).clamp(0.0, 1.0) as f32;
+        if p < 1.0 {
+            window.request_animation_frame();
+        }
+        CubicBezier::from_spec(theme.motion.ease.enter).sample(p)
+    } else {
+        1.0
+    };
+    animated_comment_height(
+        id,
+        true,
+        div().w_full().opacity(alpha).child(content),
+        window,
+        cx,
+    )
+}
 
 #[derive(Clone)]
 struct CommentThreadInternal {
@@ -359,6 +494,9 @@ struct CommentThreadInternal {
     composer_state: Entity<InputState>,
     edit_state: Entity<InputState>,
     next_serial: usize,
+    focus_handle: gpui_kit::FocusHandle,
+    _input_observers: Rc<Vec<gpui_kit::Subscription>>,
+    resolved: bool,
 }
 
 /// Arc `CommentThread` — nested replies, `@mention` highlighting, inline edit/delete, and resolve chip.
@@ -473,10 +611,16 @@ fn render_avatar_badge(name: &str, size: f32, theme: &arc_tokens::ArcTheme) -> A
         .into_any_element()
 }
 
-fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -> AnyElement {
+fn render_comment_node(
+    comment: &ThreadComment,
+    ctx: &RenderCtx<'_>,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
     let theme = ctx.theme;
     let mine = comment.author.id == ctx.current_user.id;
     let st = ctx.shared.borrow().clone();
+    let node_id = ElementId::Name(format!("arc-cm-node-{:?}-{}", ctx.root_id, comment.id).into());
     let is_editing = st.editing_id.as_ref() == Some(&comment.id);
     let is_confirming = st.confirming_id.as_ref() == Some(&comment.id);
     let is_picking = st.picker_id.as_ref() == Some(&comment.id);
@@ -536,6 +680,10 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                 .gap(px(6.0))
                 .child(
                     div()
+                        .id(ElementId::Name(
+                            format!("arc-cm-edit-field-{:?}-{}", ctx.root_id, comment.id).into(),
+                        ))
+                        .test_support()
                         .px(px(10.0))
                         .py(px(6.0))
                         .rounded(px(12.0))
@@ -555,6 +703,7 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                                     format!("arc-cm-cancel-{:?}-{}", ctx.root_id, comment.id)
                                         .into(),
                                 ))
+                                .test_support()
                                 .role(Role::Button)
                                 .h(px(30.0))
                                 .px(px(12.0))
@@ -576,6 +725,7 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                                 .id(ElementId::Name(
                                     format!("arc-cm-save-{:?}-{}", ctx.root_id, comment.id).into(),
                                 ))
+                                .test_support()
                                 .role(Role::Button)
                                 .h(px(30.0))
                                 .px(px(12.0))
@@ -606,7 +756,13 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                                 .child("Save"),
                         ),
                 );
-            main_col = main_col.child(edit_box);
+            main_col = main_col.child(animated_comment_swap(
+                ElementId::Name(format!("arc-cm-content-{:?}-{}", ctx.root_id, comment.id).into()),
+                "edit",
+                edit_box,
+                window,
+                cx,
+            ));
         } else {
             // Body with @mention spans highlighted in accent_strong
             let segments = split_comment_mentions(comment.body.as_ref(), ctx.mentionable);
@@ -623,7 +779,7 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                     body_row = body_row.child(seg);
                 }
             }
-            main_col = main_col.child(body_row);
+            let body_content = div().w_full().flex().flex_col().child(body_row);
 
             // Footer: reaction pills + contextual actions / confirm / emoji picker
             let mut footer = div()
@@ -657,6 +813,7 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                             format!("arc-cm-rx-{:?}-{}-{}", ctx.root_id, comment.id, rx.emoji)
                                 .into(),
                         ))
+                        .test_support()
                         .role(Role::Button)
                         .h(px(26.0))
                         .pl(px(7.0))
@@ -688,7 +845,19 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                             }
                         })
                         .child(rx.emoji.clone())
-                        .child(rx.users.len().to_string()),
+                        .child(
+                            crate::AnimatedCounter::new(
+                                ElementId::Name(
+                                    format!(
+                                        "arc-cm-count-{:?}-{}-{}",
+                                        ctx.root_id, comment.id, rx.emoji
+                                    )
+                                    .into(),
+                                ),
+                                rx.users.len() as f64,
+                            )
+                            .text_size(Typography::TEXT_XS),
+                        ),
                 );
             }
 
@@ -715,6 +884,7 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                                     format!("arc-cm-del-no-{:?}-{}", ctx.root_id, comment.id)
                                         .into(),
                                 ))
+                                .test_support()
                                 .role(Role::Button)
                                 .h(px(26.0))
                                 .px(px(8.0))
@@ -737,6 +907,7 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                                     format!("arc-cm-del-yes-{:?}-{}", ctx.root_id, comment.id)
                                         .into(),
                                 ))
+                                .test_support()
                                 .role(Role::Button)
                                 .h(px(26.0))
                                 .px(px(8.0))
@@ -775,6 +946,7 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                                 format!("arc-cm-pick-{:?}-{}-{}", ctx.root_id, comment.id, emoji)
                                     .into(),
                             ))
+                            .test_support()
                             .role(Role::Button)
                             .w(px(26.0))
                             .h(px(26.0))
@@ -807,6 +979,7 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                         .id(ElementId::Name(
                             format!("arc-cm-pick-close-{:?}-{}", ctx.root_id, comment.id).into(),
                         ))
+                        .test_support()
                         .role(Role::Button)
                         .w(px(24.0))
                         .h(px(24.0))
@@ -841,6 +1014,7 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                             .id(ElementId::Name(
                                 format!("arc-cm-act-rx-{:?}-{}", ctx.root_id, comment.id).into(),
                             ))
+                            .test_support()
                             .role(Role::Button)
                             .h(px(26.0))
                             .px(px(8.0))
@@ -854,7 +1028,8 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                             .items_center()
                             .text_size(Typography::TEXT_XS)
                             .text_color(theme.colors.text_muted)
-                            .on_mouse_down(MouseButton::Left, move |_, window, _| {
+                            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                                shared_rx.borrow().focus_handle.focus(window, cx);
                                 let mut s = shared_rx.borrow_mut();
                                 s.picker_id = Some(cid_rx.clone());
                                 s.confirming_id = None;
@@ -867,6 +1042,7 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                             .id(ElementId::Name(
                                 format!("arc-cm-act-reply-{:?}-{}", ctx.root_id, comment.id).into(),
                             ))
+                            .test_support()
                             .role(Role::Button)
                             .h(px(26.0))
                             .px(px(8.0))
@@ -881,8 +1057,15 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                             .text_size(Typography::TEXT_XS)
                             .text_color(theme.colors.text_muted)
                             .on_mouse_down(MouseButton::Left, move |_, window, _| {
-                                shared_reply.borrow_mut().reply_to =
-                                    Some((cid_reply.clone(), author_reply.clone()));
+                                let composer = {
+                                    let mut ui = shared_reply.borrow_mut();
+                                    ui.reply_to = Some((cid_reply.clone(), author_reply.clone()));
+                                    ui.composer_state.clone()
+                                };
+                                // 输入框要先挂载到下一帧，焦点才能绑定其原生输入处理器。
+                                window.on_next_frame(move |window, cx| {
+                                    composer.focus_handle(cx).focus(window, cx);
+                                });
                                 window.refresh();
                             })
                             .child("Reply"),
@@ -903,6 +1086,7 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                                     format!("arc-cm-act-edit-{:?}-{}", ctx.root_id, comment.id)
                                         .into(),
                                 ))
+                                .test_support()
                                 .role(Role::Button)
                                 .h(px(26.0))
                                 .px(px(8.0))
@@ -920,6 +1104,10 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                                     edit_st.update(cx, |s, cx| {
                                         s.set_value(body_edit.clone(), window, cx);
                                     });
+                                    let edit_focus = edit_st.clone();
+                                    window.on_next_frame(move |window, cx| {
+                                        edit_focus.focus_handle(cx).focus(window, cx);
+                                    });
                                     let mut s = shared_edit.borrow_mut();
                                     s.editing_id = Some(cid_edit.clone());
                                     s.confirming_id = None;
@@ -934,6 +1122,7 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                                     format!("arc-cm-act-del-{:?}-{}", ctx.root_id, comment.id)
                                         .into(),
                                 ))
+                                .test_support()
                                 .role(Role::Button)
                                 .h(px(26.0))
                                 .px(px(8.0))
@@ -947,7 +1136,8 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                                 .items_center()
                                 .text_size(Typography::TEXT_XS)
                                 .text_color(theme.colors.text_muted)
-                                .on_mouse_down(MouseButton::Left, move |_, window, _| {
+                                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                                    shared_del.borrow().focus_handle.focus(window, cx);
                                     let mut s = shared_del.borrow_mut();
                                     s.confirming_id = Some(cid_del.clone());
                                     s.editing_id = None;
@@ -960,7 +1150,19 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                 footer = footer.child(actions);
             }
 
-            main_col = main_col.child(footer);
+            main_col = main_col.child(animated_comment_swap(
+                ElementId::Name(format!("arc-cm-content-{:?}-{}", ctx.root_id, comment.id).into()),
+                if is_confirming {
+                    "confirm"
+                } else if is_picking {
+                    "picker"
+                } else {
+                    "view"
+                },
+                body_content.child(footer),
+                window,
+                cx,
+            ));
         }
     }
 
@@ -979,11 +1181,22 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
         let shared_toggle = ctx.shared.clone();
         let cid_toggle = comment.id.clone();
         let chevron_color = theme.colors.text_muted;
+        let chevron_degrees = arc_spring(
+            (
+                ElementId::Name(format!("arc-cm-chevron-{:?}-{}", ctx.root_id, comment.id).into()),
+                "rotation",
+            ),
+            if collapsed { 0.0 } else { 90.0 },
+            theme.motion.spring.snappy,
+            window,
+            cx,
+        );
 
         let mut toggle_btn = div()
             .id(ElementId::Name(
                 format!("arc-cm-toggle-{:?}-{}", ctx.root_id, comment.id).into(),
             ))
+            .test_support()
             .role(Role::Button)
             .h(px(26.0))
             .px(px(6.0))
@@ -1005,7 +1218,7 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
                     move |b, _, window, _| {
                         let cx = f32::from(b.origin.x) + f32::from(b.size.width) * 0.5;
                         let cy = f32::from(b.origin.y) + f32::from(b.size.height) * 0.5;
-                        paint_chevron_toggle(cx, cy, !collapsed, chevron_color, window);
+                        paint_chevron_toggle(cx, cy, chevron_degrees, chevron_color, window);
                     },
                 )
                 .w(px(12.0))
@@ -1044,18 +1257,24 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
         render_avatar_badge(comment.author.name.as_ref(), 28.0, theme)
     };
 
-    let mut wrapper = div().w_full().flex().flex_col().child(
-        div()
-            .w_full()
-            .p(px(10.0))
-            .flex()
-            .items_start()
-            .gap(px(10.0))
-            .child(avatar_el)
-            .child(main_col),
-    );
+    let mut wrapper = div()
+        .id(node_id)
+        .test_support()
+        .w_full()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .w_full()
+                .p(px(10.0))
+                .flex()
+                .items_start()
+                .gap(px(10.0))
+                .child(avatar_el)
+                .child(main_col),
+        );
 
-    if !comment.replies.is_empty() && !collapsed {
+    if !comment.replies.is_empty() {
         let mut replies_col = div()
             .ml(px(24.0))
             .pl(px(12.0))
@@ -1064,9 +1283,15 @@ fn render_comment_node(comment: &ThreadComment, ctx: &RenderCtx<'_>, cx: &App) -
             .flex()
             .flex_col();
         for reply in &comment.replies {
-            replies_col = replies_col.child(render_comment_node(reply, ctx, cx));
+            replies_col = replies_col.child(render_comment_node(reply, ctx, window, cx));
         }
-        wrapper = wrapper.child(replies_col);
+        wrapper = wrapper.child(animated_comment_height(
+            ElementId::Name(format!("arc-cm-replies-{:?}-{}", ctx.root_id, comment.id).into()),
+            !collapsed,
+            replies_col,
+            window,
+            cx,
+        ));
     }
 
     wrapper.into_any_element()
@@ -1085,6 +1310,19 @@ impl RenderOnce for CommentThread {
                     cx.new(|cx| InputState::new(window, cx).placeholder(placeholder_str.clone()));
                 let edit_state =
                     cx.new(|cx| InputState::new(window, cx).placeholder("Edit comment"));
+                // 输入控件自身重绘不会重建父级 Send/Save 与提及建议，需刷新宿主窗口。
+                let observers = Rc::new(vec![
+                    window.subscribe(&composer_state, cx, |_, event: &InputEvent, window, _| {
+                        if matches!(event, InputEvent::Change) {
+                            window.refresh();
+                        }
+                    }),
+                    window.subscribe(&edit_state, cx, |_, event: &InputEvent, window, _| {
+                        if matches!(event, InputEvent::Change) {
+                            window.refresh();
+                        }
+                    }),
+                ]);
                 Rc::new(RefCell::new(CommentThreadInternal {
                     editing_id: None,
                     confirming_id: None,
@@ -1094,10 +1332,23 @@ impl RenderOnce for CommentThread {
                     composer_state,
                     edit_state,
                     next_serial: 1,
+                    focus_handle: cx.focus_handle(),
+                    _input_observers: observers,
+                    resolved: self.resolved,
                 }))
             },
         );
         let shared = state.read(cx).clone();
+        {
+            let mut ui = shared.borrow_mut();
+            if ui.resolved != self.resolved {
+                ui.resolved = self.resolved;
+                ui.editing_id = None;
+                ui.confirming_id = None;
+                ui.picker_id = None;
+                ui.reply_to = None;
+            }
+        }
         let composer_state = shared.borrow().composer_state.clone();
         let edit_state = shared.borrow().edit_state.clone();
         let reply_to = shared.borrow().reply_to.clone();
@@ -1132,10 +1383,25 @@ impl RenderOnce for CommentThread {
         } else {
             Radii::PANEL
         };
+        let focus = shared.borrow().focus_handle.clone();
+        let escape_ui = shared.clone();
         let mut root = div()
             .id(self.id.clone())
+            .test_support()
             .role(Role::Region)
             .aria_label("Comment thread")
+            .track_focus(&focus)
+            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" {
+                    let mut ui = escape_ui.borrow_mut();
+                    ui.editing_id = None;
+                    ui.confirming_id = None;
+                    ui.picker_id = None;
+                    ui.reply_to = None;
+                    cx.stop_propagation();
+                    window.refresh();
+                }
+            })
             .w_full()
             .rounded(root_radius)
             .border_1()
@@ -1219,6 +1485,7 @@ impl RenderOnce for CommentThread {
                             .id(ElementId::Name(
                                 format!("arc-cm-reopen-{:?}", self.id).into(),
                             ))
+                            .test_support()
                             .role(Role::Button)
                             .h(px(32.0))
                             .px(px(12.0))
@@ -1240,7 +1507,13 @@ impl RenderOnce for CommentThread {
                             .child("Reopen"),
                     ),
             );
-            return root;
+            return animated_comment_swap(
+                ElementId::NamedChild(self.id.clone().into(), "thread-height".into()),
+                "resolved",
+                root,
+                window,
+                cx,
+            );
         }
 
         // Open thread header
@@ -1279,6 +1552,7 @@ impl RenderOnce for CommentThread {
                     .id(ElementId::Name(
                         format!("arc-cm-resolve-{:?}", self.id).into(),
                     ))
+                    .test_support()
                     .role(Role::Button)
                     .h(px(32.0))
                     .pl(px(10.0))
@@ -1344,7 +1618,7 @@ impl RenderOnce for CommentThread {
         } else {
             let mut list = div().px(px(8.0)).flex().flex_col();
             for comment in &self.comments {
-                list = list.child(render_comment_node(comment, &rctx, cx));
+                list = list.child(render_comment_node(comment, &rctx, window, cx));
             }
             list.into_any_element()
         };
@@ -1458,6 +1732,7 @@ impl RenderOnce for CommentThread {
                             .id(ElementId::Name(
                                 format!("arc-cm-cancel-reply-{:?}", self.id).into(),
                             ))
+                            .test_support()
                             .role(Role::Button)
                             .w(px(20.0))
                             .h(px(20.0))
@@ -1534,6 +1809,10 @@ impl RenderOnce for CommentThread {
                 ))
                 .child(
                     div()
+                        .id(ElementId::Name(
+                            format!("arc-cm-composer-field-{:?}", self.id).into(),
+                        ))
+                        .test_support()
                         .flex_1()
                         .min_w_0()
                         .min_h(px(36.0))
@@ -1556,6 +1835,7 @@ impl RenderOnce for CommentThread {
                 .child(
                     div()
                         .id(ElementId::Name(format!("arc-cm-send-{:?}", self.id).into()))
+                        .test_support()
                         .role(Role::Button)
                         .h(px(36.0))
                         .px(px(14.0))
@@ -1574,7 +1854,7 @@ impl RenderOnce for CommentThread {
                 ),
         );
 
-        root.child(
+        let content = root.child(
             div()
                 .w_full()
                 .flex()
@@ -1582,6 +1862,13 @@ impl RenderOnce for CommentThread {
                 .child(header)
                 .child(body_section)
                 .child(composer_area),
+        );
+        animated_comment_swap(
+            ElementId::NamedChild(self.id.clone().into(), "thread-height".into()),
+            "thread",
+            content,
+            window,
+            cx,
         )
     }
 }
@@ -1589,6 +1876,201 @@ impl RenderOnce for CommentThread {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gpui_kit::{Context, Render, TestAppContext, test::TestWindowExt as _};
+    use std::time::Duration;
+
+    fn action(name: &str) -> ElementId {
+        ElementId::Name(format!("arc-cm-{name}-{:?}", ElementId::from("thread-test")).into())
+    }
+
+    fn node_action(name: &str, node: &str) -> ElementId {
+        ElementId::Name(format!("arc-cm-{name}-{:?}-{node}", ElementId::from("thread-test")).into())
+    }
+
+    struct Host {
+        comments: Vec<ThreadComment>,
+        resolved: bool,
+    }
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let comments_host = cx.entity().clone();
+            let resolved_host = cx.entity().clone();
+            div().size_full().flex().flex_col().items_start().child(
+                CommentThread::new(
+                    "thread-test",
+                    CommentAuthor::new("me", "Alex Rivera"),
+                    self.comments.clone(),
+                )
+                .resolved(self.resolved)
+                .on_comments_change(move |next, _, cx| {
+                    comments_host.update(cx, |this, cx| {
+                        this.comments = next;
+                        cx.notify();
+                    });
+                })
+                .on_resolved_change(move |next, _, cx| {
+                    resolved_host.update(cx, |this, cx| {
+                        this.resolved = next;
+                        cx.notify();
+                    });
+                }),
+            )
+        }
+    }
+
+    fn init(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            arc_tokens::install_arc_theme(
+                arc_tokens::ThemeMode::Light,
+                arc_tokens::Accent::Neutral,
+                cx,
+            );
+            arc_motion::set_reduced_motion(arc_motion::ReducedMotionChoice::Allow, cx);
+        });
+    }
+
+    fn host() -> Host {
+        Host {
+            comments: vec![
+                ThreadComment::new("c1", CommentAuthor::new("me", "Alex Rivera"), "Root", "now")
+                    .reply(ThreadComment::new(
+                        "c2",
+                        CommentAuthor::new("other", "Clara Wu"),
+                        "Reply",
+                        "now",
+                    )),
+            ],
+            resolved: false,
+        }
+    }
+
+    #[gpui_kit::test]
+    fn comment_thread_collapse_has_intermediate_height(cx: &mut TestAppContext) {
+        init(cx);
+        let (_, window) = cx.add_window_view(|_, _| host());
+        window.update(|w, cx| {
+            w.render_frame(cx);
+            w.render_frame(cx);
+        });
+        let before = window.update(|w, cx| {
+            let before = w.find("thread-test").bounds().size.height;
+            w.click(node_action("toggle", "c1"), cx);
+            before
+        });
+        window.executor().advance_clock(Duration::from_millis(70));
+        let middle = window.update(|w, cx| {
+            w.render_frame(cx);
+            w.find("thread-test").bounds().size.height
+        });
+        window.executor().advance_clock(Duration::from_millis(1500));
+        let after = window.update(|w, cx| {
+            w.render_frame(cx);
+            w.render_frame(cx);
+            w.find("thread-test").bounds().size.height
+        });
+        assert!(
+            before > middle && middle > after,
+            "collapse must animate: {before:?} > {middle:?} > {after:?}"
+        );
+    }
+
+    #[gpui_kit::test]
+    fn comment_thread_controls_edit_reply_react_delete_and_resolve(cx: &mut TestAppContext) {
+        init(cx);
+        cx.update(|cx| arc_motion::set_reduced_motion(arc_motion::ReducedMotionChoice::Reduce, cx));
+        let (view, window) = cx.add_window_view(|_, _| host());
+        window.update(|w, cx| {
+            w.render_frame(cx);
+            w.render_frame(cx);
+            w.click(node_action("act-rx", "c1"), cx);
+            assert!(w.try_find(node_action("pick-close", "c1")).is_some());
+            let emoji = ElementId::Name(
+                format!(
+                    "arc-cm-pick-{:?}-c1-{}",
+                    ElementId::from("thread-test"),
+                    COMMENT_DEFAULT_REACTIONS[0]
+                )
+                .into(),
+            );
+            w.click(emoji, cx);
+            assert_eq!(view.read(cx).comments[0].reactions.len(), 1);
+            w.click(node_action("act-edit", "c1"), cx);
+            w.click(node_action("edit-field", "c1"), cx);
+            w.press("ctrl-a", cx);
+            w.input("Edited root", cx);
+            w.render_frame(cx);
+            w.click(node_action("save", "c1"), cx);
+            assert_eq!(view.read(cx).comments[0].body.as_ref(), "Edited root");
+            assert!(view.read(cx).comments[0].edited);
+            w.click(node_action("act-reply", "c1"), cx);
+            w.click(action("composer-field"), cx);
+            w.input("New reply", cx);
+            w.render_frame(cx);
+            w.click(action("send"), cx);
+            assert_eq!(view.read(cx).comments[0].replies.len(), 2);
+            w.click(action("resolve"), cx);
+            w.render_frame(cx);
+            assert!(view.read(cx).resolved);
+            assert!(w.try_find(action("cancel-reply")).is_none());
+            w.click(action("reopen"), cx);
+            w.render_frame(cx);
+            assert!(!view.read(cx).resolved);
+            w.click(node_action("act-del", "c1"), cx);
+            assert!(w.try_find(node_action("del-yes", "c1")).is_some());
+            w.click(node_action("del-yes", "c1"), cx);
+            assert!(view.read(cx).comments[0].deleted);
+            assert_eq!(view.read(cx).comments[0].replies.len(), 2);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn comment_thread_resolve_height_and_midflight_reversal(cx: &mut TestAppContext) {
+        init(cx);
+        let (_, window) = cx.add_window_view(|_, _| host());
+        let frame_id = ElementId::NamedChild(
+            ElementId::from("thread-test").into(),
+            "thread-height".into(),
+        );
+        let before = window.update(|w, cx| {
+            w.render_frame(cx);
+            w.render_frame(cx);
+            w.render_frame(cx);
+            let before = w.find(frame_id.clone()).bounds().size.height;
+            w.click(action("resolve"), cx);
+            before
+        });
+        window.executor().advance_clock(Duration::from_millis(80));
+        let middle = window.update(|w, cx| {
+            w.render_frame(cx);
+            w.find(frame_id.clone()).bounds().size.height
+        });
+        window.executor().advance_clock(Duration::from_millis(1500));
+        let after = window.update(|w, cx| {
+            w.render_frame(cx);
+            w.render_frame(cx);
+            let after = w.find(frame_id.clone()).bounds().size.height;
+            w.click(action("reopen"), cx);
+            after
+        });
+        assert!(
+            before > middle && middle > after,
+            "resolve: {before:?} > {middle:?} > {after:?}"
+        );
+        window.executor().advance_clock(Duration::from_millis(100));
+        window.update(|w, cx| {
+            w.render_frame(cx);
+            // 再次反转不应跳回整卡高度，也不能丢失控制事件。
+            w.click(action("resolve"), cx);
+        });
+        window.executor().advance_clock(Duration::from_millis(1500));
+        window.update(|w, cx| {
+            w.render_frame(cx);
+            w.render_frame(cx);
+            assert!((w.find(frame_id).bounds().size.height - after).abs() < px(1.0));
+        });
+    }
 
     #[test]
     fn comment_thread_tree_operations_and_mentions() {

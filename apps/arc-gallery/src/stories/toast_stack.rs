@@ -238,6 +238,8 @@ pub struct ToastStackStory {
     pub store: Entity<ToastStackStore>,
     counter: usize,
     loading_id: Option<SharedString>,
+    /// 首次进入时放一条示例通知，避免展示区空着。
+    seeded: bool,
 }
 
 impl ToastStackStory {
@@ -247,6 +249,7 @@ impl ToastStackStory {
             store,
             counter: 0,
             loading_id: None,
+            seeded: false,
         }
     }
 
@@ -281,233 +284,249 @@ impl Render for ToastStackStory {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = cx.arc_theme().colors;
         let locale = cx.arc_locale();
+        if !self.seeded {
+            self.seeded = true;
+            let now = motion_now(cx);
+            self.store.update(cx, |store, _| {
+                store.toast(
+                    ToastOptions::new(
+                        locale.text("正在上传 brand-kit.zip", "Uploading brand-kit.zip"),
+                    )
+                    .kind(ToastType::Loading)
+                    .description(locale.text("3 个文件，24.6 MB", "3 files, 24.6 MB")),
+                    now,
+                );
+            });
+        }
         let count = self.store.read(cx).count();
 
-        let preview = div()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
-            .p(Spacing::S5)
-            .rounded(Radii::PANEL)
-            .bg(colors.surface_raised)
-            .border_1()
-            .border_color(colors.border)
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .gap(Spacing::S2)
-                    .child(Self::btn(
-                        "toast-push-success",
-                        locale.text("成功通知", "Success"),
-                        |this, _, cx| {
-                            this.counter += 1;
-                            let n = this.counter;
-                            let loc = cx.arc_locale();
-                            let now = motion_now(cx);
-                            this.store.update(cx, |s, _| {
-                                s.toast(
-                                    ToastOptions::new(match loc {
-                                        arc_tokens::Locale::ZhCn => format!("部署 #{n} 已上线"),
-                                        arc_tokens::Locale::EnUs => format!("Deployment #{n} live"),
-                                    })
-                                    .kind(ToastType::Success)
-                                    .description(loc.text(
-                                        "边缘节点已在 1.4s 内完成分发。",
-                                        "Edge workers propagated in 1.4s.",
-                                    )),
-                                    now,
-                                );
-                            });
-                            cx.notify();
-                        },
-                        cx,
-                    ))
-                    .child(Self::btn(
-                        "toast-push-info-action",
-                        locale.text("信息 + 撤销按钮", "Info + Undo Action"),
-                        |this, _, cx| {
-                            let loc = cx.arc_locale();
-                            let now = motion_now(cx);
-                            let store_for_action = this.store.clone();
-                            this.store.update(cx, |s, _| {
-                                s.toast(
-                                    ToastOptions::new(loc.text("会话已归档", "Thread archived"))
-                                        .kind(ToastType::Info)
-                                        .description(loc.text(
+        // 控制区不再单独成卡片：它直接落在下方展示容器的表面上。
+        let controls = div().flex().flex_col().gap(Spacing::S3).child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(Spacing::S2)
+                .child(Self::btn(
+                    "toast-push-success",
+                    locale.text("成功通知", "Success"),
+                    |this, _, cx| {
+                        this.counter += 1;
+                        let n = this.counter;
+                        let loc = cx.arc_locale();
+                        let now = motion_now(cx);
+                        this.store.update(cx, |s, _| {
+                            s.toast(
+                                ToastOptions::new(match loc {
+                                    arc_tokens::Locale::ZhCn => format!("部署 #{n} 已上线"),
+                                    arc_tokens::Locale::EnUs => format!("Deployment #{n} live"),
+                                })
+                                .kind(ToastType::Success)
+                                .description(loc.text(
+                                    "边缘节点已在 1.4s 内完成分发。",
+                                    "Edge workers propagated in 1.4s.",
+                                )),
+                                now,
+                            );
+                        });
+                        cx.notify();
+                    },
+                    cx,
+                ))
+                .child(Self::btn(
+                    "toast-push-info-action",
+                    locale.text("信息 + 撤销按钮", "Info + Undo Action"),
+                    |this, _, cx| {
+                        let loc = cx.arc_locale();
+                        let now = motion_now(cx);
+                        let store_for_action = this.store.clone();
+                        this.store.update(cx, |s, _| {
+                            s.toast(
+                                ToastOptions::new(loc.text("会话已归档", "Thread archived"))
+                                    .kind(ToastType::Info)
+                                    .description(
+                                        loc.text(
                                             "已从活跃收件箱移出。",
                                             "Moved out of active inbox.",
-                                        ))
-                                        .action(ToastAction::new(
-                                            loc.text("撤销", "Undo"),
-                                            move |id, _, cx| {
-                                                let now_a = motion_now(cx);
-                                                let loc_a = cx.arc_locale();
-                                                let id_owned = id.clone();
-                                                store_for_action.update(cx, |s, _| {
-                                                    s.update(
-                                                        id_owned.as_ref(),
-                                                        ToastPatch {
-                                                            kind: Some(ToastType::Success),
-                                                            title: Some(
-                                                                loc_a
-                                                                    .text(
-                                                                        "已恢复会话",
-                                                                        "Thread restored",
-                                                                    )
-                                                                    .into(),
-                                                            ),
-                                                            description: Some(Some(
-                                                                loc_a
-                                                                    .text(
-                                                                        "已重新放回收件箱。",
-                                                                        "Back in your inbox.",
-                                                                    )
-                                                                    .into(),
-                                                            )),
-                                                            action: Some(None),
-                                                            ..Default::default()
-                                                        },
-                                                        now_a,
-                                                    );
-                                                });
-                                            },
+                                        ),
+                                    )
+                                    .action(ToastAction::new(
+                                        loc.text("撤销", "Undo"),
+                                        move |id, _, cx| {
+                                            let now_a = motion_now(cx);
+                                            let loc_a = cx.arc_locale();
+                                            let id_owned = id.clone();
+                                            store_for_action.update(cx, |s, _| {
+                                                s.update(
+                                                    id_owned.as_ref(),
+                                                    ToastPatch {
+                                                        kind: Some(ToastType::Success),
+                                                        title: Some(
+                                                            loc_a
+                                                                .text(
+                                                                    "已恢复会话",
+                                                                    "Thread restored",
+                                                                )
+                                                                .into(),
+                                                        ),
+                                                        description: Some(Some(
+                                                            loc_a
+                                                                .text(
+                                                                    "已重新放回收件箱。",
+                                                                    "Back in your inbox.",
+                                                                )
+                                                                .into(),
+                                                        )),
+                                                        action: Some(None),
+                                                        ..Default::default()
+                                                    },
+                                                    now_a,
+                                                );
+                                            });
+                                        },
+                                    )),
+                                now,
+                            );
+                        });
+                        cx.notify();
+                    },
+                    cx,
+                ))
+                .child(Self::btn(
+                    "toast-push-warning",
+                    locale.text("警告通知", "Warning"),
+                    |this, _, cx| {
+                        let loc = cx.arc_locale();
+                        let now = motion_now(cx);
+                        this.store.update(cx, |s, _| {
+                            s.toast(
+                                ToastOptions::new(
+                                    loc.text("接近频率上限", "Rate limit approaching"),
+                                )
+                                .kind(ToastType::Warning)
+                                .description(loc.text(
+                                    "本小时配额已消耗 85%。",
+                                    "85% of hourly quota consumed.",
+                                )),
+                                now,
+                            );
+                        });
+                        cx.notify();
+                    },
+                    cx,
+                ))
+                .child(Self::btn(
+                    "toast-push-error",
+                    locale.text("错误通知", "Error"),
+                    |this, _, cx| {
+                        let loc = cx.arc_locale();
+                        let now = motion_now(cx);
+                        this.store.update(cx, |s, _| {
+                            s.toast(
+                                ToastOptions::new(loc.text("构建失败", "Build failed"))
+                                    .kind(ToastType::Error)
+                                    .description(loc.text(
+                                        "请查看编译器日志排查详情。",
+                                        "Check compiler logs for details.",
+                                    )),
+                                now,
+                            );
+                        });
+                        cx.notify();
+                    },
+                    cx,
+                ))
+                .child(Self::btn(
+                    "toast-push-loading",
+                    locale.text("加载中 -> 原地变形", "Loading -> Morph"),
+                    |this, _, cx| {
+                        let loc = cx.arc_locale();
+                        let now = motion_now(cx);
+                        if let Some(id) = this.loading_id.take() {
+                            this.store.update(cx, |s, _| {
+                                s.update(
+                                    id.as_ref(),
+                                    ToastPatch {
+                                        kind: Some(ToastType::Success),
+                                        title: Some(loc.text("同步完成", "Sync complete").into()),
+                                        description: Some(Some(
+                                            loc.text(
+                                                "全部 12 个文件已同步。",
+                                                "All 12 files synced.",
+                                            )
+                                            .into(),
                                         )),
+                                        ..Default::default()
+                                    },
                                     now,
                                 );
                             });
-                            cx.notify();
-                        },
-                        cx,
-                    ))
-                    .child(Self::btn(
-                        "toast-push-warning",
-                        locale.text("警告通知", "Warning"),
-                        |this, _, cx| {
-                            let loc = cx.arc_locale();
-                            let now = motion_now(cx);
-                            this.store.update(cx, |s, _| {
+                        } else {
+                            let id = this.store.update(cx, |s, _| {
                                 s.toast(
                                     ToastOptions::new(
-                                        loc.text("接近频率上限", "Rate limit approaching"),
+                                        loc.text("正在同步工作区…", "Syncing workspace…"),
                                     )
-                                    .kind(ToastType::Warning)
+                                    .kind(ToastType::Loading)
                                     .description(loc.text(
-                                        "本小时配额已消耗 85%。",
-                                        "85% of hourly quota consumed.",
+                                        "再次点击将原地变形为成功态。",
+                                        "Click again to morph into Success.",
                                     )),
                                     now,
-                                );
+                                )
                             });
-                            cx.notify();
-                        },
-                        cx,
-                    ))
-                    .child(Self::btn(
-                        "toast-push-error",
-                        locale.text("错误通知", "Error"),
-                        |this, _, cx| {
-                            let loc = cx.arc_locale();
-                            let now = motion_now(cx);
-                            this.store.update(cx, |s, _| {
-                                s.toast(
-                                    ToastOptions::new(loc.text("构建失败", "Build failed"))
-                                        .kind(ToastType::Error)
-                                        .description(loc.text(
-                                            "请查看编译器日志排查详情。",
-                                            "Check compiler logs for details.",
-                                        )),
-                                    now,
-                                );
-                            });
-                            cx.notify();
-                        },
-                        cx,
-                    ))
-                    .child(Self::btn(
-                        "toast-push-loading",
-                        locale.text("加载中 -> 原地变形", "Loading -> Morph"),
-                        |this, _, cx| {
-                            let loc = cx.arc_locale();
-                            let now = motion_now(cx);
-                            if let Some(id) = this.loading_id.take() {
-                                this.store.update(cx, |s, _| {
-                                    s.update(
-                                        id.as_ref(),
-                                        ToastPatch {
-                                            kind: Some(ToastType::Success),
-                                            title: Some(
-                                                loc.text("同步完成", "Sync complete").into(),
-                                            ),
-                                            description: Some(Some(
-                                                loc.text(
-                                                    "全部 12 个文件已同步。",
-                                                    "All 12 files synced.",
-                                                )
-                                                .into(),
-                                            )),
-                                            ..Default::default()
-                                        },
-                                        now,
-                                    );
-                                });
-                            } else {
-                                let id =
-                                    this.store.update(cx, |s, _| {
-                                        s.toast(
-                                            ToastOptions::new(
-                                                loc.text("正在同步工作区…", "Syncing workspace…"),
-                                            )
-                                            .kind(ToastType::Loading)
-                                            .description(loc.text(
-                                                "再次点击将原地变形为成功态。",
-                                                "Click again to morph into Success.",
-                                            )),
-                                            now,
-                                        )
-                                    });
-                                this.loading_id = Some(id);
-                            }
-                            cx.notify();
-                        },
-                        cx,
-                    ))
-                    .child(Self::btn(
-                        "toast-dismiss-all",
-                        locale.text("全部关闭", "Dismiss All"),
-                        |this, _, cx| {
-                            let now = motion_now(cx);
-                            this.loading_id = None;
-                            this.store.update(cx, |s, _| s.dismiss_all(now));
-                            cx.notify();
-                        },
-                        cx,
-                    ))
-                    .child(
-                        div()
-                            .pl(Spacing::S2)
-                            .text_size(Typography::TEXT_XS)
-                            .text_color(colors.text_muted)
-                            .child(format!("{}: {count}", locale.text("当前队列", "Active"))),
-                    ),
-            )
-            .child(
-                div()
-                    .relative()
-                    .w_full()
-                    .h(px(360.0))
-                    .rounded(Radii::CONTROL)
-                    .bg(colors.surface_muted)
-                    .border_1()
-                    .border_color(colors.border)
-                    .child(
+                            this.loading_id = Some(id);
+                        }
+                        cx.notify();
+                    },
+                    cx,
+                ))
+                .child(Self::btn(
+                    "toast-dismiss-all",
+                    locale.text("全部关闭", "Dismiss All"),
+                    |this, _, cx| {
+                        let now = motion_now(cx);
+                        this.loading_id = None;
+                        this.store.update(cx, |s, _| s.dismiss_all(now));
+                        cx.notify();
+                    },
+                    cx,
+                ))
+                .child(
+                    div()
+                        .pl(Spacing::S2)
+                        .text_size(Typography::TEXT_XS)
+                        .text_color(colors.text_muted)
+                        .child(format!("{}: {count}", locale.text("当前队列", "Active"))),
+                ),
+        );
+        // 与 Arc 示例一致：操作区与通知堆叠共用同一块表面，
+        // 而不是“上面一条控制条 + 下面一个灰盒子”两个容器。
+        let preview = div().w_full().child(
+            div()
+                .id("toast-stack-surface")
+                .test_support()
+                .relative()
+                .w_full()
+                .h(px(300.0))
+                .rounded(Radii::PANEL)
+                .bg(colors.surface_muted)
+                .border_1()
+                .border_color(colors.border)
+                .p(Spacing::S5)
+                .flex()
+                .flex_col()
+                .gap(Spacing::S4)
+                .child(controls)
+                .child(
+                    div().flex_1().min_h_0().relative().child(
                         ToastStack::new("story-toast-stack", self.store.clone())
                             .contained(true)
                             .position(ToastPosition::BottomRight)
                             .visible_toasts(3),
                     ),
-            );
+                ),
+        );
 
         ComponentDocPage::new(&TOAST_STACK_DOC, preview)
     }

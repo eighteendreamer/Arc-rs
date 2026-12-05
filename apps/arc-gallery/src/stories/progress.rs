@@ -135,16 +135,16 @@ impl Render for ProgressStory {
                         .show_value(true)
                         .value(self.percent),
                 ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap(Spacing::S2)
-                    .child(btn("story-progress-minus", "-20%", -20.0, cx))
-                    .child(btn("story-progress-plus", "+20%", 20.0, cx))
-                    .child(btn("story-progress-done", "100%", 100.0, cx)),
             );
+        let controls = div().child(
+            div()
+                .flex()
+                .gap(Spacing::S2)
+                .child(btn("story-progress-minus", "-20%", -20.0, cx))
+                .child(btn("story-progress-plus", "+20%", 20.0, cx))
+                .child(btn("story-progress-done", "100%", 100.0, cx)),
+        );
 
-        ComponentDocPage::new(&PROGRESS_DOC, preview)
+        ComponentDocPage::new(&PROGRESS_DOC, preview).preview_controls(controls)
     }
 }

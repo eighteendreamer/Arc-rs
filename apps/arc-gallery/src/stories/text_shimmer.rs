@@ -126,6 +126,51 @@ impl Render for TextShimmerStory {
             _ => locale.text("即将完成", "Almost done"),
         };
 
+        let controls = div()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .items_center()
+            .gap(Spacing::S2)
+            .child(
+                Button::new("story-shimmer-toggle")
+                    .label(if self.generating {
+                        locale.text("结束任务", "Finish")
+                    } else {
+                        locale.text("重新开始", "Restart")
+                    })
+                    .variant(ButtonVariant::Primary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.generating = !this.generating;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("story-shimmer-next")
+                    .label(locale.text("换文案", "Change copy"))
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.phase += 1;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("story-shimmer-speed")
+                    .label(if self.fast {
+                        locale.text("1.8s 扫过", "1.8s pass")
+                    } else {
+                        locale.text("0.9s 扫过", "0.9s pass")
+                    })
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.fast = !this.fast;
+                        cx.notify();
+                    })),
+            );
+
         let preview = div()
             .flex()
             .flex_col()
@@ -136,61 +181,12 @@ impl Render for TextShimmerStory {
             .border_1()
             .border_color(colors.border)
             .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(Spacing::S3)
-                    .child(
-                        TextShimmer::new("story-shimmer-main", phase_label)
-                            .active(self.generating)
-                            .duration(if self.fast { 0.9 } else { 1.8 })
-                            .text_size(Typography::TEXT_BASE),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .flex_wrap()
-                            .gap(Spacing::S2)
-                            .child(
-                                Button::new("story-shimmer-toggle")
-                                    .label(if self.generating {
-                                        locale.text("结束任务", "Finish")
-                                    } else {
-                                        locale.text("重新开始", "Restart")
-                                    })
-                                    .variant(ButtonVariant::Primary)
-                                    .size(ButtonSize::Sm)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.generating = !this.generating;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-shimmer-next")
-                                    .label(locale.text("换文案", "Change copy"))
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.phase += 1;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-shimmer-speed")
-                                    .label(if self.fast {
-                                        locale.text("1.8s 扫过", "1.8s pass")
-                                    } else {
-                                        locale.text("0.9s 扫过", "0.9s pass")
-                                    })
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.fast = !this.fast;
-                                        cx.notify();
-                                    })),
-                            ),
-                    ),
+                div().flex().flex_col().gap(Spacing::S3).child(
+                    TextShimmer::new("story-shimmer-main", phase_label)
+                        .active(self.generating)
+                        .duration(if self.fast { 0.9 } else { 1.8 })
+                        .text_size(Typography::TEXT_BASE),
+                ),
             )
             .child(
                 div()
@@ -224,6 +220,6 @@ impl Render for TextShimmerStory {
                     ),
             );
 
-        ComponentDocPage::new(&TEXT_SHIMMER_DOC, preview)
+        ComponentDocPage::new(&TEXT_SHIMMER_DOC, preview).preview_controls(controls)
     }
 }

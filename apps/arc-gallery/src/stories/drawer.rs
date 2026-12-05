@@ -243,3 +243,61 @@ impl Render for DrawerStory {
         ComponentDocPage::new(&DRAWER_DOC, preview)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arc_motion::{ReducedMotionChoice, set_reduced_motion};
+    use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
+    use gpui_kit::{
+        App, ElementId, MouseButton, TestAppContext, point, px, size,
+        test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _},
+    };
+
+    fn child(name: &'static str) -> ElementId {
+        ElementId::NamedChild(ElementId::from("story-arc-drawer").into(), name.into())
+    }
+
+    fn settle(w: &mut Window, cx: &mut App) {
+        cx.background_executor()
+            .advance_clock(std::time::Duration::from_millis(400));
+        for _ in 0..3 {
+            w.render_frame(cx);
+        }
+    }
+
+    /// 固定在预览容器中的抽屉仍以窗口层绘制：遮罩铺满窗口、Esc 关闭、容器尺寸不变。
+    #[gpui_kit::test]
+    fn fixed_preview_drawer_uses_window_layer_and_esc_closes(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+            set_reduced_motion(ReducedMotionChoice::Reduce, cx);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| DrawerStory::new());
+        for width in [900.0, 420.0] {
+            cx.simulate_resize(size(px(width), px(1000.0)));
+            cx.update(|w, cx| {
+                w.render_frame(cx);
+                w.render_frame(cx);
+                let frame = w.find("doc-preview-frame-drawer").bounds();
+                let button = w.find_by_label("Right drawer").bounds();
+                w.pointer_down(button.center(), MouseButton::Left, cx);
+                w.pointer_up(button.center(), MouseButton::Left, cx);
+                w.render_frame(cx);
+                w.render_frame(cx);
+                assert!(view.read(cx).open);
+                let backdrop = w.find(child("backdrop")).bounds();
+                assert_eq!(backdrop.origin, point(px(0.0), px(0.0)));
+                assert_eq!(backdrop.size, size(px(width), px(1000.0)));
+
+                w.press("escape", cx);
+                w.render_frame(cx);
+                assert!(!view.read(cx).open);
+                settle(w, cx);
+                assert_eq!(w.find("doc-preview-frame-drawer").bounds(), frame);
+            });
+        }
+    }
+}

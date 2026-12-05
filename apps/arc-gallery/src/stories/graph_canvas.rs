@@ -5,7 +5,8 @@ use arc_graph::{Graph2D, KnowledgeGraph, NodeId};
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
 use arc_ui::{Button, InputState, SearchField};
 use gpui_kit::{
-    Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, prelude::*, px,
+    Context, Entity, IntoElement, ParentElement, Render, Styled, TestSupportExt as _, Window, div,
+    prelude::*, px,
 };
 
 use super::graph_gpu::GpuGraphPanel;
@@ -211,6 +212,12 @@ pub struct GraphCanvasStory {
 }
 
 impl GraphCanvasStory {
+    /// GPU 快路径对照属于 G7 内部基准，默认不进入演示页；
+    /// 只有显式设置 `ARC_GALLERY_GPU_GRAPH=1` 时才附在画布下方。
+    fn gpu_benchmark_enabled() -> bool {
+        std::env::var_os("ARC_GALLERY_GPU_GRAPH").is_some()
+    }
+
     pub fn set_active(&mut self, active: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.canvas
             .update(cx, |canvas, cx| canvas.set_layout_paused(!active, cx));
@@ -347,6 +354,8 @@ impl Render for GraphCanvasStory {
                 .child(locale.text("悬停高亮邻居 · 点击选择 · Shift+点击多选 · Shift+背景拖动框选 · 拖动后固定 · 筛选后双击展开邻居", "Hover neighbors · Click select · Shift+click toggle · Shift+background drag select · Drag pins · Double-click expands filtered neighbors")))
             .child(
                 div()
+                    .id("graph-canvas-container")
+                    .test_support()
                     .h(px(480.0))
                     .rounded(Radii::PANEL)
                     .border_1()
@@ -355,21 +364,27 @@ impl Render for GraphCanvasStory {
                     .relative()
                     .child(self.canvas.clone()),
             )
-            .child(div().text_size(Typography::TEXT_XS).text_color(colors.text_secondary)
-                .child(locale.text(
-                    "GPU 快路径对照（G7）：下方画布由 wgpu 实例化绘制——边/节点实例只构建一次，平移缩放只更新相机 uniform；拖拽平移、滚轮缩放。",
-                    "GPU fast-path comparison (G7): the canvas below is drawn by wgpu instancing — edge/node instances are built once, pan/zoom only updates the camera uniform; drag to pan, wheel to zoom.",
-                )))
-            .child(
-                div()
-                    .h(px(480.0))
-                    .rounded(Radii::PANEL)
-                    .border_1()
-                    .border_color(colors.border)
-                    .overflow_hidden()
-                    .relative()
-                    .child(self.gpu_panel.clone()),
-            );
+            // GPU 快路径是内部基准（G7），不是演示内容：默认不显示，避免在一个
+            // 固定预览框里堆出第二个“空画布”。需要对照时显式开启环境变量。
+            .when(Self::gpu_benchmark_enabled(), |this| {
+                this.child(div().text_size(Typography::TEXT_XS).text_color(colors.text_secondary)
+                    .child(locale.text(
+                        "GPU 快路径对照（G7）：下方画布由 wgpu 实例化绘制——边/节点实例只构建一次，平移缩放只更新相机 uniform；拖拽平移、滚轮缩放。",
+                        "GPU fast-path comparison (G7): the canvas below is drawn by wgpu instancing — edge/node instances are built once, pan/zoom only updates the camera uniform; drag to pan, wheel to zoom.",
+                    )))
+                    .child(
+                        div()
+                            .id("graph-gpu-container")
+                            .test_support()
+                            .h(px(480.0))
+                            .rounded(Radii::PANEL)
+                            .border_1()
+                            .border_color(colors.border)
+                            .overflow_hidden()
+                            .relative()
+                            .child(self.gpu_panel.clone()),
+                    )
+            });
         ComponentDocPage::new(&GRAPH_DOC, preview)
     }
 }

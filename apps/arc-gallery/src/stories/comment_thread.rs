@@ -88,8 +88,8 @@ CommentThread::new("review-1", me, comments)
         "Root exposes `Role::Region` with `Role::Button` on reply toggles, reactions, inline edit/delete, and resolve controls.",
     )],
     motion: &[Bilingual::new(
-        "已解决状态将完整评论卡片紧凑折叠为单行 `22px` 圆角芯片，保留评论计数、参与人数与头像堆叠。",
-        "Resolving folds the full thread into a compact `22px`-radius summary chip retaining count, participant count, and stacked avatars.",
+        "回复分支以高度弹簧和透明度过渡展开/收起，箭头采用 snappy 弹簧旋转；编辑、删除确认与表情面板切换时淡入并平滑调整高度，回应计数滚动更新；Resolve / Reopen 将完整卡片与紧凑摘要之间做高度过渡。统一遵循慢放和减弱动画。原生版使用淡入与裁剪替代网页的内容模糊，尚不包含已删除评论/表情胶囊的保留退场。",
+        "Reply branches spring their height and fade with a snappy chevron; editor, delete prompt, and picker fade in while height adapts; reaction counts roll, and Resolve/Reopen morphs the card height. Honors slow motion and reduced motion. Native fades/clips replace web content blur; removed comments/reaction pills do not retain exit presence yet.",
     )],
     responsive: &[Bilingual::new(
         "回复分支沿 `24px` 左侧导轨缩进并限制最大深度为 `2`，避免窄屏出现过度挤压。",
@@ -233,5 +233,71 @@ impl Render for CommentThreadStory {
             .child(thread);
 
         ComponentDocPage::new(&COMMENT_THREAD_DOC, preview).into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui_kit::{ElementId, TestAppContext, px, size, test::TestWindowExt as _};
+    use std::time::Duration;
+
+    fn action(name: &str) -> ElementId {
+        ElementId::Name(
+            format!(
+                "arc-cm-{name}-{:?}",
+                ElementId::from("story-comment-thread-demo")
+            )
+            .into(),
+        )
+    }
+
+    #[gpui_kit::test]
+    fn comment_thread_gallery_resolve_animates_inside_fixed_preview(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            arc_tokens::set_locale(Locale::ZhCn, cx);
+            arc_tokens::install_arc_theme(
+                arc_tokens::ThemeMode::Light,
+                arc_tokens::Accent::Neutral,
+                cx,
+            );
+            arc_motion::set_reduced_motion(arc_motion::ReducedMotionChoice::Allow, cx);
+        });
+        let (view, window) = cx.add_window_view(|_, cx| CommentThreadStory::new(cx));
+        window.simulate_resize(size(px(1000.0), px(1200.0)));
+        let shell = ElementId::NamedChild(
+            ElementId::from("story-comment-thread-demo").into(),
+            "thread-height".into(),
+        );
+        let (frame, before) = window.update(|w, cx| {
+            for _ in 0..5 {
+                w.render_frame(cx);
+            }
+            let frame = w.find("doc-preview-frame-comment-thread").bounds();
+            let before = w.find(shell.clone()).bounds().size.height;
+            w.click(action("resolve"), cx);
+            (frame, before)
+        });
+        window.executor().advance_clock(Duration::from_millis(100));
+        let middle = window.update(|w, cx| {
+            w.render_frame(cx);
+            assert!(view.read(cx).resolved);
+            assert_eq!(w.find("doc-preview-frame-comment-thread").bounds(), frame);
+            w.find(shell.clone()).bounds().size.height
+        });
+        window.executor().advance_clock(Duration::from_millis(1500));
+        let after = window.update(|w, cx| {
+            w.render_frame(cx);
+            w.render_frame(cx);
+            let after = w.find(shell.clone()).bounds().size.height;
+            w.click(action("reopen"), cx);
+            assert!(!view.read(cx).resolved);
+            after
+        });
+        assert!(
+            before > middle && middle > after,
+            "{before:?} > {middle:?} > {after:?}"
+        );
     }
 }

@@ -672,6 +672,10 @@ impl RenderOnce for ArcDialog {
             .items_center()
             .justify_center()
             .p(Spacing::S4)
+            // 冒泡阶段在内层列表滚动之后消费；即使贴边，也不能滚动模态背后的文档。
+            .when(is_open, |layer| {
+                layer.on_scroll(|_, _, cx| cx.stop_propagation())
+            })
             .child(card);
 
         root.child(deferred(modal_layer).with_priority(30))
@@ -715,6 +719,119 @@ mod tests {
                     .content(div().child("Dialog body content")),
             )
         }
+    }
+
+    #[gpui_kit::test]
+    fn modal_consumes_wheel_after_inner_list_and_unlocks_after_close(cx: &mut TestAppContext) {
+        use gpui_kit::{
+            InputEvent as _, ScrollDelta, ScrollEvent, ScrollHandle, TouchPhase, point, size,
+        };
+        struct ScrollDialog {
+            open: bool,
+            document: ScrollHandle,
+            list: ScrollHandle,
+        }
+        impl Render for ScrollDialog {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                div()
+                    .id("modal-scroll-document")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.document)
+                    .child(
+                        ArcDialog::new("scroll-dialog", "Scroll dialog")
+                            .open(self.open)
+                            .trigger(div().w(px(120.0)).h(px(36.0)).child("Open"))
+                            .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                                this.open = *open;
+                                cx.notify();
+                            }))
+                            .content(
+                                div()
+                                    .id("modal-scroll-list")
+                                    .test_support()
+                                    .h(px(120.0))
+                                    .overflow_y_scroll()
+                                    .track_scroll(&self.list)
+                                    .child(div().h(px(900.0)).flex_none()),
+                            ),
+                    )
+                    .child(div().h(px(1800.0)).flex_none())
+            }
+        }
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+            arc_motion::set_reduced_motion(arc_motion::ReducedMotionChoice::Reduce, cx);
+        });
+        let document = ScrollHandle::new();
+        let list = ScrollHandle::new();
+        let (_, cx) = cx.add_window_view(|_, _| ScrollDialog {
+            open: false,
+            document: document.clone(),
+            list: list.clone(),
+        });
+        cx.simulate_resize(size(px(800.0), px(700.0)));
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            w.click(
+                ElementId::NamedChild(ElementId::from("scroll-dialog").into(), "trigger".into()),
+                cx,
+            );
+            w.render_frame(cx);
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(400));
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            for (index, delta) in [-60.0, -2000.0, -60.0, 60.0, 2000.0, 60.0]
+                .into_iter()
+                .enumerate()
+            {
+                let position = w.find("modal-scroll-list").bounds().center();
+                w.pointer_move(position, None, cx);
+                w.dispatch_event(
+                    ScrollEvent {
+                        position,
+                        delta: ScrollDelta::Pixels(point(px(0.0), px(delta))),
+                        modifiers: Default::default(),
+                        touch_phase: TouchPhase::Moved,
+                        source: Default::default(),
+                    }
+                    .to_platform_input(),
+                    cx,
+                );
+                w.render_frame(cx);
+                assert_eq!(document.offset().y, px(0.0));
+                if index == 0 {
+                    assert!(list.offset().y < px(0.0), "内层列表必须仍能滚动");
+                }
+                if index >= 4 {
+                    assert_eq!(list.offset().y, px(0.0));
+                }
+            }
+            w.press("escape", cx);
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(400));
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            let position = point(px(400.0), px(300.0));
+            w.pointer_move(position, None, cx);
+            w.dispatch_event(
+                ScrollEvent {
+                    position,
+                    delta: ScrollDelta::Pixels(point(px(0.0), px(-60.0))),
+                    modifiers: Default::default(),
+                    touch_phase: TouchPhase::Moved,
+                    source: Default::default(),
+                }
+                .to_platform_input(),
+                cx,
+            );
+            w.render_frame(cx);
+            assert!(document.offset().y < px(0.0));
+        });
     }
 
     #[test]

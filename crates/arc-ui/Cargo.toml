@@ -15,6 +15,17 @@ categories = ["gui"]
 gpui-kit.workspace = true
 arc-tokens.workspace = true
 arc-motion.workspace = true
+arc-physics3d.workspace = true
+arc-graphics3d.workspace = true
+image = { version = "0.25", default-features = false, features = ["png"] }
+# 与 GPUI SVG 渲染器复用相同版本，读取真实系统字体轮廓。
+fontdb = "0.23"
+ttf-parser = "0.25"
+# 与 GPUI 复用 SVG 版本：文字仅塑形一次，其余模糊档位复用路径。
+usvg = "=0.46.0"
+# 原生交互短音效；关闭不使用的解码器，只保留 WAV / MP3。
+rodio = { version = "0.20.1", default-features = false, features = ["wav", "mp3"] }
+futures-lite = "2"
 
 [dev-dependencies]
 image = { version = "0.25", default-features = false }

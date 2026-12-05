@@ -122,6 +122,53 @@ impl Render for AnimatedCounterStory {
         let colors = cx.arc_theme().colors;
         let locale = cx.arc_locale();
 
+        let controls = div()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .items_center()
+            .gap(Spacing::S2)
+            .child(
+                Button::new("story-counter-add")
+                    .label("+1,000")
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.value += 1_000.0;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("story-counter-bump")
+                    .label("+7")
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.value += 7.0;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("story-counter-sub")
+                    .label("-13")
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.value -= 13.0;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("story-counter-reset")
+                    .label(locale.text("重置", "Reset"))
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.value = 1_286.0;
+                        cx.notify();
+                    })),
+            );
+
         let preview = div()
             .flex()
             .flex_col()
@@ -141,53 +188,6 @@ impl Render for AnimatedCounterStory {
                             .label(locale.text("月度经常性收入", "Monthly recurring revenue"))
                             .prefix("¥")
                             .text_size(Typography::TEXT_4XL),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .flex_wrap()
-                            .gap(Spacing::S2)
-                            .child(
-                                Button::new("story-counter-add")
-                                    .label("+1,000")
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.value += 1_000.0;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-counter-bump")
-                                    .label("+7")
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.value += 7.0;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-counter-sub")
-                                    .label("-13")
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.value -= 13.0;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-counter-reset")
-                                    .label(locale.text("重置", "Reset"))
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.value = 1_286.0;
-                                        cx.notify();
-                                    })),
-                            ),
                     ),
             )
             .child(
@@ -238,6 +238,6 @@ impl Render for AnimatedCounterStory {
                     ),
             );
 
-        ComponentDocPage::new(&ANIMATED_COUNTER_DOC, preview)
+        ComponentDocPage::new(&ANIMATED_COUNTER_DOC, preview).preview_controls(controls)
     }
 }

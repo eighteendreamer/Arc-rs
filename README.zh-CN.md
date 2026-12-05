@@ -111,11 +111,11 @@ Arc-rs/
 
 ## 快速上手（Getting Started）
 
-### v0.3.0 发行与安装
+### v0.4.0 发行与安装
 
-- [Windows x86_64 安装版](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.3.0/arc-gallery-0.3.0-windows-x86_64-setup.exe)
-- [Windows x86_64 便携版](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.3.0/arc-gallery-0.3.0-windows-x86_64-portable.zip)
-- [SHA-256 校验值](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.3.0/SHA256SUMS.txt)
+- [Windows x86_64 安装版](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.4.0/arc-gallery-0.4.0-windows-x86_64-setup.exe)
+- [Windows x86_64 便携版](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.4.0/arc-gallery-0.4.0-windows-x86_64-portable.zip)
+- [SHA-256 校验值](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.4.0/SHA256SUMS.txt)
 
 SDK 包在 crates.io 上仍为 `0.2.0`，下方安装命令保持指向该版本。
 

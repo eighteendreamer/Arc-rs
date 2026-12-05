@@ -154,7 +154,7 @@ impl Render for ExpandableTextStory {
             "This short note fits easily within two lines, so the component omits the fade mask and toggle button automatically.",
         ));
 
-        let preview = div()
+        let controls = div()
             .w_full()
             .max_w(px(580.0))
             .mx_auto()
@@ -220,7 +220,13 @@ impl Render for ExpandableTextStory {
                                 }
                             }),
                     ),
-            )
+            );
+        let preview = div()
+            .w_full()
+            .max_w(px(580.0))
+            .flex()
+            .flex_col()
+            .gap(Spacing::S4)
             .child(
                 div()
                     .w_full()
@@ -280,6 +286,8 @@ impl Render for ExpandableTextStory {
                     ),
             );
 
-        ComponentDocPage::new(&EXPANDABLE_TEXT_DOC, preview).into_any_element()
+        ComponentDocPage::new(&EXPANDABLE_TEXT_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

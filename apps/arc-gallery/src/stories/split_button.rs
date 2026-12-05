@@ -1,11 +1,11 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
 //! Gallery story & 15-section `uiarc.dev`-style doc page for P2 `split-button`.
 
-use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
+use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Spacing, Typography};
 use arc_ui::{SplitButton, SplitButtonAction, SplitButtonVariant};
 use gpui_kit::{
-    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, assets::IconName,
-    div, px,
+    Context, InteractiveElement as _, IntoElement, ParentElement, Render, SharedString, Styled,
+    Window, assets::IconName, div,
 };
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
@@ -37,7 +37,7 @@ const SPLIT_BUTTON_DOC: ComponentDoc = ComponentDoc {
             "One clear default action (e.g. Merge PR, Save) accompanied by 2–5 closely related alternatives.",
         ),
         Bilingual::new(
-            "选择下拉选项后主动作文案会原地更新，希望按钮宽度平滑弹簧过渡时。",
+            "在 on_select 回调中更新受控 label 与主动作，让备选操作原地替换默认动作。",
             "When selecting a menu option updates the primary label in place with smooth width morphing.",
         ),
     ],
@@ -52,8 +52,8 @@ const SPLIT_BUTTON_DOC: ComponentDoc = ComponentDoc {
         ),
     ],
     usage_intro: Bilingual::new(
-        "通过 `SplitButton::new(id, label).on_click(...)` 定义主动作，`.actions([...])` 定义下拉项；支持 `Primary`（44px 圆角矩形）与 `Secondary`（36px 胶囊）两种变体。",
-        "Define the primary click via `.on_click(...)` and dropdown entries via `.actions([...])`. Supports `Primary` (44px) and `Secondary` (36px pill) variants.",
+        "通过 `SplitButton::new(id, label).on_click(...)` 定义主动作，`.actions([...])` 定义下拉项；支持 `Primary`（36px 控制高度、圆角矩形）与 `Secondary`（32px 控制高度、胶囊）两种变体。",
+        "Define the primary click via `.on_click(...)` and dropdown entries via `.actions([...])`. Supports `Primary` (36px control, rounded) and `Secondary` (32px control, pill) variants.",
     ),
     usage_code: r#"use arc_ui::{SplitButton, SplitButtonAction, SplitButtonVariant};
 
@@ -79,8 +79,8 @@ SplitButton::new("publish-split", "立即发布")
             ty: "Primary | Secondary",
             default: "Primary",
             description: Bilingual::new(
-                "视觉层级与高度（Primary 44px 圆角矩形 / Secondary 36px 胶囊）。",
-                "Visual variant (`Primary` 44px rounded control or `Secondary` 36px pill).",
+                "视觉层级与高度（Primary 36px 圆角矩形 / Secondary 32px 胶囊）。",
+                "Visual variant (`Primary` 36px rounded control or `Secondary` 32px pill).",
             ),
         },
         ApiPropDoc {
@@ -97,8 +97,8 @@ SplitButton::new("publish-split", "立即发布")
             ty: "Vec<SplitButtonAction>",
             default: "[]",
             description: Bilingual::new(
-                "下拉菜单选项（支持 `icon`、`disabled`、`destructive` 与 `on_select`）。",
-                "Dropdown menu items supporting `icon`, `disabled`, `destructive`, and `on_select`.",
+                "菜单项支持 icon、disabled、destructive 与 on_select；destructive 仅控制危险样式，不禁用，也不自动替换主 label。",
+                "Dropdown entries support icon, disabled, destructive and on_select. Label replacement is controlled by the caller.",
             ),
         },
         ApiPropDoc {
@@ -128,7 +128,10 @@ SplitButton::new("publish-split", "立即发布")
         },
         KeyBindingDoc {
             key: "Escape",
-            action: Bilingual::new("立即关闭下拉菜单。", "Closes the open dropdown menu."),
+            action: Bilingual::new(
+                "关闭菜单并将焦点返回箭头按钮。",
+                "Closes the menu and restores focus to the chevron.",
+            ),
         },
     ],
     accessibility: &[
@@ -143,16 +146,16 @@ SplitButton::new("publish-split", "立即发布")
     ],
     motion: &[
         Bilingual::new(
-            "按压主半区时整枚胶囊绕中心压至 `0.97`；按压下拉触发半区仅以底色反馈而不缩放，保证浮层精准锚定。",
+            "label 改变时逐字淡入/退出，保留共同前后缀；图标交叉过渡，内容宽度走 spring.morph。GPUI 模糊按项目约定降级为透明度与位移。",
             "Pressing the primary half scales the pill to `0.97`; pressing the trigger responds in color only so the menu anchors to a still rect.",
         ),
         Bilingual::new(
             "下拉箭头通过 `motion.spring.snappy` 旋转 `0° ↔ 180°`，菜单按 `ArcPresence`（`y: -5px → 0`，130ms 退场）展开，菜单项以 35ms 错层淡入（上限 4 项）。",
-            "Chevron rotates `0° <-> 180°` via `snappy`; menu enters from `-5px` with 130ms exit and 35ms item stagger (capped at 4).",
+            "Chevron rotates with snappy spring; menu uses presence and stagger. Reduced motion removes displacement, press scaling and width spring, retaining a short fade.",
         ),
     ],
     responsive: &[Bilingual::new(
-        "菜单通过 `deferred(...).with_priority(1)` 浮层右对齐锚定在按钮正下方，不挤压下方页面流布局。",
+        "菜单右对齐触发器，距窗口边缘至少 12px，底部不足时翻到上方；两半不收缩，窄屏独占一行。Secondary 主半区最小 142px。",
         "Menu renders in a deferred overlay right-aligned beneath the trigger without shifting layout flow.",
     )],
     performance: &[Bilingual::new(
@@ -168,6 +171,7 @@ SplitButton::new("publish-split", "立即发布")
 pub struct SplitButtonStory {
     primary_mode: SharedString,
     secondary_mode: SharedString,
+    secondary_copied: bool,
     last_event: SharedString,
 }
 
@@ -176,6 +180,7 @@ impl SplitButtonStory {
         Self {
             primary_mode: "merge".into(),
             secondary_mode: "copy".into(),
+            secondary_copied: false,
             last_event: "—".into(),
         }
     }
@@ -189,23 +194,25 @@ impl Render for SplitButtonStory {
         let primary_label = match self.primary_mode.as_ref() {
             "squash" => locale.text("压缩合并 Squash", "Squash and merge"),
             "rebase" => locale.text("变基合并 Rebase", "Rebase and merge"),
+            "close" => locale.text("关闭此 PR", "Close pull request"),
             _ => locale.text("合并提交 Merge", "Merge pull request"),
         };
-        let secondary_label = match self.secondary_mode.as_ref() {
-            "markdown" => locale.text("复制 Markdown", "Copy as Markdown"),
-            _ => locale.text("复制页面链接", "Copy page link"),
+        let secondary_label = if self.secondary_copied {
+            locale.text("已复制", "Copied")
+        } else {
+            match self.secondary_mode.as_ref() {
+                "markdown" => locale.text("复制 Markdown", "Copy as Markdown"),
+                _ => locale.text("复制页面链接", "Copy page link"),
+            }
         };
 
         let preview = div()
+            .id("split-button-preview")
             .flex()
             .flex_col()
-            .gap(Spacing::S5)
-            .p(Spacing::S5)
-            .min_h(px(210.0))
-            .rounded(Radii::PANEL)
-            .bg(colors.surface_raised)
-            .border_1()
-            .border_color(colors.border)
+            .items_center()
+            .gap(Spacing::S6)
+            .p(Spacing::S6)
             .child(
                 div()
                     .flex()
@@ -215,7 +222,11 @@ impl Render for SplitButtonStory {
                     .child(
                         SplitButton::new("story-split-primary", primary_label)
                             .variant(SplitButtonVariant::Primary)
-                            .icon(IconName::Check)
+                            .icon(if self.primary_mode.as_ref() == "close" {
+                                IconName::X
+                            } else {
+                                IconName::GitMerge
+                            })
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.last_event =
                                     format!("Primary action: {}", this.primary_mode).into();
@@ -225,7 +236,11 @@ impl Render for SplitButtonStory {
                                 SplitButtonAction::new(
                                     locale.text("合并提交 Merge", "Merge pull request"),
                                 )
-                                .icon(IconName::Check)
+                                .icon(if self.primary_mode.as_ref() == "merge" {
+                                    IconName::Check
+                                } else {
+                                    IconName::GitMerge
+                                })
                                 .on_select(cx.listener(
                                     |this, _, _, cx| {
                                         this.primary_mode = "merge".into();
@@ -236,6 +251,11 @@ impl Render for SplitButtonStory {
                                 SplitButtonAction::new(
                                     locale.text("压缩合并 Squash", "Squash and merge"),
                                 )
+                                .icon(if self.primary_mode.as_ref() == "squash" {
+                                    IconName::Check
+                                } else {
+                                    IconName::GitMerge
+                                })
                                 .on_select(cx.listener(
                                     |this, _, _, cx| {
                                         this.primary_mode = "squash".into();
@@ -246,6 +266,11 @@ impl Render for SplitButtonStory {
                                 SplitButtonAction::new(
                                     locale.text("变基合并 Rebase", "Rebase and merge"),
                                 )
+                                .icon(if self.primary_mode.as_ref() == "rebase" {
+                                    IconName::Check
+                                } else {
+                                    IconName::GitMerge
+                                })
                                 .on_select(cx.listener(
                                     |this, _, _, cx| {
                                         this.primary_mode = "rebase".into();
@@ -257,9 +282,15 @@ impl Render for SplitButtonStory {
                                     locale.text("关闭此 PR", "Close pull request"),
                                 )
                                 .destructive(true)
+                                .icon(if self.primary_mode.as_ref() == "close" {
+                                    IconName::Check
+                                } else {
+                                    IconName::X
+                                })
                                 .on_select(cx.listener(
                                     |this, _, _, cx| {
-                                        this.last_event = "Destructive -> Close PR".into();
+                                        this.primary_mode = "close".into();
+                                        this.last_event = "Mode -> close (demo only)".into();
                                         cx.notify();
                                     },
                                 )),
@@ -268,8 +299,12 @@ impl Render for SplitButtonStory {
                     .child(
                         SplitButton::new("story-split-secondary", secondary_label)
                             .variant(SplitButtonVariant::Secondary)
-                            .icon(IconName::Copy)
+                            .icon(if self.secondary_copied { IconName::Check } else { IconName::Copy })
                             .on_click(cx.listener(|this, _, _, cx| {
+                                this.secondary_copied = true;
+                                cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(if this.secondary_mode.as_ref() == "markdown" {
+                                    "[Arc Split button](https://uiarc.dev/components/split-button)".into()
+                                } else { "https://uiarc.dev/components/split-button".into() }));
                                 this.last_event =
                                     format!("Secondary action: {}", this.secondary_mode).into();
                                 cx.notify();
@@ -281,6 +316,7 @@ impl Render for SplitButtonStory {
                                 .on_select(cx.listener(
                                     |this, _, _, cx| {
                                         this.secondary_mode = "copy".into();
+                                        this.secondary_copied = false;
                                         cx.notify();
                                     },
                                 )),
@@ -290,6 +326,7 @@ impl Render for SplitButtonStory {
                                 .on_select(cx.listener(
                                     |this, _, _, cx| {
                                         this.secondary_mode = "markdown".into();
+                                        this.secondary_copied = false;
                                         cx.notify();
                                     },
                                 )),
@@ -316,5 +353,86 @@ impl Render for SplitButtonStory {
             );
 
         ComponentDocPage::new(&SPLIT_BUTTON_DOC, preview)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arc_tokens::{Accent, ThemeMode, install_arc_theme};
+    use gpui_kit::{
+        MouseButton, TestAppContext,
+        test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _},
+    };
+
+    #[gpui_kit::test]
+    fn split_button_copy_morphs_label_and_icon(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| SplitButtonStory::new());
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let p = window.find_by_label("复制页面链接").bounds().center();
+            window.pointer_down(p, MouseButton::Left, cx);
+            window.pointer_up(p, MouseButton::Left, cx);
+        });
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert!(view.read(cx).secondary_copied);
+            assert_eq!(
+                window.find_by_label("已复制").role(),
+                Some(gpui_kit::Role::Button)
+            );
+            assert!(cx.read_from_clipboard().is_some());
+        });
+    }
+
+    #[gpui_kit::test]
+    fn split_button_destructive_choice_replaces_primary_in_both_themes(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| SplitButtonStory::new());
+        for mode in [ThemeMode::Light, ThemeMode::Dark] {
+            cx.update(|window, cx| {
+                install_arc_theme(mode, Accent::Violet, cx);
+                view.update(cx, |story, cx| {
+                    story.primary_mode = "merge".into();
+                    cx.notify();
+                });
+                window.render_frame(cx);
+                let t = window
+                    .find_by_label("合并提交 Merge more actions")
+                    .bounds()
+                    .center();
+                window.pointer_down(t, MouseButton::Left, cx);
+                window.pointer_up(t, MouseButton::Left, cx);
+                window.render_frame(cx);
+                let item = window.find_by_label("关闭此 PR");
+                // 菜单通过窗口边界定位，不应溢出左边缘。
+                assert!(item.bounds().left() >= Spacing::S3);
+                let p = item.bounds().center();
+                window.pointer_down(p, MouseButton::Left, cx);
+                window.pointer_up(p, MouseButton::Left, cx);
+            });
+            cx.run_until_parked();
+            cx.update(|window, cx| {
+                window.render_frame(cx);
+                assert_eq!(view.read(cx).primary_mode.as_ref(), "close");
+                let primary = window.find_by_label("关闭此 PR");
+                assert_eq!(primary.role(), Some(gpui_kit::Role::Button));
+                let p = primary.bounds().center();
+                window.pointer_down(p, MouseButton::Left, cx);
+                window.pointer_up(p, MouseButton::Left, cx);
+            });
+            cx.run_until_parked();
+            cx.update(|_, cx| {
+                assert_eq!(view.read(cx).last_event.as_ref(), "Primary action: close")
+            });
+        }
     }
 }

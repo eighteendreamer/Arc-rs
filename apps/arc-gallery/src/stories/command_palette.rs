@@ -30,6 +30,7 @@ const COMMAND_DOC: ComponentDoc = ComponentDoc {
     .content(CommandPalette::new("workspace-commands")
         .items(commands)
         .auto_focus(true)
+        .animate_entry(false)
         .on_select(cx.listener(|this, item: &CommandItem, _, cx| {
             this.selected = Some(item.label.clone());
             this.open = false;
@@ -114,6 +115,15 @@ CommandPalette::new("commands").items(commands).auto_focus(false)"#,
             ),
         },
         ApiPropDoc {
+            name: "animate_entry",
+            ty: "bool",
+            default: "true",
+            description: Bilingual::new(
+                "独立使用时淡入/位移；嵌入有入场动画的 Dialog 时设 false，避免叠加入场。尺寸不参与入场动画。",
+                "Fade/translate on standalone entry; set false inside an animated Dialog. Entry never changes layout dimensions.",
+            ),
+        },
+        ApiPropDoc {
             name: "on_select",
             ty: "Fn(&CommandItem, &mut Window, &mut App)",
             default: "None",
@@ -157,8 +167,8 @@ CommandPalette::new("commands").items(commands).auto_focus(false)"#,
         KeyBindingDoc {
             key: "Enter",
             action: Bilingual::new(
-                "选择当前项；首项默认激活。",
-                "Select the active item; the first result is active by default.",
+                "选择可见激活项；默认首项。鼠标移出取消悬停目标，使用上下键恢复键盘选择。",
+                "Select the visible active item (first by default). Pointer leave clears hover; arrow keys restore keyboard selection.",
             ),
         },
         KeyBindingDoc {
@@ -189,8 +199,8 @@ CommandPalette::new("commands").items(commands).auto_focus(false)"#,
             "Result height and short reorders use spring.smooth; the shared highlight uses spring.snappy and snaps on first appearance.",
         ),
         Bilingual::new(
-            "结果/空状态使用 wait 退场序列；整组或单行按稳定 id 在实际旧位置淡出，保留标题、描述、高亮及快捷键，不再参与选择；快速恢复查询从当前透明度反转。超过 6 行的重排立即退出。面板以顶部居中从 0.98 缩放至 1（P0 盒模型/字号插值，非原生子树变换）；模糊按 BlurFallback 降级。像素/曲线误差仍未验收。",
-            "Results and empty states use wait exits. Whole groups and individual rows fade at their measured old positions with stable ids, preserving headings, descriptions, highlights and shortcuts without remaining selectable; restoring a query reverses opacity. Reorders beyond six rows snap exits. The panel scales from 0.98 to 1 around top-center using the P0 box/font-size fallback, not a native subtree transform. Blur uses BlurFallback; pixel/curve error is not yet accepted.",
+            "结果/空状态使用 wait 退场序列；整组或单行按稳定 id 在实际旧位置淡出，保留标题、描述、高亮及快捷键，不再参与选择；快速恢复查询从当前透明度反转。超过 6 行的重排立即退出。面板入场固定布局尺寸，独立使用淡入/位移，Dialog 示例由宿主负责入场；上游 0.98 缩放降级为位移，不再用盒模型缩放。鼠标移出后高亮原地淡出，键盘目标独立保留；滚动视口内缩以避开面板圆角。此为本地交互/裁剪适配，模糊按 BlurFallback 降级。像素/曲线误差仍未验收。",
+            "Results and empty states use wait exits. Whole groups and individual rows fade at their measured old positions with stable ids, preserving headings, descriptions, highlights and shortcuts without remaining selectable; restoring a query reverses opacity. Reorders beyond six rows snap exits. Entry uses fixed layout dimensions and fade/translate; the Dialog owns entry in this example. Upstream 0.98 scaling falls back to translation, not box-model resizing. Pointer leave fades the highlight in place while keyboard selection stays independent. The scroll viewport is inset inside the rounded panel. These are local interaction/clipping adaptations; blur uses BlurFallback. Pixel/curve error is not yet accepted.",
         ),
     ],
     responsive: &[Bilingual::new(
@@ -267,6 +277,7 @@ impl Render for CommandPaletteStory {
                 "Search commands, e.g. dup pr…",
             ))
             .auto_focus(true)
+            .animate_entry(false)
             .on_select(cx.listener(|this, item: &CommandItem, _, cx| {
                 this.selected = Some(item.label.clone());
                 this.open = false;
@@ -338,6 +349,54 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn command_palette_dialog_entry_has_no_second_layout_growth(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::EnUs, cx);
+            install_arc_theme(ThemeMode::Dark, Accent::Violet, cx);
+            set_reduced_motion(ReducedMotionChoice::Allow, cx);
+        });
+        let (_, cx) = cx.add_window_view(|_, _| CommandPaletteStory::new());
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            w.click("open-command-palette", cx);
+            w.simulate_next_frame(cx);
+            w.render_frame(cx);
+        });
+        let initial = cx.update(|w, _| {
+            (
+                w.find("story-command-palette").bounds().size,
+                w.find(child_id("story-command-palette", "results"))
+                    .bounds()
+                    .size,
+                w.find(child_id("story-command-palette", "item-shortcuts"))
+                    .bounds()
+                    .size,
+            )
+        });
+        // 初始帧以及显现后的多个采样点，尺寸都必须保持最终值。
+        for _ in 0..40 {
+            cx.executor().advance_clock(Duration::from_millis(16));
+            cx.update(|w, cx| {
+                w.render_frame(cx);
+                assert_eq!(w.find("story-command-palette").bounds().size, initial.0);
+                assert_eq!(
+                    w.find(child_id("story-command-palette", "results"))
+                        .bounds()
+                        .size,
+                    initial.1
+                );
+                assert_eq!(
+                    w.find(child_id("story-command-palette", "item-shortcuts"))
+                        .bounds()
+                        .size,
+                    initial.2
+                );
+            });
+        }
+    }
+
+    #[gpui_kit::test]
     fn command_palette_dialog_close_button_and_backdrop_keep_exit_animation(
         cx: &mut TestAppContext,
     ) {
@@ -380,6 +439,114 @@ mod tests {
                 assert!(w.try_find("story-command-palette").is_none());
             });
         }
+    }
+
+    #[gpui_kit::test]
+    fn command_palette_modal_wheel_keeps_document_and_dialog_stationary(cx: &mut TestAppContext) {
+        use gpui_kit::{
+            InputEvent as _, ScrollDelta, ScrollEvent, ScrollHandle, TouchPhase, point, prelude::*,
+            px, size, test::TestEventExt as _,
+        };
+
+        struct ScrollHost {
+            story: gpui_kit::Entity<CommandPaletteStory>,
+            document: ScrollHandle,
+        }
+        impl Render for ScrollHost {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                div()
+                    .id("command-scroll-document")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.document)
+                    .child(self.story.clone())
+                    .child(div().h(px(1600.0)).flex_none())
+            }
+        }
+
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::EnUs, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Violet, cx);
+            set_reduced_motion(ReducedMotionChoice::Reduce, cx);
+        });
+        let document = ScrollHandle::new();
+        let (host, cx) = cx.add_window_view(|_, cx| ScrollHost {
+            story: cx.new(|_| CommandPaletteStory::new()),
+            document: document.clone(),
+        });
+        cx.simulate_resize(size(px(1000.0), px(800.0)));
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            w.click("open-command-palette", cx);
+            w.simulate_next_frame(cx);
+            w.render_frame(cx);
+        });
+        cx.executor().advance_clock(Duration::from_millis(700));
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            let before = document.offset();
+            let card = w
+                .find(child_id("command-palette-dialog", "content"))
+                .bounds();
+            let list = w
+                .find(child_id("story-command-palette", "results"))
+                .bounds();
+            // 列表、搜索行、遮罩均不能把滚轮传给底层文档；包含贴边及大增量。
+            for position in [
+                list.center(),
+                point(card.center().x, card.top() + px(12.0)),
+                point(px(4.0), px(4.0)),
+            ] {
+                w.pointer_move(position, None, cx);
+                for delta in [-60.0, -2000.0, -60.0, 60.0, 2000.0, 60.0] {
+                    w.dispatch_event(
+                        ScrollEvent {
+                            position,
+                            delta: ScrollDelta::Pixels(point(px(0.0), px(delta))),
+                            modifiers: Default::default(),
+                            touch_phase: TouchPhase::Moved,
+                            source: Default::default(),
+                        }
+                        .to_platform_input(),
+                        cx,
+                    );
+                    w.render_frame(cx);
+                    assert_eq!(document.offset(), before, "模态滚轮不得穿透文档");
+                    assert_eq!(
+                        w.find(child_id("command-palette-dialog", "content"))
+                            .bounds(),
+                        card,
+                        "弹窗不得随背景滚动漂移"
+                    );
+                }
+            }
+            w.input("settings", cx);
+            w.render_frame(cx);
+            w.press("escape", cx);
+            w.press("escape", cx);
+            assert!(!host.read(cx).story.read(cx).open);
+        });
+        cx.executor().advance_clock(Duration::from_millis(400));
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            assert!(w.try_find("story-command-palette").is_none());
+            let position = point(px(500.0), px(400.0));
+            w.pointer_move(position, None, cx);
+            w.dispatch_event(
+                ScrollEvent {
+                    position,
+                    delta: ScrollDelta::Pixels(point(px(0.0), px(-100.0))),
+                    modifiers: Default::default(),
+                    touch_phase: TouchPhase::Moved,
+                    source: Default::default(),
+                }
+                .to_platform_input(),
+                cx,
+            );
+            w.render_frame(cx);
+            assert!(document.offset().y < px(0.0), "关闭后恢复文档滚动");
+        });
     }
 
     #[gpui_kit::test]

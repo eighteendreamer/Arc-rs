@@ -272,20 +272,6 @@ impl Render for ReactionsStory {
                                             .text_color(colors.text_muted)
                                             .child(locale.text("发布于 12 分钟前", "12m ago")),
                                     ),
-                            )
-                            .child(
-                                Button::new("story-reactions-reset")
-                                    .label(locale.text("重置计数", "Reset"))
-                                    .variant(ButtonVariant::Ghost)
-                                    .size(ButtonSize::Sm)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.reactions = Self::default_reactions();
-                                        this.last_event_zh =
-                                            SharedString::from("已重置回应计数");
-                                        this.last_event_en =
-                                            SharedString::from("Reset reaction counts");
-                                        cx.notify();
-                                    })),
                             ),
                     )
                     .child(
@@ -304,30 +290,28 @@ impl Render for ReactionsStory {
                             .on_value_change(cx.listener(
                                 |this, (next, change): &(Vec<Reaction>, ReactionChange), _, cx| {
                                     this.reactions = next.clone();
-                                    this.last_event_zh = SharedString::from(format!(
-                                        "{}了「{}」（当前共 {} 类回应）",
-                                        if change.reacted { "添加" } else { "移除" },
-                                        change.id,
-                                        this.reactions.len()
-                                    ));
-                                    this.last_event_en = SharedString::from(format!(
-                                        "{} \"{}\" ({} active reaction types)",
-                                        if change.reacted { "Added" } else { "Removed" },
-                                        change.id,
-                                        this.reactions.len()
-                                    ));
+                                    this.last_event_zh = SharedString::from(format!("{}了「{}」（当前共 {} 类回应）", if change.reacted { "添加" } else { "移除" }, change.id, this.reactions.len()));
+                                    this.last_event_en = SharedString::from(format!("{} \"{}\" ({} active reaction types)", if change.reacted { "Added" } else { "Removed" }, change.id, this.reactions.len()));
                                     cx.notify();
                                 },
                             )),
                     ),
-            )
-            .child(
-                div()
-                    .text_size(Typography::TEXT_XS)
-                    .text_color(colors.text_muted)
-                    .child(status_text),
-            );
+            ).child(div().text_size(Typography::TEXT_XS).text_color(colors.text_muted).child(status_text));
+        let controls = div().child(
+            Button::new("story-reactions-reset")
+                .label(locale.text("重置计数", "Reset"))
+                .variant(ButtonVariant::Ghost)
+                .size(ButtonSize::Sm)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.reactions = Self::default_reactions();
+                    this.last_event_zh = SharedString::from("已重置回应计数");
+                    this.last_event_en = SharedString::from("Reset reaction counts");
+                    cx.notify();
+                })),
+        );
 
-        ComponentDocPage::new(&REACTIONS_DOC, preview).into_any_element()
+        ComponentDocPage::new(&REACTIONS_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

@@ -23,6 +23,81 @@ impl Spacing {
     pub const S24: Pixels = px(96.0);
 }
 
+/// ThemeSwitch 按钮尺寸来自上游 CSS；场景参数为原生局部演示设计。
+pub struct ThemeSwitchTokens;
+impl ThemeSwitchTokens {
+    pub const ICON_BUTTON: Pixels = px(38.0);
+    pub const ICON_SLOT: Pixels = px(20.0);
+    pub const ICON_SIZE: Pixels = px(18.0);
+    pub const ICON_ENTER_SCALE: f32 = 0.7;
+    pub const ICON_ANGLE: f32 = 30.0;
+    pub const REVEAL_SCALE: f32 = 1.08;
+    pub const ECLIPSE_X: f32 = -2.0;
+    pub const SPLIT_X: f32 = 1.0;
+    pub const RISE_Y: f32 = -2.0;
+    pub const SCENE_HEIGHT: Pixels = px(156.0);
+    pub const SCENE_WIDTH: Pixels = px(520.0);
+    pub const MASK_BAND: Pixels = px(1.0);
+}
+
+/// SplitButton 上游结构与过渡参数（split-button.module.css / .tsx）。
+pub struct SplitButtonTokens;
+
+impl SplitButtonTokens {
+    pub const TRIGGER_WIDTH: Pixels = px(38.0);
+    pub const SECONDARY_TRIGGER_WIDTH: Pixels = px(32.0);
+    pub const SECONDARY_MIN_WIDTH: Pixels = px(142.0);
+    pub const MENU_MIN_WIDTH: Pixels = px(192.0);
+    pub const MENU_PADDING: Pixels = px(5.0);
+    pub const ITEM_PADDING: Pixels = px(11.0);
+    pub const ITEM_GAP: Pixels = px(10.0);
+    pub const MENU_EXIT: std::time::Duration = std::time::Duration::from_millis(130);
+    pub const MORPH_WINDOW: f64 = 0.7;
+    pub const GLYPH_DELAY_CAP: f64 = 0.1;
+    pub const ENTER_Y: Pixels = px(5.0);
+    pub const EXIT_Y: Pixels = px(-4.0);
+    pub const PRESS_SCALE: f32 = 0.97;
+}
+
+/// AiOrb 参考图的本地点阵参数；动态节奏为本地设计，不冒称上游动画参数。
+pub struct AiOrbTokens;
+
+impl AiOrbTokens {
+    pub const SIZE: f32 = 48.0;
+    pub const MIN_SIZE: f32 = 16.0;
+    pub const PARTICLES: usize = 256;
+    pub const SPARSE_STRIDE: usize = 6;
+    pub const SPIRAL_BANDS: usize = 4;
+    pub const RADIUS: f32 = 0.44;
+    pub const DOT_RADIUS: f32 = 0.016;
+    pub const DEPTH_SIZE: [f32; 2] = [0.45, 1.25];
+    pub const DEPTH_ALPHA: [f32; 2] = [0.06, 0.82];
+    pub const CAMERA: f32 = 5.0;
+    pub const TILT: f32 = 0.28;
+    pub const TRANSITION_SECS: f32 = 0.24;
+    pub const PERIOD_SECS: [f32; 15] = [
+        20., 9., 7., 16., 13., 12., 11., 18., 16., 5., 4., 14., 12., 13., 24.,
+    ];
+    pub const BREATH: f32 = 0.025;
+    pub const GYRO_TILT: f32 = 0.38;
+    pub const SPOT_SHARPNESS: f32 = 20.0;
+    pub const SPOT_DOT_GAIN: f32 = 0.85;
+    pub const WAITING_FOCUS_GAIN: f32 = 1.6;
+    pub const SPIRAL_ROLL: f32 = -0.85;
+    pub fn preview_background() -> gpui_kit::Hsla {
+        crate::hex(0x090909, 1.0)
+    }
+    pub const RETRY_RIPPLE: f32 = 0.055;
+    pub const SURGE_RIPPLE: f32 = 0.055;
+    pub const COMPACT_SCALE: f32 = 0.08;
+    pub const SQUEEZE_SCALE: f32 = 0.17;
+    pub const FUSE_SCALE: f32 = 0.14;
+    pub const PREVIEW_ROW_HEIGHT: Pixels = px(112.0);
+    pub const PREVIEW_MIN_WIDTH: Pixels = px(620.0);
+    pub const PREVIEW_LABEL: Pixels = px(12.0);
+    pub const PREVIEW_FONT: &'static str = "Times New Roman";
+}
+
 /// Corner radii (`--radius-*`, compact shadcn/ui-aligned scale).
 pub struct Radii;
 
@@ -118,6 +193,9 @@ pub struct CommandPaletteTokens;
 
 impl CommandPaletteTokens {
     pub const ROW: Pixels = ControlHeights::MD;
+    pub const PANEL_RADIUS: Pixels = px(26.0);
+    /// 本地安全留白：矩形滚动裁剪的四角须完全落在面板圆角内（含滚动中间态）。
+    pub const RESULTS_INSET: Pixels = Spacing::S2;
     pub const MAX_WIDTH: Pixels = px(640.0);
     pub const KEYCAP: Pixels = Spacing::S5;
     pub const ICON: Pixels = Spacing::S4;
@@ -132,6 +210,21 @@ impl CommandPaletteTokens {
     pub const ENTER_SCALE: f32 = 0.98;
     pub const CLEAR_SCALE: f32 = 0.6;
     pub const GLIDE_ROWS: usize = 6;
+}
+
+/// 音乐播放器结构尺寸：本地设计，按用户提供的横向播放器参考图设定。
+pub struct MusicPlayerTokens;
+impl MusicPlayerTokens {
+    pub const WIDTH: Pixels = px(744.0);
+    pub const COVER: Pixels = px(228.0);
+    pub const COMPACT_COVER: Pixels = px(160.0);
+    pub const STACK_BELOW: f32 = 480.0;
+    pub const COMPACT_BELOW: f32 = 660.0;
+    pub const RADIUS: Pixels = px(28.0);
+    pub const COVER_RADIUS: Pixels = px(22.0);
+    pub const PLAY_SIZE: Pixels = px(64.0);
+    pub const RAIL_THICKNESS: f32 = 6.0;
+    pub const RAIL_ACTIVE_THICKNESS: f32 = 10.0;
 }
 
 /// P7 区块结构尺寸，来自各区块 module.css；控件保持全局紧凑比例。

@@ -22,8 +22,8 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use arc_motion::{
-    BlurFallback, CubicBezier, PathPoint, PolylinePath, arc_spring, arc_spring_with_options,
-    arc_transition, is_reduced_motion, motion_now, spring::SpringOptions,
+    BlurFallback, CubicBezier, PathPoint, PolylinePath, arc_spring, arc_transition,
+    is_reduced_motion, motion_now,
 };
 use arc_tokens::{ActiveArcTheme as _, ControlHeights, Radii, Spacing, Typography, oklab_mix};
 use gpui_kit::{
@@ -148,7 +148,7 @@ struct ChipGroupInternal {
     active_focus_key: Option<SharedString>,
     hovered_chip: Option<SharedString>,
     pressed_chip: Option<SharedString>,
-    measured_frame_h: Rc<RefCell<f32>>,
+    measured_frame_h: Rc<RefCell<Option<f32>>>,
     focus_handle: FocusHandle,
 }
 
@@ -163,7 +163,7 @@ impl ChipGroupInternal {
             active_focus_key: None,
             hovered_chip: None,
             pressed_chip: None,
-            measured_frame_h: Rc::new(RefCell::new(36.0)),
+            measured_frame_h: Rc::new(RefCell::new(None)),
             focus_handle,
         }
     }
@@ -350,28 +350,24 @@ impl RenderOnce for ChipGroup {
         let show_more = foldable && (snap.expanded || hidden_count > 0);
 
         // `HeightFrame` spring (`motion.spring.smooth`).
-        let measured_h = (*snap.measured_frame_h.borrow()).max(36.0);
-        let frame_h = if reduced {
-            measured_h
-        } else {
-            arc_spring_with_options(
-                (self.id.clone(), "frame-h"),
-                measured_h,
-                SpringOptions::new(motion.spring.smooth).with_initial_value(36.0),
-                window,
-                cx,
-            )
-            .value
-            .max(36.0)
-        };
+        let measured_h = snap.measured_frame_h.borrow().map(|h| h.max(36.0));
+        let frame_h = arc_motion::arc_measured_spring(
+            (self.id.clone(), "frame-h"),
+            measured_h,
+            36.0,
+            motion.spring.smooth,
+            window,
+            cx,
+        )
+        .max(36.0);
 
         let frame_h_ref = snap.measured_frame_h.clone();
         let frame_probe = canvas(
             move |rect, window, _| {
                 let h = f32::from(rect.size.height).max(36.0);
                 let prev = *frame_h_ref.borrow();
-                *frame_h_ref.borrow_mut() = h;
-                if (prev - h).abs() > 0.5 {
+                *frame_h_ref.borrow_mut() = Some(h);
+                if prev.is_none_or(|prev| (prev - h).abs() > 0.5) {
                     window.request_animation_frame();
                 }
             },

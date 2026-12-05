@@ -150,6 +150,7 @@ impl PhysicsWorld {
             // 指数式阻尼：dt 越小越接近线性衰减。
             body.linear_velocity = body.linear_velocity / (1.0 + body.linear_damping * dt);
             body.angular_velocity = body.angular_velocity / (1.0 + body.angular_damping * dt);
+            body.enforce_constraints();
         }
     }
 
@@ -202,9 +203,12 @@ impl PhysicsWorld {
             };
             let convex_a = Convex::new(&body_a.shape, body_a.position, body_a.rotation);
             let convex_b = Convex::new(&body_b.shape, body_b.position, body_b.rotation);
-            let Some(hit) = narrow::contact(&convex_a, &convex_b) else {
-                continue;
+            let hit = if body_a.planar_z.is_some() && body_b.planar_z.is_some() {
+                narrow::planar_contact(&convex_a, &convex_b)
+            } else {
+                narrow::contact(&convex_a, &convex_b)
             };
+            let Some(hit) = hit else { continue };
             if !hit.normal.is_finite() || !hit.point.is_finite() || hit.depth <= 0.0 {
                 continue;
             }
@@ -332,6 +336,7 @@ impl PhysicsWorld {
             }
             body.position = body.position + body.linear_velocity * dt;
             body.rotation = body.rotation.integrate(body.angular_velocity, dt);
+            body.enforce_constraints();
         }
     }
 }
@@ -345,6 +350,65 @@ mod tests {
         let mut body = RigidBody::fixed(Shape::cuboid(Vec3::new(10.0, 0.5, 10.0)));
         body.position = Vec3::new(0.0, -0.5, 0.0);
         world.add_body(body)
+    }
+
+    #[test]
+    fn planar_labels_collide_without_depth_escape_or_rotation() {
+        let mut world = PhysicsWorld::new();
+        world.gravity = Vec3::new(0.0, 0.0, 20.0);
+        world.allow_sleep = false;
+        let make = |x, vx| {
+            RigidBody::dynamic(Shape::cuboid(Vec3::new(40.0, 17.0, 0.5)), 1.0)
+                .at(Vec3::new(x, 0.0, 0.0))
+                .with_velocity(Vec3::new(vx, 0.0, 10.0), Vec3::Y)
+                .with_material(0.0, 0.55)
+                .planar(0.0)
+        };
+        let a = world.add_body(make(-70.0, 80.0));
+        let b = world.add_body(make(70.0, -80.0));
+        for _ in 0..120 {
+            world.step(1.0 / 120.0);
+        }
+        assert!(world.bodies[a].linear_velocity.x < 0.0);
+        assert!(world.bodies[b].linear_velocity.x > 0.0);
+        for body in &world.bodies {
+            assert_eq!(body.position.z, 0.0);
+            assert_eq!(body.angular_velocity, Vec3::ZERO);
+            assert_eq!(body.rotation, crate::Quat::IDENTITY);
+        }
+    }
+
+    #[test]
+    fn planar_label_bounces_off_fixed_wall() {
+        let mut world = PhysicsWorld::new();
+        world.gravity = Vec3::ZERO;
+        world.allow_sleep = false;
+        world.add_body(
+            RigidBody::fixed(Shape::cuboid(Vec3::new(10.0, 200.0, 1.0)))
+                .at(Vec3::new(100.0, 0.0, 0.0))
+                .planar(0.0),
+        );
+        let label = world.add_body(
+            RigidBody::dynamic(Shape::cuboid(Vec3::new(30.0, 17.0, 0.5)), 1.0)
+                .with_velocity(Vec3::new(200.0, 0.0, 0.0), Vec3::ZERO)
+                .with_material(0.0, 0.55)
+                .planar(0.0),
+        );
+        for _ in 0..120 {
+            world.step(1.0 / 120.0);
+            assert!(world.bodies[label].position.x < 62.0);
+        }
+        assert!(world.bodies[label].linear_velocity.x < 0.0);
+    }
+
+    #[test]
+    fn planar_acceleration_and_impulses_obey_constraints() {
+        let mut body = RigidBody::dynamic(Shape::cube(1.0), 2.0).planar(3.0);
+        body.accelerate(Vec3::new(4.0, 6.0, 8.0), 0.5);
+        body.apply_impulse(Vec3::new(2.0, 0.0, 20.0), Vec3::Y);
+        assert_eq!(body.linear_velocity, Vec3::new(3.0, 3.0, 0.0));
+        assert_eq!(body.angular_velocity, Vec3::ZERO);
+        assert_eq!(body.position.z, 3.0);
     }
 
     #[test]

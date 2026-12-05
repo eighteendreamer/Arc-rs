@@ -22,11 +22,11 @@ use crate::{
 };
 
 pub const REPOSITORY: &str = "https://github.com/eighteendreamer/Arc-rs";
-pub const RELEASE: &str = "https://github.com/eighteendreamer/Arc-rs/releases/tag/v0.3.0";
+pub const RELEASE: &str = "https://github.com/eighteendreamer/Arc-rs/releases/tag/v0.4.0";
 /// 项目赞助方官网（含推荐参数），公告栏与页脚统一跳转这里。
 pub const SPONSOR: &str = "https://layso.ai/?aff=bLWw";
 /// 已发布到 crates.io 的 SDK 版本：安装命令必须指向真实可用的版本，
-/// 与 Gallery 自身版本（0.3.0）解耦。
+/// 与 Gallery 自身版本（0.4.0）解耦。
 pub const SDK_VERSION: &str = "0.2.0";
 /// 首页随滚动入场的区块数量：统计、能力、演示、分类、安装、页脚。
 pub const HOME_SECTIONS: usize = 6;
@@ -272,7 +272,7 @@ impl GalleryApp {
                         })
                 })
                 .child(label)
-                .child("→")
+                .child(gpui_kit::component::Icon::new(IconName::ArrowRight).text_size(px(14.0)))
                 .on_click(cx.listener(move |app, _, window, cx| {
                     app.enter_gallery(story, window, cx);
                 }))
@@ -356,7 +356,7 @@ impl GalleryApp {
                             )
                             .child(
                                 div()
-                                    .max_w(px(560.0))
+                                    .max_w(px(600.0))
                                     .text_size(Typography::TEXT_BASE)
                                     .text_color(on_dark_soft)
                                     .child(locale.text(
@@ -383,14 +383,22 @@ impl GalleryApp {
                                         false,
                                     ))
                                     .child(
+                                        // 文本链接也要有可点区域：与 42px 的 CTA 同高，
+                                        // 悬停给出底色，避免它看起来像一句说明文字。
                                         div()
                                             .id("home-source")
                                             .test_support()
+                                            .flex()
+                                            .items_center()
+                                            .h(px(42.0))
+                                            .px(Spacing::S3)
+                                            .rounded(Radii::CONTROL)
                                             .cursor_pointer()
-                                            .px(Spacing::S2)
                                             .text_size(Typography::TEXT_SM)
                                             .text_color(on_dark_soft)
-                                            .hover(|h| h.text_color(rgb(0xFFFFFF)))
+                                            .hover(move |h| {
+                                                h.bg(glass).text_color(rgb(0xFFFFFF))
+                                            })
                                             .child("GitHub ↗")
                                             .on_click(|_, _, cx| cx.open_url(REPOSITORY)),
                                     ),
@@ -410,17 +418,6 @@ impl GalleryApp {
                                     .child(locale.text("MIT 开源", "MIT licensed")),
                             ),
                     )
-                    .when(room >= 640.0, |s| {
-                        s.child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .justify_end()
-                                .text_size(Typography::TEXT_XS)
-                                .text_color(on_dark_faint)
-                                .child(locale.text("向下滚动 ↓", "Scroll ↓")),
-                        )
-                    }),
             );
 
         let stats = div()
@@ -454,7 +451,6 @@ impl GalleryApp {
                         .gap(Spacing::S3)
                         .border_color(colors.border_subtle)
                         .hover(|h| h.border_color(colors.border))
-                        .child(div().h(px(2.0)).w(px(18.0)).bg(colors.accent_strong))
                         .child(
                             div()
                                 .text_size(Typography::TEXT_3XL)
@@ -724,7 +720,7 @@ impl GalleryApp {
                     .child(
                         Button::new("home-release")
                             .variant(ButtonVariant::Secondary)
-                            .label(locale.text("下载 v0.3.0 ↗", "Download v0.3.0 ↗"))
+                            .label(locale.text("下载 v0.4.0 ↗", "Download v0.4.0 ↗"))
                             .on_click(|_, _, cx| cx.open_url(RELEASE)),
                     )
                     .child(self.home_link(

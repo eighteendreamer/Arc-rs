@@ -461,7 +461,7 @@ impl Render for SwipeActionsStory {
             swipe_rows.push(row);
         }
 
-        let preview = div()
+        let controls = div()
             .w_full()
             .max_w(px(580.0))
             .flex()
@@ -497,7 +497,10 @@ impl Render for SwipeActionsStory {
                                 })),
                         )
                     }),
-            )
+            );
+        let preview = div()
+            .w_full()
+            .max_w(px(580.0))
             .child(if remaining_count > 0 {
                 SwipeActions::new(
                     "story-swipe-inbox",
@@ -520,6 +523,8 @@ impl Render for SwipeActionsStory {
                     .into_any_element()
             });
 
-        ComponentDocPage::new(&SWIPE_ACTIONS_DOC, preview).into_any_element()
+        ComponentDocPage::new(&SWIPE_ACTIONS_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

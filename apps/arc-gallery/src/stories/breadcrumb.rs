@@ -134,21 +134,21 @@ impl Render for BreadcrumbStory {
                             cx.notify();
                         });
                     }),
-            )
-            .child(
-                div().flex().gap(Spacing::S2).child(
-                    Button::new("story-breadcrumb-deeper")
-                        .label(locale.text("进入下一层", "Go deeper"))
-                        .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Sm)
-                        .disabled(self.depth >= FULL_PATH.len())
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.depth = (this.depth + 1).min(FULL_PATH.len());
-                            cx.notify();
-                        })),
-                ),
             );
+        let controls = div().child(
+            div().flex().gap(Spacing::S2).child(
+                Button::new("story-breadcrumb-deeper")
+                    .label(locale.text("进入下一层", "Go deeper"))
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .disabled(self.depth >= FULL_PATH.len())
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.depth = (this.depth + 1).min(FULL_PATH.len());
+                        cx.notify();
+                    })),
+            ),
+        );
 
-        ComponentDocPage::new(&BREADCRUMB_DOC, preview)
+        ComponentDocPage::new(&BREADCRUMB_DOC, preview).preview_controls(controls)
     }
 }

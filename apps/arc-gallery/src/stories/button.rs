@@ -404,20 +404,6 @@ impl Render for ButtonStory {
                                     })),
                             )
                             .child(
-                                Button::new("story-btn-toggle-loading")
-                                    .variant(ButtonVariant::Ghost)
-                                    .size(ButtonSize::Sm)
-                                    .label(if self.loading {
-                                        locale.text("停止加载态", "Stop loading")
-                                    } else {
-                                        locale.text("切换加载态", "Toggle loading")
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.loading = !this.loading;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
                                 div()
                                     .text_size(Typography::TEXT_XS)
                                     .text_color(colors.text_muted)
@@ -474,6 +460,18 @@ impl Render for ButtonStory {
                     ),
             );
 
-        ComponentDocPage::new(&BUTTON_DOC, preview)
+        let controls = Button::new("story-btn-toggle-loading")
+            .variant(ButtonVariant::Ghost)
+            .size(ButtonSize::Sm)
+            .label(if self.loading {
+                locale.text("停止加载态", "Stop loading")
+            } else {
+                locale.text("切换加载态", "Toggle loading")
+            })
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.loading = !this.loading;
+                cx.notify();
+            }));
+        ComponentDocPage::new(&BUTTON_DOC, preview).preview_controls(controls)
     }
 }

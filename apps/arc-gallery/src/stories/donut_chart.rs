@@ -159,74 +159,71 @@ impl Render for DonutChartStory {
             ]
         };
 
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .flex_wrap()
-                    .gap(Spacing::S2)
-                    .child(
-                        Button::new("story-donut-ds")
-                            .label(if self.dataset == 0 {
-                                if locale == Locale::ZhCn {
-                                    "切换到 Q4 数据"
-                                } else {
-                                    "Switch to Q4 data"
-                                }
-                            } else if locale == Locale::ZhCn {
-                                "切换到 Q3 数据"
+        let controls = div().flex().flex_wrap().gap(Spacing::S4).child(
+            div()
+                .flex()
+                .items_center()
+                .flex_wrap()
+                .gap(Spacing::S2)
+                .child(
+                    Button::new("story-donut-ds")
+                        .label(if self.dataset == 0 {
+                            if locale == Locale::ZhCn {
+                                "切换到 Q4 数据"
                             } else {
-                                "Switch to Q3 data"
-                            })
-                            .variant(ButtonVariant::Secondary)
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_ds.update(cx, |this, cx| {
-                                    this.dataset = 1 - this.dataset;
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        Button::new("story-donut-action")
-                            .label(if self.legend_action == DonutLegendAction::Toggle {
-                                if locale == Locale::ZhCn {
-                                    "图例模式：切换显隐"
-                                } else {
-                                    "Legend: Toggle"
-                                }
-                            } else if locale == Locale::ZhCn {
-                                "图例模式：锁定选中"
+                                "Switch to Q4 data"
+                            }
+                        } else if locale == Locale::ZhCn {
+                            "切换到 Q3 数据"
+                        } else {
+                            "Switch to Q3 data"
+                        })
+                        .variant(ButtonVariant::Secondary)
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_ds.update(cx, |this, cx| {
+                                this.dataset = 1 - this.dataset;
+                                cx.notify();
+                            });
+                        }),
+                )
+                .child(
+                    Button::new("story-donut-action")
+                        .label(if self.legend_action == DonutLegendAction::Toggle {
+                            if locale == Locale::ZhCn {
+                                "图例模式：切换显隐"
                             } else {
-                                "Legend: Select"
-                            })
-                            .variant(ButtonVariant::Ghost)
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_act.update(cx, |this, cx| {
-                                    this.legend_action =
-                                        if this.legend_action == DonutLegendAction::Toggle {
-                                            DonutLegendAction::Select
-                                        } else {
-                                            DonutLegendAction::Toggle
-                                        };
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .child(
-                DonutChart::new("story-donut-demo", "Visits by acquisition source", data)
-                    .unit("visits")
-                    .total_label("Total")
-                    .legend_action(self.legend_action),
-            );
+                                "Legend: Toggle"
+                            }
+                        } else if locale == Locale::ZhCn {
+                            "图例模式：锁定选中"
+                        } else {
+                            "Legend: Select"
+                        })
+                        .variant(ButtonVariant::Ghost)
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_act.update(cx, |this, cx| {
+                                this.legend_action =
+                                    if this.legend_action == DonutLegendAction::Toggle {
+                                        DonutLegendAction::Select
+                                    } else {
+                                        DonutLegendAction::Toggle
+                                    };
+                                cx.notify();
+                            });
+                        }),
+                ),
+        );
+        let preview = div().w_full().child(
+            DonutChart::new("story-donut-demo", "Visits by acquisition source", data)
+                .unit("visits")
+                .total_label("Total")
+                .legend_action(self.legend_action),
+        );
 
-        ComponentDocPage::new(&DONUT_CHART_DOC, preview).into_any_element()
+        ComponentDocPage::new(&DONUT_CHART_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

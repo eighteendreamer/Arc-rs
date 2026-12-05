@@ -14,7 +14,7 @@ pub use motion::{
     SpringSpec, SpringTokens, StaggerTokens, resolve_visual_spring,
 };
 pub use scale::{
-    BlockTokens, CommandPaletteTokens, ControlHeights, FocusTokens, NotificationTokens, Radii,
-    Shadows, Spacing, Typography,
+    AiOrbTokens, BlockTokens, CommandPaletteTokens, ControlHeights, FocusTokens, MusicPlayerTokens,
+    NotificationTokens, Radii, Shadows, Spacing, SplitButtonTokens, ThemeSwitchTokens, Typography,
 };
 pub use theme::{ActiveArcTheme, ArcTheme, install_arc_theme};

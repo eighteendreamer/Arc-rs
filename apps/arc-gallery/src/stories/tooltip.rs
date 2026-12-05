@@ -3,7 +3,9 @@
 
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
 use arc_ui::{ArcTooltip, Button, ButtonSize, ButtonVariant, TooltipSide};
-use gpui_kit::{Context, IntoElement, ParentElement, Render, Styled, Window, div, px};
+use gpui_kit::{
+    Context, IntoElement, ParentElement, Render, Styled, Window, assets::IconName, div, px,
+};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
 
@@ -199,20 +201,31 @@ impl Render for TooltipStory {
                             .flex_row()
                             .items_center()
                             .gap(Spacing::S2)
-                            .children((0..4).map(|index| {
-                                let text = locale.text(
-                                    ["粗体", "斜体", "下划线", "链接"][index],
-                                    ["Bold", "Italic", "Underline", "Link"][index],
-                                );
-                                ArcTooltip::new(format!("story-tooltip-warm-{index}"), text.to_string())
+                            .children(
+                                [
+                                    (IconName::Bold, "粗体", "Bold"),
+                                    (IconName::Italic, "斜体", "Italic"),
+                                    (IconName::Underline, "下划线", "Underline"),
+                                    (IconName::Link, "链接", "Link"),
+                                ]
+                                .into_iter()
+                                .enumerate()
+                                .map(|(index, (icon, zh, en))| {
+                                    let text = locale.text(zh, en);
+                                    ArcTooltip::new(
+                                        format!("story-tooltip-warm-{index}"),
+                                        text.to_string(),
+                                    )
                                     .side(TooltipSide::Top)
                                     .child(
                                         Button::new(format!("story-tooltip-warm-btn-{index}"))
-                                            .label(format!("{}", index + 1))
+                                            .icon(icon)
+                                            .accessibility_label(text)
                                             .variant(ButtonVariant::Ghost)
                                             .size(ButtonSize::Sm),
                                     )
-                            })),
+                                }),
+                            ),
                     ),
             )
             .child(
@@ -243,5 +256,51 @@ impl Render for TooltipStory {
             .child(div().h(px(1.0)).w_full().bg(colors.border));
 
         ComponentDocPage::new(&TOOLTIP_DOC, preview)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
+    use gpui_kit::{
+        Role, TestAppContext,
+        test::{TestQueryExt as _, TestWindowExt as _},
+    };
+
+    #[gpui_kit::test]
+    fn tooltip_toolbar_icons_keep_semantic_names_and_equal_targets(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (_view, cx) = cx.add_window_view(|_, _| TooltipStory::new());
+        cx.update(|window, cx| {
+            for mode in [ThemeMode::Light, ThemeMode::Dark] {
+                install_arc_theme(mode, Accent::Neutral, cx);
+                for locale in [Locale::ZhCn, Locale::EnUs] {
+                    set_locale(locale, cx);
+                    window.render_frame(cx);
+                    window.render_frame(cx);
+                    let mut previous = None;
+                    for (zh, en) in [
+                        ("粗体", "Bold"),
+                        ("斜体", "Italic"),
+                        ("下划线", "Underline"),
+                        ("链接", "Link"),
+                    ] {
+                        let button = window.find_by_label(locale.text(zh, en));
+                        assert_eq!(button.role(), Some(Role::Button));
+                        let bounds = button.bounds();
+                        assert!(bounds.size.width >= ButtonSize::Sm.min_height());
+                        assert_eq!(bounds.size.width, bounds.size.height);
+                        if let Some(previous) = previous {
+                            assert_eq!(bounds.size, previous);
+                        }
+                        previous = Some(bounds.size);
+                    }
+                }
+            }
+        });
     }
 }

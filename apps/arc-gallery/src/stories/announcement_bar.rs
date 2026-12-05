@@ -179,7 +179,11 @@ impl AnnouncementBarStory {
         }
     }
 
-    fn render_playground(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> gpui_kit::Div {
+    fn render_playground(
+        &mut self,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (gpui_kit::Div, gpui_kit::Div) {
         let theme = cx.arc_theme();
         let colors = theme.colors;
         let locale = cx.arc_locale();
@@ -257,103 +261,98 @@ impl AnnouncementBarStory {
                 cx.notify();
             }));
 
-        div()
+        let controls = div()
+            .w_full()
+            .p(Spacing::S4)
+            .rounded(Radii::PANEL)
+            .border_1()
+            .border_color(colors.border)
+            .bg(colors.surface_muted)
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap(Spacing::S3)
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(Spacing::S2)
+                    .child(
+                        Button::new("story-ann-tone-btn")
+                            .label(match self.tone {
+                                AnnouncementBarTone::Neutral => {
+                                    locale.text("风格：浅色 Neutral", "Tone: Neutral")
+                                }
+                                AnnouncementBarTone::Inverted => {
+                                    locale.text("风格：反色 Inverted", "Tone: Inverted")
+                                }
+                            })
+                            .size(ButtonSize::Sm)
+                            .variant(ButtonVariant::Secondary)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.tone = match this.tone {
+                                    AnnouncementBarTone::Neutral => AnnouncementBarTone::Inverted,
+                                    AnnouncementBarTone::Inverted => AnnouncementBarTone::Neutral,
+                                };
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("story-ann-controls-btn")
+                            .label(if self.controls {
+                                locale.text("轮播控制组：开", "Controls: ON")
+                            } else {
+                                locale.text("轮播控制组：关", "Controls: OFF")
+                            })
+                            .size(ButtonSize::Sm)
+                            .variant(if self.controls {
+                                ButtonVariant::Primary
+                            } else {
+                                ButtonVariant::Secondary
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.controls = !this.controls;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("story-ann-reopen-btn")
+                            .label(locale.text("重新显示横幅", "Restore Banner"))
+                            .size(ButtonSize::Sm)
+                            .variant(ButtonVariant::Secondary)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                clear_announcement_dismissal("story-announcement-demo");
+                                this.bar_open = true;
+                                this.last_event = "Restored".into();
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(Spacing::S2)
+                    .child(
+                        Badge::new(
+                            "story-ann-slide-badge",
+                            format!("Slide {}/3", self.active_index + 1),
+                        )
+                        .tone(BadgeTone::Neutral),
+                    )
+                    .child(
+                        Badge::new("story-ann-event-badge", self.last_event.clone())
+                            .tone(BadgeTone::Info),
+                    ),
+            );
+
+        let preview = div()
             .w_full()
             .flex()
             .flex_col()
             .gap(Spacing::S5)
-            .child(
-                div()
-                    .w_full()
-                    .p(Spacing::S4)
-                    .rounded(Radii::PANEL)
-                    .border_1()
-                    .border_color(colors.border)
-                    .bg(colors.surface_muted)
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .justify_between()
-                    .gap(Spacing::S3)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .items_center()
-                            .gap(Spacing::S2)
-                            .child(
-                                Button::new("story-ann-tone-btn")
-                                    .label(match self.tone {
-                                        AnnouncementBarTone::Neutral => {
-                                            locale.text("风格：浅色 Neutral", "Tone: Neutral")
-                                        }
-                                        AnnouncementBarTone::Inverted => {
-                                            locale.text("风格：反色 Inverted", "Tone: Inverted")
-                                        }
-                                    })
-                                    .size(ButtonSize::Sm)
-                                    .variant(ButtonVariant::Secondary)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.tone = match this.tone {
-                                            AnnouncementBarTone::Neutral => {
-                                                AnnouncementBarTone::Inverted
-                                            }
-                                            AnnouncementBarTone::Inverted => {
-                                                AnnouncementBarTone::Neutral
-                                            }
-                                        };
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-ann-controls-btn")
-                                    .label(if self.controls {
-                                        locale.text("轮播控制组：开", "Controls: ON")
-                                    } else {
-                                        locale.text("轮播控制组：关", "Controls: OFF")
-                                    })
-                                    .size(ButtonSize::Sm)
-                                    .variant(if self.controls {
-                                        ButtonVariant::Primary
-                                    } else {
-                                        ButtonVariant::Secondary
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.controls = !this.controls;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-ann-reopen-btn")
-                                    .label(locale.text("重新显示横幅", "Restore Banner"))
-                                    .size(ButtonSize::Sm)
-                                    .variant(ButtonVariant::Secondary)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        clear_announcement_dismissal("story-announcement-demo");
-                                        this.bar_open = true;
-                                        this.last_event = "Restored".into();
-                                        cx.notify();
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(Spacing::S2)
-                            .child(
-                                Badge::new(
-                                    "story-ann-slide-badge",
-                                    format!("Slide {}/3", self.active_index + 1),
-                                )
-                                .tone(BadgeTone::Neutral),
-                            )
-                            .child(
-                                Badge::new("story-ann-event-badge", self.last_event.clone())
-                                    .tone(BadgeTone::Info),
-                            ),
-                    ),
-            )
             .child(
                 div()
                     .w_full()
@@ -392,12 +391,15 @@ impl AnnouncementBarStory {
                             ),
                     ),
             )
+        ;
+
+        (controls, preview)
     }
 }
 
 impl Render for AnnouncementBarStory {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let playground = self.render_playground(window, cx);
-        ComponentDocPage::new(&ANNOUNCEMENT_BAR_DOC, playground)
+        let (controls, preview) = self.render_playground(window, cx);
+        ComponentDocPage::new(&ANNOUNCEMENT_BAR_DOC, preview).preview_controls(controls)
     }
 }

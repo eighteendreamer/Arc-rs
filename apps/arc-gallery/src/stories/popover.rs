@@ -6,7 +6,7 @@ use std::{cell::Cell, rc::Rc};
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
 use arc_ui::{ArcPopover, Button, ButtonSize, ButtonVariant, PopoverSide, Switch};
 use gpui_kit::{
-    App, Context, IntoElement, ParentElement, Render, Styled, Window, base::StyledExt as _, div, px,
+    App, Context, IntoElement, ParentElement, Render, Styled, Window, base::StyledExt as _, div,
 };
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
@@ -333,9 +333,91 @@ impl Render for PopoverStory {
                         locale.text("方案", "Plan"),
                         plan_name
                     )),
-            )
-            .child(div().h(px(240.0)));
+            );
 
         ComponentDocPage::new(&POPOVER_DOC, preview)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arc_motion::{ReducedMotionChoice, set_reduced_motion};
+    use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
+    use gpui_kit::{
+        ElementId, InputEvent as _, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, point,
+        px, size,
+        test::{TestEventExt as _, TestWindowExt as _},
+    };
+
+    fn panel_id() -> ElementId {
+        ElementId::NamedChild(
+            ElementId::from("story-popover-notify").into(),
+            "panel".into(),
+        )
+    }
+
+    /// 固定预览内的 Popover：面板锚定在触发器下方、随内容滚动保持相对位置，
+    /// 面板内部可真实点击，Esc 只关闭面板且不改变容器尺寸。
+    /// （越界绘制的通用能力由 context_menu 的裁剪测试覆盖。）
+    #[gpui_kit::test]
+    fn fixed_preview_popover_anchors_and_stays_interactive(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+            set_reduced_motion(ReducedMotionChoice::Reduce, cx);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| PopoverStory::new());
+        cx.simulate_resize(size(px(900.0), px(1000.0)));
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            w.render_frame(cx);
+            let frame = w.find("doc-preview-frame-popover").bounds();
+
+            w.click("story-popover-notify-btn", cx);
+            w.render_frame(cx);
+            w.render_frame(cx);
+            let trigger = w.find("story-popover-notify-btn").bounds();
+            let panel = w.find(panel_id()).bounds();
+            assert!(
+                panel.top() >= trigger.bottom(),
+                "面板应锚定在触发器下方：panel={panel:?} trigger={trigger:?}"
+            );
+
+            // 在容器内滚动，面板与触发器的相对位置应保持不变。
+            w.pointer_move(frame.center(), None, cx);
+            w.dispatch_event(
+                ScrollEvent {
+                    position: frame.center(),
+                    delta: ScrollDelta::Pixels(point(px(0.0), px(-40.0))),
+                    modifiers: Default::default(),
+                    touch_phase: TouchPhase::Moved,
+                    source: Default::default(),
+                }
+                .to_platform_input(),
+                cx,
+            );
+            w.render_frame(cx);
+            w.render_frame(cx);
+            let moved_trigger = w.find("story-popover-notify-btn").bounds();
+            let moved_panel = w.find(panel_id()).bounds();
+            let gap_before = f32::from(panel.top() - trigger.bottom());
+            let gap_after = f32::from(moved_panel.top() - moved_trigger.bottom());
+            assert!(
+                (gap_before - gap_after).abs() <= 1.0,
+                "滚动后锚点偏移：{gap_before} -> {gap_after}"
+            );
+
+            let before = view.read(cx).notifications;
+            w.click("story-popover-switch", cx);
+            w.render_frame(cx);
+            assert_ne!(view.read(cx).notifications, before, "面板内部应可真实点击");
+
+            w.press("escape", cx);
+            w.render_frame(cx);
+            assert!(w.try_find(panel_id()).is_none());
+            assert_eq!(w.find("doc-preview-frame-popover").bounds(), frame);
+        });
     }
 }

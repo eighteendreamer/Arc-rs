@@ -256,9 +256,8 @@ impl Render for ReorderableListStory {
                         )
                         .tone(BadgeTone::Info),
                     ),
-            )
-            .child(list);
+            );
 
-        ComponentDocPage::new(&REORDERABLE_LIST_DOC, preview)
+        ComponentDocPage::new(&REORDERABLE_LIST_DOC, list).preview_controls(preview)
     }
 }

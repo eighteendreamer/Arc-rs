@@ -186,7 +186,7 @@ impl Render for AccordionStory {
             ),
         ];
 
-        let preview = div()
+        let controls = div()
             .w_full()
             .max_w(px(640.0))
             .mx_auto()
@@ -234,25 +234,27 @@ impl Render for AccordionStory {
                                 }
                             }),
                     ),
-            )
-            .child(
-                div()
-                    .w_full()
-                    .p(Spacing::S5)
-                    .rounded(Radii::SURFACE)
-                    .border_1()
-                    .border_color(colors.border)
-                    .bg(colors.surface)
-                    .child(
-                        faqs.into_iter().fold(
-                            Accordion::new("demo-accordion")
-                                .size(size)
-                                .default_open(Some(0)),
-                            |acc, (q, a)| acc.item(q, div().w_full().child(a)),
-                        ),
-                    ),
             );
+        let preview = div().w_full().max_w(px(640.0)).child(
+            div()
+                .w_full()
+                .p(Spacing::S5)
+                .rounded(Radii::SURFACE)
+                .border_1()
+                .border_color(colors.border)
+                .bg(colors.surface)
+                .child(
+                    faqs.into_iter().fold(
+                        Accordion::new("demo-accordion")
+                            .size(size)
+                            .default_open(Some(0)),
+                        |acc, (q, a)| acc.item(q, div().w_full().child(a)),
+                    ),
+                ),
+        );
 
-        ComponentDocPage::new(&ACCORDION_DOC, preview).into_any_element()
+        ComponentDocPage::new(&ACCORDION_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

@@ -48,6 +48,16 @@
 - **UI 交互、布局、焦点、无障碍与动画曲线采样**：全平台（Windows / macOS / Linux）通过 `#[gpui_kit::test]` + `arc_motion::trace` 完整运行，采样帧序列输出 JSON 供 `tools/arc-ref/compare.mjs` 与网页版 Arc 逐帧比对（曲线误差阈值 `< 5%`）。
 - **离屏像素截图**：GPUI 0.3.14 的 `HeadlessAppContext::capture_screenshot` 仅在 macOS (Metal) 与 Linux (WGPU) 启用（见 `gpui-kit-0.11.0/tests/rendering.rs`）；Windows 平台下像素比对在 CI（macOS / Linux）或桌面窗口截图模式执行，本地测试明确报告平台限制，不伪造假渲染器。
 
-## 5. 慢放（0.25x）时间缩放机制
+## 5. 原生文字蒙版扩展（2026-12-05，OptionWheel 性能反馈后用户批准）
+
+- 默认依赖树实际为 `gpui-pre = 0.3.14`，不是可选 `gpui-fast`。根 workspace 用 `[patch.crates-io]` 指向 `vendor/gpui-pre`，保留上游许可证；不修改用户 Cargo registry 缓存、不换后端、不改着色器结构。
+- 仅扩展 `AlphaMask`、`AtlasKey::AlphaMask`、`TextSystem::rasterize_line_alpha`、`Window::paint_alpha_mask/drop_alpha_mask`、`paint_glyph_transformed`。原生平台字形转换为灰度覆盖，后台固定层级准备，前台直接上传 monochrome sprite，保留亚像素位置、旋转和着色。普通 glyph 绘制默认路径不变。
+- `arc_motion::alpha_mask` 统一承载 0/1/2/4/8/16/32px 模糊层级；三次箱式卷积近似 Gaussian，层级间交叉淡入近似连续模糊。这不是实时 GPU 高斯卷积，也不是源 CSS filter 的像素等价实现。OptionWheel 不再使用 PNG/Base64/SVG 往返，字重按视觉距离混合，拖动直接跟手，松手仍走共享时钟收敛。
+- 尚未准备好的文字使用同一平台字形旋转绘制，不再回退成直排；模糊在后台完成后补齐。颜色 emoji 仅取 alpha 的单色表现。DPI/字体/字号/内容变化使蒙版失效，配置失效和实体释放均清理 atlas。
+- 该补丁是当前默认后端限定的公开 API 扩展；可选 gpui-fast 尚未接入。外部宿主必须复用同一 patch；仅发布 arc-ui/arc-motion 到 crates.io 不会携带 root patch，发布前需先上游化扩展或另行明确分发方案。
+- Windows TestPlatform 的字形 raster_bounds 恒为零，headless 测试只能验证布局/生命周期和合成蒙版，真实字形仍须原生截图验证。帧耗时诊断不替代 10秒原生 120Hz 实测；完整 DoD 未因此自动通过。
+- 2026-12-05 Windows dev 原生诊断（默认12选项/两字重）：全部固定层级冷准备1068.32ms；缓存后连续运动10秒、2170次render回调，间隔P50 4.496ms/P95 5.600ms/P99 6.561ms/max8.578ms，canvas CPU P95 0.044ms。原生静态截图确认字形/旋转/模糊；这些是CPU回调数据，不是GPU Present FPS或输入到显示延迟。首备期间旋转保留、模糊逐项补齐；真实手感和完整DoD待用户复核。
+
+## 6. 慢放（0.25x）时间缩放机制
 
 - `arc-motion` 引入全局 `MotionClock`（默认 `time_scale = 1.0`，gallery 可切换 `0.25x` 慢放），基于 `cx.background_executor().now()` 累加缩放后的虚拟单调时间，使弹簧、缓动过渡、关键帧、退场、布局 FLIP 全部一致支持 0.25x 慢放，且在 `#[gpui_kit::test]` 测试调度器下完全确定性可测。

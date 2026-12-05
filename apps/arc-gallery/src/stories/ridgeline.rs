@@ -163,50 +163,47 @@ impl Render for RidgelineStory {
             RidgelineSeries::new("sa-east", "SA East", synthetic_samples(88.0, 15.0, None)),
         ];
 
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
-            .child(
-                div().flex().items_center().gap(Spacing::S2).child(
-                    Button::new("story-ridgeline-overlap")
-                        .label(if self.tight_overlap {
-                            if locale == Locale::ZhCn {
-                                "重叠度：紧凑 (2.4x)"
-                            } else {
-                                "Overlap: Tight (2.4x)"
-                            }
-                        } else if locale == Locale::ZhCn {
-                            "重叠度：标准 (1.8x)"
+        let controls = div().flex().flex_wrap().gap(Spacing::S4).child(
+            div().flex().items_center().gap(Spacing::S2).child(
+                Button::new("story-ridgeline-overlap")
+                    .label(if self.tight_overlap {
+                        if locale == Locale::ZhCn {
+                            "重叠度：紧凑 (2.4x)"
                         } else {
-                            "Overlap: Standard (1.8x)"
-                        })
-                        .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Sm)
-                        .on_click(move |_, _, cx| {
-                            e_ov.update(cx, |this, cx| {
-                                this.tight_overlap = !this.tight_overlap;
-                                cx.notify();
-                            });
-                        }),
-                ),
-            )
-            .child(
-                Ridgeline::new(
-                    "story-ridgeline-demo",
-                    if locale == Locale::ZhCn {
-                        "全球边缘节点延迟密度分布"
+                            "Overlap: Tight (2.4x)"
+                        }
+                    } else if locale == Locale::ZhCn {
+                        "重叠度：标准 (1.8x)"
                     } else {
-                        "Edge node latency distribution by region"
-                    },
-                    series,
-                )
-                .unit("ms")
-                .overlap(if self.tight_overlap { 2.4 } else { 1.8 })
-                .row_height(36.0),
-            );
+                        "Overlap: Standard (1.8x)"
+                    })
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(move |_, _, cx| {
+                        e_ov.update(cx, |this, cx| {
+                            this.tight_overlap = !this.tight_overlap;
+                            cx.notify();
+                        });
+                    }),
+            ),
+        );
+        let preview = div().w_full().child(
+            Ridgeline::new(
+                "story-ridgeline-demo",
+                if locale == Locale::ZhCn {
+                    "全球边缘节点延迟密度分布"
+                } else {
+                    "Edge node latency distribution by region"
+                },
+                series,
+            )
+            .unit("ms")
+            .overlap(if self.tight_overlap { 2.4 } else { 1.8 })
+            .row_height(36.0),
+        );
 
-        ComponentDocPage::new(&RIDGELINE_DOC, preview).into_any_element()
+        ComponentDocPage::new(&RIDGELINE_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

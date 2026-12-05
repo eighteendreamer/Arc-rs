@@ -191,7 +191,11 @@ impl OnboardingChecklistStory {
         }
     }
 
-    fn render_playground(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> gpui_kit::Div {
+    fn render_playground(
+        &mut self,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (gpui_kit::Div, gpui_kit::Div) {
         let theme = cx.arc_theme();
         let colors = theme.colors;
         let locale = cx.arc_locale();
@@ -317,15 +321,9 @@ impl OnboardingChecklistStory {
             cx.notify();
         }));
 
-        div()
+        let controls = div()
             .w_full()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S6)
-            .child(
-                div()
-                    .w_full()
-                    .p(Spacing::S4)
+            .p(Spacing::S4)
                     .rounded(Radii::PANEL)
                     .border_1()
                     .border_color(colors.border)
@@ -409,15 +407,23 @@ impl OnboardingChecklistStory {
                                         "Tip: Checked steps strike through and hold for 720ms before folding into the completed row"
                                     }),
                             ),
-                    ),
-            )
-            .child(div().w_full().max_w(px(540.0)).child(checklist))
+                    )
+        ;
+
+        let preview = div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(Spacing::S6)
+            .child(div().w_full().max_w(px(540.0)).child(checklist));
+
+        (controls, preview)
     }
 }
 
 impl Render for OnboardingChecklistStory {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let playground = self.render_playground(window, cx);
-        ComponentDocPage::new(&ONBOARDING_CHECKLIST_DOC, playground)
+        let (controls, preview) = self.render_playground(window, cx);
+        ComponentDocPage::new(&ONBOARDING_CHECKLIST_DOC, preview).preview_controls(controls)
     }
 }

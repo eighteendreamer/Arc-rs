@@ -101,11 +101,11 @@ Arc-rs/
 
 ## Getting Started
 
-### v0.3.0 Release and Installation
+### v0.4.0 Release and Installation
 
-- [Windows x86_64 installer](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.3.0/arc-gallery-0.3.0-windows-x86_64-setup.exe)
-- [Windows x86_64 portable ZIP](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.3.0/arc-gallery-0.3.0-windows-x86_64-portable.zip)
-- [SHA-256 checksums](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.3.0/SHA256SUMS.txt)
+- [Windows x86_64 installer](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.4.0/arc-gallery-0.4.0-windows-x86_64-setup.exe)
+- [Windows x86_64 portable ZIP](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.4.0/arc-gallery-0.4.0-windows-x86_64-portable.zip)
+- [SHA-256 checksums](https://github.com/eighteendreamer/Arc-rs/releases/download/v0.4.0/SHA256SUMS.txt)
 
 SDK crates remain published at `0.2.0` on crates.io; install commands below keep pointing at that version.
 

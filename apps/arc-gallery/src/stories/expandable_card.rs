@@ -7,7 +7,9 @@ use gpui_kit::{
     Context, IntoElement, ParentElement, Render, Styled, Window, base::StyledExt as _, div,
 };
 
-use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
+use crate::doc_page::{
+    ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc, PreviewConfig,
+};
 
 const EXPANDABLE_CARD_DOC: ComponentDoc = ComponentDoc {
     id: "expandable-card",
@@ -207,37 +209,84 @@ impl Render for ExpandableCardStory {
                     )
             }));
 
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(Spacing::S4)
-            .child(
-                Button::new("expandable-card-cycle-desc")
-                    .size(ButtonSize::Sm)
-                    .variant(ButtonVariant::Ghost)
-                    .label(locale.text("切换实时摘要文案 (RollingText)", "Cycle live summary copy"))
-                    .on_click(move |_, _, cx| {
-                        if let Some(v) = view_cycle.upgrade() {
-                            v.update(cx, |this, cx| {
-                                this.summary_idx = (this.summary_idx + 1) % 3;
-                                cx.notify();
-                            });
-                        }
-                    }),
-            )
-            .child(
-                ExpandableCard::new(
-                    "demo-expandable-card",
-                    locale.text("全球边缘路由网关 v2.4", "Global Edge Routing Mesh v2.4"),
-                )
-                .description(summaries[summary_idx % summaries.len()])
-                .width(420.0)
-                .expanded_width(580.0)
-                .content(details),
-            );
+        let controls = Button::new("expandable-card-cycle-desc")
+            .size(ButtonSize::Sm)
+            .variant(ButtonVariant::Ghost)
+            .label(locale.text("切换实时摘要文案 (RollingText)", "Cycle live summary copy"))
+            .on_click(move |_, _, cx| {
+                if let Some(v) = view_cycle.upgrade() {
+                    v.update(cx, |this, cx| {
+                        this.summary_idx = (this.summary_idx + 1) % 3;
+                        cx.notify();
+                    });
+                }
+            });
+        let preview = ExpandableCard::new(
+            "demo-expandable-card",
+            locale.text("全球边缘路由网关 v2.4", "Global Edge Routing Mesh v2.4"),
+        )
+        .description(summaries[summary_idx % summaries.len()])
+        .width(420.0)
+        .expanded_width(580.0)
+        .content(details);
 
-        ComponentDocPage::new(&EXPANDABLE_CARD_DOC, preview).into_any_element()
+        ComponentDocPage::new(&EXPANDABLE_CARD_DOC, preview)
+            .preview_frame(PreviewConfig::default())
+            .preview_controls(controls)
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arc_motion::{ReducedMotionChoice, set_reduced_motion};
+    use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
+    use gpui_kit::{ElementId, TestAppContext, px, size, test::TestWindowExt as _};
+
+    fn child(name: &'static str) -> ElementId {
+        ElementId::NamedChild(ElementId::from("demo-expandable-card").into(), name.into())
+    }
+
+    #[gpui_kit::test]
+    fn fixed_preview_keeps_bounds_and_external_controls_work(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+            set_reduced_motion(ReducedMotionChoice::Reduce, cx);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| ExpandableCardStory::new());
+        for width in [900.0, 420.0] {
+            cx.simulate_resize(size(px(width), px(1000.0)));
+            for mode in [ThemeMode::Light, ThemeMode::Dark, ThemeMode::Light] {
+                cx.update(|w, cx| {
+                    install_arc_theme(mode, Accent::Neutral, cx);
+                    w.render_frame(cx);
+                    w.render_frame(cx);
+                    let frame = w.find("doc-preview-frame-expandable-card").bounds();
+                    assert_eq!(frame.size.height, px(360.0));
+                    assert!(frame.size.width <= px(width));
+                    let controls = w.find("doc-preview-controls-expandable-card").bounds();
+                    assert!(controls.bottom() <= frame.top());
+                    let initial = view.read(cx).summary_idx;
+                    w.click("expandable-card-cycle-desc", cx);
+                    w.render_frame(cx);
+                    assert_eq!(view.read(cx).summary_idx, (initial + 1) % 3);
+                    w.click(child("trigger"), cx);
+                    w.render_frame(cx);
+                    w.render_frame(cx);
+                    assert!(w.try_find(child("panel")).is_some());
+                    assert_eq!(w.find("doc-preview-frame-expandable-card").bounds(), frame);
+                    let card = w.find("demo-expandable-card").bounds();
+                    assert!(card.left() >= frame.left());
+                    assert!(card.right() <= frame.right());
+                    w.press("escape", cx);
+                    w.render_frame(cx);
+                    assert!(w.try_find(child("panel")).is_none());
+                    assert_eq!(w.find("doc-preview-frame-expandable-card").bounds(), frame);
+                });
+            }
+        }
     }
 }

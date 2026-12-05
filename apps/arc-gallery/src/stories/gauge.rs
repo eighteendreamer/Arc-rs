@@ -135,92 +135,89 @@ impl Render for GaugeStory {
             GaugeThreshold::new(90.0, ChartTone::Danger, "Critical"),
         ];
 
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .flex_wrap()
-                    .gap(Spacing::S2)
-                    .child(
-                        Button::new("story-gauge-low")
-                            .label(if locale == Locale::ZhCn {
-                                "轻负载 (38%)"
-                            } else {
-                                "Low load (38%)"
-                            })
-                            .variant(ButtonVariant::Secondary)
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_low.update(cx, |this, cx| {
-                                    this.cpu = 38.0;
-                                    this.memory = 52.0;
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        Button::new("story-gauge-mid")
-                            .label(if locale == Locale::ZhCn {
-                                "升高 (76%)"
-                            } else {
-                                "Elevated (76%)"
-                            })
-                            .variant(ButtonVariant::Secondary)
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_mid.update(cx, |this, cx| {
-                                    this.cpu = 76.0;
-                                    this.memory = 82.0;
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        Button::new("story-gauge-high")
-                            .label(if locale == Locale::ZhCn {
-                                "危急峰值 (95%)"
-                            } else {
-                                "Critical spike (95%)"
-                            })
-                            .variant(ButtonVariant::Secondary)
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_high.update(cx, |this, cx| {
-                                    this.cpu = 95.0;
-                                    this.memory = 94.0;
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .child(
-                div()
-                    .w_full()
-                    .flex()
-                    .flex_wrap()
-                    .gap(Spacing::S4)
-                    .child(
-                        Gauge::new("story-gauge-cpu", "Cluster CPU", self.cpu)
-                            .detail(format!("{:.0} / 160 cores", self.cpu * 1.6))
-                            .thresholds(bands.clone()),
-                    )
-                    .child(
-                        Gauge::new("story-gauge-mem", "Memory pressure", self.memory)
-                            .detail(format!("{:.0} / 256 GB", self.memory * 2.56))
-                            .thresholds(bands),
-                    )
-                    .child(
-                        Gauge::new("story-gauge-sla", "API Availability", self.sla)
-                            .detail("30-day rolling SLA")
-                            .tone(ChartTone::Accent),
-                    ),
-            );
+        let controls = div().flex().flex_wrap().gap(Spacing::S4).child(
+            div()
+                .flex()
+                .items_center()
+                .flex_wrap()
+                .gap(Spacing::S2)
+                .child(
+                    Button::new("story-gauge-low")
+                        .label(if locale == Locale::ZhCn {
+                            "轻负载 (38%)"
+                        } else {
+                            "Low load (38%)"
+                        })
+                        .variant(ButtonVariant::Secondary)
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_low.update(cx, |this, cx| {
+                                this.cpu = 38.0;
+                                this.memory = 52.0;
+                                cx.notify();
+                            });
+                        }),
+                )
+                .child(
+                    Button::new("story-gauge-mid")
+                        .label(if locale == Locale::ZhCn {
+                            "升高 (76%)"
+                        } else {
+                            "Elevated (76%)"
+                        })
+                        .variant(ButtonVariant::Secondary)
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_mid.update(cx, |this, cx| {
+                                this.cpu = 76.0;
+                                this.memory = 82.0;
+                                cx.notify();
+                            });
+                        }),
+                )
+                .child(
+                    Button::new("story-gauge-high")
+                        .label(if locale == Locale::ZhCn {
+                            "危急峰值 (95%)"
+                        } else {
+                            "Critical spike (95%)"
+                        })
+                        .variant(ButtonVariant::Secondary)
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_high.update(cx, |this, cx| {
+                                this.cpu = 95.0;
+                                this.memory = 94.0;
+                                cx.notify();
+                            });
+                        }),
+                ),
+        );
+        let preview = div().w_full().child(
+            div()
+                .w_full()
+                .flex()
+                .flex_wrap()
+                .gap(Spacing::S4)
+                .child(
+                    Gauge::new("story-gauge-cpu", "Cluster CPU", self.cpu)
+                        .detail(format!("{:.0} / 160 cores", self.cpu * 1.6))
+                        .thresholds(bands.clone()),
+                )
+                .child(
+                    Gauge::new("story-gauge-mem", "Memory pressure", self.memory)
+                        .detail(format!("{:.0} / 256 GB", self.memory * 2.56))
+                        .thresholds(bands),
+                )
+                .child(
+                    Gauge::new("story-gauge-sla", "API Availability", self.sla)
+                        .detail("30-day rolling SLA")
+                        .tone(ChartTone::Accent),
+                ),
+        );
 
-        ComponentDocPage::new(&GAUGE_DOC, preview).into_any_element()
+        ComponentDocPage::new(&GAUGE_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

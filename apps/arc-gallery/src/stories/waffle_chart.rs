@@ -144,49 +144,46 @@ impl Render for WaffleChartStory {
             ]
         };
 
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
-            .child(
-                div().flex().items_center().gap(Spacing::S2).child(
-                    Button::new("story-waffle-quarter")
-                        .label(if self.quarter == 0 {
-                            if locale == Locale::ZhCn {
-                                "切换到 Q4 分配（观察最小移动重排）"
-                            } else {
-                                "Switch to Q4 (watch minimal reassignment)"
-                            }
-                        } else if locale == Locale::ZhCn {
-                            "切回 Q3 分配"
+        let controls = div().flex().flex_wrap().gap(Spacing::S4).child(
+            div().flex().items_center().gap(Spacing::S2).child(
+                Button::new("story-waffle-quarter")
+                    .label(if self.quarter == 0 {
+                        if locale == Locale::ZhCn {
+                            "切换到 Q4 分配（观察最小移动重排）"
                         } else {
-                            "Switch back to Q3"
-                        })
-                        .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Sm)
-                        .on_click(move |_, _, cx| {
-                            e_q.update(cx, |this, cx| {
-                                this.quarter = 1 - this.quarter;
-                                cx.notify();
-                            });
-                        }),
-                ),
-            )
-            .child(
-                WaffleChart::new(
-                    "story-waffle-demo",
-                    data,
-                    if locale == Locale::ZhCn {
-                        "研发工时构成（每格 = 1%）"
+                            "Switch to Q4 (watch minimal reassignment)"
+                        }
+                    } else if locale == Locale::ZhCn {
+                        "切回 Q3 分配"
                     } else {
-                        "Engineering capacity mix (1 cell = 1%)"
-                    },
-                )
-                .accent_key(Some("product"))
-                .unit("%"),
-            );
+                        "Switch back to Q3"
+                    })
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(move |_, _, cx| {
+                        e_q.update(cx, |this, cx| {
+                            this.quarter = 1 - this.quarter;
+                            cx.notify();
+                        });
+                    }),
+            ),
+        );
+        let preview = div().w_full().child(
+            WaffleChart::new(
+                "story-waffle-demo",
+                data,
+                if locale == Locale::ZhCn {
+                    "研发工时构成（每格 = 1%）"
+                } else {
+                    "Engineering capacity mix (1 cell = 1%)"
+                },
+            )
+            .accent_key(Some("product"))
+            .unit("%"),
+        );
 
-        ComponentDocPage::new(&WAFFLE_CHART_DOC, preview).into_any_element()
+        ComponentDocPage::new(&WAFFLE_CHART_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

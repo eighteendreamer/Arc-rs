@@ -156,20 +156,20 @@ impl Render for AlertStory {
                         cx.notify();
                     })),
                 ),
-            )
-            .child(
-                div().child(
-                    Button::new("story-alert-reopen")
-                        .label(locale.text("重新显示错误提示", "Show error alert again"))
-                        .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Sm)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.open = true;
-                            cx.notify();
-                        })),
-                ),
             );
+        let controls = div().child(
+            div().child(
+                Button::new("story-alert-reopen")
+                    .label(locale.text("重新显示错误提示", "Show error alert again"))
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.open = true;
+                        cx.notify();
+                    })),
+            ),
+        );
 
-        ComponentDocPage::new(&ALERT_DOC, preview)
+        ComponentDocPage::new(&ALERT_DOC, preview).preview_controls(controls)
     }
 }

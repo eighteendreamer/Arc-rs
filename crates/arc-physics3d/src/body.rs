@@ -20,6 +20,10 @@ pub struct RigidBody {
     pub linear_damping: f32,
     pub angular_damping: f32,
     pub sleeping: bool,
+    /// 平面 UI 刚体的固定 Z；接触法线只在 XY 平面内求解。
+    pub planar_z: Option<f32>,
+    /// 锁定所有旋转，但保留创建时的视觉倾角。
+    pub rotation_locked: bool,
     sleep_timer: f32,
 }
 
@@ -43,6 +47,8 @@ impl RigidBody {
             linear_damping: 0.05,
             angular_damping: 0.1,
             sleeping: false,
+            planar_z: None,
+            rotation_locked: false,
             sleep_timer: 0.0,
         }
     }
@@ -62,6 +68,8 @@ impl RigidBody {
             linear_damping: 0.0,
             angular_damping: 0.0,
             sleeping: true,
+            planar_z: None,
+            rotation_locked: false,
             sleep_timer: f32::INFINITY,
         }
     }
@@ -83,12 +91,45 @@ impl RigidBody {
         self
     }
 
+    /// 约束到 XY 平面并锁定旋转，适用于可拖拽标签、卡片等 UI 刚体。
+    pub fn planar(mut self, z: f32) -> Self {
+        let z = if z.is_finite() { z } else { 0.0 };
+        self.planar_z = Some(z);
+        self.rotation_locked = true;
+        self.position.z = z;
+        self.linear_velocity.z = 0.0;
+        self.angular_velocity = Vec3::ZERO;
+        self
+    }
+
+    /// 施加质心加速度；调用方以真实秒数传入时间，避免与质量耦合。
+    pub fn accelerate(&mut self, acceleration: Vec3, dt: f32) {
+        if self.is_dynamic() && acceleration.is_finite() && dt.is_finite() && dt > 0.0 {
+            self.wake();
+            self.linear_velocity = self.linear_velocity + acceleration * dt;
+            self.enforce_constraints();
+        }
+    }
+
+    pub(crate) fn enforce_constraints(&mut self) {
+        if let Some(z) = self.planar_z {
+            self.position.z = z;
+            self.linear_velocity.z = 0.0;
+        }
+        if self.rotation_locked {
+            self.angular_velocity = Vec3::ZERO;
+        }
+    }
+
     pub fn is_dynamic(&self) -> bool {
         self.inv_mass > 0.0
     }
 
     /// 世界空间逆惯性张量：`R · diag(inv_I_local) · Rᵀ`。
     pub fn world_inv_inertia(&self) -> Mat3 {
+        if self.rotation_locked {
+            return Mat3::from_diagonal(Vec3::ZERO);
+        }
         let rotation = self.rotation.to_matrix();
         rotation
             .mul_mat3(Mat3::from_diagonal(self.inv_inertia_local))
@@ -104,6 +145,7 @@ impl RigidBody {
         self.linear_velocity = self.linear_velocity + impulse * self.inv_mass;
         self.angular_velocity =
             self.angular_velocity + self.world_inv_inertia().mul_vec3(r.cross(impulse));
+        self.enforce_constraints();
     }
 
     /// 接触点相对速度：`v + ω × r`。

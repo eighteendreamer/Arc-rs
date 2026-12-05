@@ -3,7 +3,10 @@
 
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
 use arc_ui::{Button, ButtonSize, ButtonVariant, Skeleton};
-use gpui_kit::{Context, IntoElement, ParentElement, Render, Styled, Window, div, px};
+use gpui_kit::{
+    Context, InteractiveElement, IntoElement, ParentElement, Render, Styled, TestSupportExt,
+    Window, div, px,
+};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage};
 
@@ -123,7 +126,12 @@ impl Render for SkeletonStory {
                     )),
             );
 
+        // max_w 只限制上限，不能在居中父布局中提供实际宽度；
+        // 必须接通百分比宽度链，避免按头像最小内容收缩成细条。
         let preview = div()
+            .w_full()
+            .min_w_0()
+            .max_w(px(420.0))
             .flex()
             .flex_col()
             .gap(Spacing::S5)
@@ -133,37 +141,84 @@ impl Render for SkeletonStory {
             .border_1()
             .border_color(colors.border)
             .child(
-                div().max_w(px(420.0)).child(
-                    Skeleton::new("story-skeleton-card")
-                        .label(locale.text("正在加载资料", "Loading profile"))
-                        .avatar(true)
-                        .lines(3)
-                        .loading(self.loading)
-                        .content(card),
-                ),
+                div()
+                    .id("story-skeleton-card-frame")
+                    .test_support()
+                    .w_full()
+                    .min_w_0()
+                    .child(
+                        Skeleton::new("story-skeleton-card")
+                            .label(locale.text("正在加载资料", "Loading profile"))
+                            .avatar(true)
+                            .lines(3)
+                            .loading(self.loading)
+                            .content(card),
+                    ),
             )
             .child(
                 div()
-                    .max_w(px(420.0))
+                    .w_full()
+                    .min_w_0()
                     .child(Skeleton::new("story-skeleton-plain").lines(4)),
-            )
-            .child(
-                div().child(
-                    Button::new("story-skeleton-toggle")
-                        .label(if self.loading {
-                            locale.text("完成加载", "Finish loading")
-                        } else {
-                            locale.text("重新加载", "Reload")
-                        })
-                        .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Sm)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.loading = !this.loading;
-                            cx.notify();
-                        })),
-                ),
             );
+        let controls = div().child(
+            div().child(
+                Button::new("story-skeleton-toggle")
+                    .label(if self.loading {
+                        locale.text("完成加载", "Finish loading")
+                    } else {
+                        locale.text("重新加载", "Reload")
+                    })
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.loading = !this.loading;
+                        cx.notify();
+                    })),
+            ),
+        );
 
-        ComponentDocPage::new(&SKELETON_DOC, preview)
+        ComponentDocPage::new(&SKELETON_DOC, preview).preview_controls(controls)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arc_tokens::{Accent, ThemeMode, install_arc_theme};
+    use gpui_kit::{TestAppContext, size, test::TestWindowExt as _};
+
+    #[gpui_kit::test]
+    fn skeleton_preview_keeps_readable_width_across_loading_and_resize(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(|_, _| SkeletonStory::new());
+        for width in [900.0, 600.0] {
+            cx.simulate_resize(size(px(width), px(900.0)));
+            cx.update(|window, cx| {
+                for mode in [ThemeMode::Light, ThemeMode::Dark] {
+                    install_arc_theme(mode, Accent::Neutral, cx);
+                    for loading in [true, false, true] {
+                        view.update(cx, |story, cx| {
+                            story.loading = loading;
+                            cx.notify();
+                        });
+                        window.render_frame(cx);
+                        window.render_frame(cx);
+                        let frame = window.find("doc-preview-frame-skeleton").bounds();
+                        let card = window.find("story-skeleton-card-frame").bounds();
+                        assert!(card.size.width >= px(300.0), "preview collapsed: {card:?}");
+                        assert!(card.size.width <= px(420.0));
+                        assert!(card.left() >= frame.left() && card.right() <= frame.right());
+                    }
+                }
+                window.click("story-skeleton-toggle", cx);
+                assert!(!view.read(cx).loading);
+                window.click("story-skeleton-toggle", cx);
+                assert!(view.read(cx).loading);
+            });
+        }
     }
 }

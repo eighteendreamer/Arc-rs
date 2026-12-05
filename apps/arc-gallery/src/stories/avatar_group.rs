@@ -177,36 +177,36 @@ impl Render for AvatarGroupStory {
                             .max(4)
                             .members(members),
                     ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(Spacing::S2)
-                    .child(
-                        Button::new("story-ag-add")
-                            .label(locale.text("增加成员", "Add member"))
-                            .variant(ButtonVariant::Secondary)
-                            .size(ButtonSize::Sm)
-                            .disabled(self.count >= TEAM_NAMES.len())
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.count = (this.count + 1).min(TEAM_NAMES.len());
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new("story-ag-remove")
-                            .label(locale.text("移除成员", "Remove member"))
-                            .variant(ButtonVariant::Secondary)
-                            .size(ButtonSize::Sm)
-                            .disabled(self.count <= 2)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.count = this.count.saturating_sub(1).max(2);
-                                cx.notify();
-                            })),
-                    ),
             );
+        let controls = div().child(
+            div()
+                .flex()
+                .items_center()
+                .gap(Spacing::S2)
+                .child(
+                    Button::new("story-ag-add")
+                        .label(locale.text("增加成员", "Add member"))
+                        .variant(ButtonVariant::Secondary)
+                        .size(ButtonSize::Sm)
+                        .disabled(self.count >= TEAM_NAMES.len())
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.count = (this.count + 1).min(TEAM_NAMES.len());
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button::new("story-ag-remove")
+                        .label(locale.text("移除成员", "Remove member"))
+                        .variant(ButtonVariant::Secondary)
+                        .size(ButtonSize::Sm)
+                        .disabled(self.count <= 2)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.count = this.count.saturating_sub(1).max(2);
+                            cx.notify();
+                        })),
+                ),
+        );
 
-        ComponentDocPage::new(&AVATAR_GROUP_DOC, preview)
+        ComponentDocPage::new(&AVATAR_GROUP_DOC, preview).preview_controls(controls)
     }
 }

@@ -154,9 +154,150 @@ pub fn svg_transform_matrix(
     rot.compose(scale)
 }
 
+/// 空间揭幕的裁剪方式。只负责几何，不负责主题或场景快照。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum RevealMask {
+    Radial { origin: Point<Pixels> },
+    Sweep,
+    Split,
+    Rise,
+}
+
+/// 以横向扫描带描述圆形边界；矩形过渡只产生一个裁剪区。
+/// `band_height` 由宿主按像素密度提供，不在运动层硬编码绘制质量。
+pub fn reveal_regions(
+    area: Bounds<Pixels>,
+    kind: RevealMask,
+    progress: f32,
+    band_height: Pixels,
+) -> Vec<Bounds<Pixels>> {
+    let p = if progress.is_finite() {
+        progress.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    if p <= 0.0 {
+        return Vec::new();
+    }
+    if p >= 1.0 {
+        return vec![area];
+    }
+    let w = f32::from(area.size.width);
+    let h = f32::from(area.size.height);
+    match kind {
+        RevealMask::Split => vec![bounds(
+            point(area.left() + px(w * (1.0 - p) * 0.5), area.top()),
+            size(px(w * p), area.size.height),
+        )],
+        RevealMask::Rise => vec![bounds(
+            point(area.left(), area.bottom() - px(h * p)),
+            size(area.size.width, px(h * p)),
+        )],
+        RevealMask::Sweep | RevealMask::Radial { .. } => {
+            let (ox, oy, radius) = match kind {
+                RevealMask::Radial { origin } => {
+                    let x = f32::from(origin.x - area.left()).clamp(0.0, w);
+                    let y = f32::from(origin.y - area.top()).clamp(0.0, h);
+                    (x, y, x.max(w - x).hypot(y.max(h - y)) * p)
+                }
+                // 大圆从左侧横扫，边界保留弧度，而非矩形擦除。
+                _ => {
+                    let r = w.hypot(h);
+                    // 圆心终点止于区域右边界；若继续移到右侧区域外，
+                    // 旧主题会在后半程重新露出，直到终帧突然跳满。
+                    (-r + (w + r) * p, h * 0.5, r)
+                }
+            };
+            let step = f32::from(band_height).max(0.5);
+            let mut regions = Vec::new();
+            let mut y = 0.0;
+            while y < h {
+                let bh = step.min(h - y);
+                let dy = y + bh * 0.5 - oy;
+                if dy.abs() < radius {
+                    let dx = (radius * radius - dy * dy).sqrt();
+                    let l = (ox - dx).max(0.0);
+                    let r = (ox + dx).min(w);
+                    if r > l {
+                        regions.push(bounds(
+                            point(area.left() + px(l), area.top() + px(y)),
+                            size(px(r - l), px(bh)),
+                        ));
+                    }
+                }
+                y += bh;
+            }
+            regions
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reveal_masks_have_distinct_midpoints_and_exact_endpoints() {
+        let area = bounds(point(px(0.0), px(0.0)), size(px(240.0), px(140.0)));
+        let kinds = [
+            RevealMask::Radial {
+                origin: point(px(30.0), px(20.0)),
+            },
+            RevealMask::Sweep,
+            RevealMask::Split,
+            RevealMask::Rise,
+        ];
+        let samples: Vec<_> = kinds
+            .into_iter()
+            .map(|kind| {
+                assert!(reveal_regions(area, kind, 0.0, px(1.0)).is_empty());
+                assert_eq!(reveal_regions(area, kind, 1.0, px(1.0)), vec![area]);
+                let mid = reveal_regions(area, kind, 0.5, px(1.0));
+                assert!(!mid.is_empty());
+                for rect in &mid {
+                    assert!(rect.left() >= area.left() && rect.right() <= area.right());
+                    assert!(rect.top() >= area.top() && rect.bottom() <= area.bottom());
+                }
+                mid
+            })
+            .collect();
+        for a in 0..samples.len() {
+            for b in a + 1..samples.len() {
+                assert_ne!(samples[a], samples[b]);
+            }
+        }
+    }
+
+    #[test]
+    fn reveal_masks_never_uncover_previously_revealed_pixels() {
+        let area = bounds(point(px(23.0), px(41.0)), size(px(240.0), px(140.0)));
+        for kind in [
+            RevealMask::Radial {
+                origin: area.bottom_right(),
+            },
+            RevealMask::Sweep,
+            RevealMask::Split,
+            RevealMask::Rise,
+        ] {
+            let mut previous = vec![false; 240 * 140];
+            for frame in 0..=20 {
+                let regions = reveal_regions(area, kind, frame as f32 / 20.0, px(1.0));
+                for y in 0..140 {
+                    for x in 0..240 {
+                        let point = area.origin + point(px(x as f32 + 0.5), px(y as f32 + 0.5));
+                        let covered = regions.iter().any(|region| region.contains(&point));
+                        let index = y * 240 + x;
+                        assert!(
+                            !previous[index] || covered,
+                            "{kind:?}: frame {frame}, ({x}, {y}) uncovered"
+                        );
+                        previous[index] = covered;
+                    }
+                }
+            }
+            assert!(previous.iter().all(|covered| *covered));
+        }
+    }
 
     #[test]
     fn scaled_bounds_keeps_origin_point_fixed() {

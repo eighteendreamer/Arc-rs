@@ -13,9 +13,10 @@ use std::{cell::RefCell, rc::Rc};
 use arc_motion::{ArcPresence, ArcPresenceConfig, CubicBezier, is_reduced_motion, motion_now};
 use arc_tokens::{ActiveArcTheme as _, Radii, Shadows, Spacing, Typography, oklab_mix};
 use gpui_kit::{
-    AnyElement, App, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent, MouseButton,
-    ParentElement, PathBuilder, RenderOnce, Role, SharedString, Styled, Window,
-    base::StyledExt as _, canvas, deferred, div, point, prelude::*, px,
+    AnyElement, App, Bounds, ElementId, FocusHandle, Hsla, IntoElement, KeyDownEvent, MouseButton,
+    ParentElement, PathBuilder, Pixels, RenderOnce, Role, SharedString, Styled,
+    TestSupportExt as _, Window, base::StyledExt as _, canvas, deferred, div, point, prelude::*,
+    px,
 };
 use std::time::Duration;
 
@@ -182,7 +183,11 @@ struct FilterToolbarInternal {
     highlighted_idx: usize,
     step_changed_at: f64,
     focus_handle: FocusHandle,
+    trigger_bounds: Rc<RefCell<Option<Bounds<Pixels>>>>,
 }
+
+#[cfg(test)]
+type FilterToolbarProbe = Rc<RefCell<Option<Rc<RefCell<FilterToolbarInternal>>>>>;
 
 /// Active filter chips strip with two-step Field -> Value `Add filter` menu (`filter-toolbar`).
 #[derive(IntoElement)]
@@ -197,6 +202,8 @@ pub struct FilterToolbar {
     on_remove: Option<RemoveCallback>,
     on_clear_all: Option<ClearAllCallback>,
     on_add: Option<AddFilterCallback>,
+    #[cfg(test)]
+    probe: Option<FilterToolbarProbe>,
 }
 
 impl FilterToolbar {
@@ -212,6 +219,8 @@ impl FilterToolbar {
             on_remove: None,
             on_clear_all: None,
             on_add: None,
+            #[cfg(test)]
+            probe: None,
         }
     }
 
@@ -283,11 +292,17 @@ impl RenderOnce for FilterToolbar {
                         highlighted_idx: 0,
                         step_changed_at: now - 1.0,
                         focus_handle: cx.focus_handle(),
+                        trigger_bounds: Rc::new(RefCell::new(None)),
                     }))
                 },
             )
             .read(cx)
             .clone();
+
+        #[cfg(test)]
+        if let Some(probe) = self.probe.as_ref() {
+            *probe.borrow_mut() = Some(state_cell.clone());
+        }
 
         let (menu_open, active_field_id, highlighted_idx, step_elapsed, focus_handle) = {
             let st = state_cell.borrow();
@@ -408,12 +423,31 @@ impl RenderOnce for FilterToolbar {
                 let p = presence.progress.clamp(0.0, 1.0);
                 let panel_y = if reduced { 0.0 } else { (1.0 - p) * -6.0 };
 
+                let outside_state = state_cell.clone();
                 let mut panel = div()
                     .id(ElementId::NamedChild(
                         self.id.clone().into(),
                         SharedString::from("ft-menu-panel"),
                     ))
+                    .test_support()
                     .role(Role::Menu)
+                    .on_mouse_down_out(move |event, window, _| {
+                        let mut st = outside_state.borrow_mut();
+                        // 触发按钮自己负责切换；避免捕获阶段关闭后又被按钮重新打开。
+                        if st
+                            .trigger_bounds
+                            .borrow()
+                            .is_some_and(|b| b.contains(&event.position))
+                        {
+                            return;
+                        }
+                        if st.menu_open {
+                            st.menu_open = false;
+                            st.active_field_id = None;
+                            st.highlighted_idx = 0;
+                            window.refresh();
+                        }
+                    })
                     .track_focus(&focus_handle)
                     .absolute()
                     .left_0()
@@ -501,6 +535,7 @@ impl RenderOnce for FilterToolbar {
                                     self.id.clone().into(),
                                     SharedString::from(format!("ft-opt-{}-{idx}", field.id)),
                                 ))
+                                .test_support()
                                 .h(px(32.0))
                                 .px(Spacing::S2)
                                 .rounded(Radii::CONTROL)
@@ -596,6 +631,7 @@ impl RenderOnce for FilterToolbar {
                                     self.id.clone().into(),
                                     SharedString::from(format!("ft-field-{fid}")),
                                 ))
+                                .test_support()
                                 .h(px(32.0))
                                 .px(Spacing::S2)
                                 .rounded(Radii::CONTROL)
@@ -727,6 +763,7 @@ impl RenderOnce for FilterToolbar {
                 None
             };
 
+            let trigger_bounds = state_cell.borrow().trigger_bounds.clone();
             chips_row = chips_row.child(
                 div()
                     .relative()
@@ -736,6 +773,7 @@ impl RenderOnce for FilterToolbar {
                                 self.id.clone().into(),
                                 SharedString::from("ft-add-btn"),
                             ))
+                            .test_support()
                             .h(px(30.0))
                             .px(Spacing::S3)
                             .rounded(Radii::PILL)
@@ -781,7 +819,15 @@ impl RenderOnce for FilterToolbar {
                                     .size_full(),
                                 ),
                             )
-                            .child(self.add_label.clone()),
+                            .child(self.add_label.clone())
+                            .child(
+                                canvas(
+                                    move |bounds, _, _| *trigger_bounds.borrow_mut() = Some(bounds),
+                                    |_, _, _, _| {},
+                                )
+                                .absolute()
+                                .inset_0(),
+                            ),
                     )
                     .when_some(menu_panel, |el, m| el.child(m)),
             );
@@ -836,6 +882,80 @@ impl RenderOnce for FilterToolbar {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct MenuHost {
+        probe: Rc<RefCell<Option<Rc<RefCell<FilterToolbarInternal>>>>>,
+    }
+
+    impl gpui_kit::Render for MenuHost {
+        fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+            let mut toolbar = FilterToolbar::new("ft-test", []).fields([FilterField::new(
+                "status",
+                "Status",
+                ["Active", "Paused"],
+            )]);
+            toolbar.probe = Some(self.probe.clone());
+            div().size(px(600.0)).p(px(20.0)).child(toolbar)
+        }
+    }
+
+    fn menu_id(name: &str) -> ElementId {
+        ElementId::NamedChild(ElementId::from("ft-test").into(), name.to_string().into())
+    }
+
+    #[gpui_kit::test]
+    fn filter_toolbar_outside_click_trigger_and_two_step_selection(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        use gpui_kit::test::{TestEventExt as _, TestWindowExt as _};
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            arc_tokens::install_arc_theme(
+                arc_tokens::ThemeMode::Light,
+                arc_tokens::Accent::Neutral,
+                cx,
+            );
+            arc_motion::set_reduced_motion(arc_motion::ReducedMotionChoice::Reduce, cx);
+        });
+        let probe = Rc::new(RefCell::new(None));
+        let (_, cx) = cx.add_window_view(|_, _| MenuHost {
+            probe: probe.clone(),
+        });
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            w.click(menu_id("ft-add-btn"), cx);
+            w.render_frame(cx);
+            assert!(w.try_find(menu_id("ft-menu-panel")).is_some());
+            w.click(menu_id("ft-field-status"), cx);
+            w.render_frame(cx);
+            assert!(
+                w.try_find(menu_id("ft-opt-status-0")).is_some(),
+                "内部点击不得被外部关闭误伤"
+            );
+            w.pointer_down(point(px(580.0), px(580.0)), MouseButton::Left, cx);
+            w.pointer_up(point(px(580.0), px(580.0)), MouseButton::Left, cx);
+            w.render_frame(cx);
+            let state = probe.borrow().as_ref().unwrap().clone();
+            assert!(!state.borrow().menu_open);
+            w.click(menu_id("ft-add-btn"), cx);
+            w.render_frame(cx);
+            assert!(
+                w.try_find(menu_id("ft-field-status")).is_some(),
+                "重开从字段步骤开始"
+            );
+            w.click(menu_id("ft-add-btn"), cx);
+            w.render_frame(cx);
+            assert!(!state.borrow().menu_open, "触发按钮不得关闭后再次打开");
+            w.click(menu_id("ft-add-btn"), cx);
+            w.render_frame(cx);
+            w.click(menu_id("ft-field-status"), cx);
+            w.render_frame(cx);
+            w.click(menu_id("ft-opt-status-0"), cx);
+            w.render_frame(cx);
+            let state = probe.borrow().as_ref().unwrap().clone();
+            assert!(!state.borrow().menu_open);
+        });
+    }
 
     #[test]
     fn upsert_filter_chip_replaces_existing_field_in_place() {

@@ -226,7 +226,7 @@ impl Render for ConfirmMorphStory {
             }
         };
 
-        let preview = div()
+        let controls = div()
             .w_full()
             .max_w(px(760.0))
             .flex()
@@ -281,7 +281,8 @@ impl Render for ConfirmMorphStory {
                                 cx.notify();
                             })),
                     ),
-            )
+            );
+        let preview = div().w_full().max_w(px(760.0)).flex().flex_col().gap(Spacing::S3)
             // Row 1: Press + Undo
             .child(
                 div()
@@ -547,6 +548,72 @@ impl Render for ConfirmMorphStory {
                     .child(status_text),
             );
 
-        ComponentDocPage::new(&CONFIRM_MORPH_DOC, preview).into_any_element()
+        ComponentDocPage::new(&CONFIRM_MORPH_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arc_motion::{ReducedMotionChoice, set_reduced_motion};
+    use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
+    use gpui_kit::{ElementId, TestAppContext, size, test::TestWindowExt as _};
+    use std::time::Duration;
+
+    fn press_part(name: &'static str) -> ElementId {
+        ElementId::NamedChild(ElementId::from("story-cm-press-undo").into(), name.into())
+    }
+
+    #[gpui_kit::test]
+    fn confirm_morph_gallery_preview_click_confirm_and_undo(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+            set_reduced_motion(ReducedMotionChoice::Reduce, cx);
+        });
+        let (view, window) = cx.add_window_view(|_, _| ConfirmMorphStory::new());
+        window.simulate_resize(size(px(1000.0), px(1200.0)));
+        for theme in [ThemeMode::Light, ThemeMode::Dark, ThemeMode::Light] {
+            window.update(|w, cx| {
+                install_arc_theme(theme, Accent::Neutral, cx);
+                w.render_frame(cx);
+                w.render_frame(cx);
+                let frame = w.find("doc-preview-frame-confirm-morph").bounds();
+                assert_eq!(frame.size.height, px(360.0));
+                let trigger = w.find(press_part("trigger-btn")).bounds();
+                assert!(frame.contains(&trigger.center()));
+                w.click(press_part("trigger-btn"), cx);
+                w.render_frame(cx);
+                assert!(w.try_find(press_part("cancel-btn")).is_some());
+                w.click(press_part("cancel-btn"), cx);
+                assert!(w.try_find(press_part("trigger-btn")).is_some());
+                w.click(press_part("trigger-btn"), cx);
+                assert_eq!(w.find("doc-preview-frame-confirm-morph").bounds(), frame);
+            });
+            window.executor().advance_clock(Duration::from_millis(350));
+            window.update(|w, cx| {
+                w.click(press_part("confirm-btn"), cx);
+            });
+            window.executor().advance_clock(Duration::from_millis(400));
+            window.update(|w, cx| {
+                w.render_frame(cx);
+            });
+            // 完成回调通过 window.defer 派发，需退出本次绘制更新后再检查宿主状态。
+            window.update(|w, cx| {
+                assert_eq!(view.read(cx).cleared_count, 1);
+                w.click(press_part("undo-btn"), cx);
+            });
+            window.executor().advance_clock(Duration::from_millis(400));
+            window.update(|w, cx| {
+                w.render_frame(cx);
+            });
+            window.update(|w, cx| {
+                assert_eq!(view.read(cx).cleared_count, 0);
+                assert!(w.try_find(press_part("trigger-btn")).is_some());
+            });
+        }
     }
 }

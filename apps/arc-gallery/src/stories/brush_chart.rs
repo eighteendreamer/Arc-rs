@@ -180,37 +180,33 @@ impl Render for BrushChartStory {
             chart = chart.annotations(events);
         }
 
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
-            .child(
-                div().flex().items_center().gap(Spacing::S2).child(
-                    Button::new("story-brush-events")
-                        .label(if self.show_events {
-                            if locale == Locale::ZhCn {
-                                "隐藏事件标注"
-                            } else {
-                                "Hide event markers"
-                            }
-                        } else if locale == Locale::ZhCn {
-                            "显示事件标注"
+        let controls = div().flex().flex_wrap().gap(Spacing::S4).child(
+            div().flex().items_center().gap(Spacing::S2).child(
+                Button::new("story-brush-events")
+                    .label(if self.show_events {
+                        if locale == Locale::ZhCn {
+                            "隐藏事件标注"
                         } else {
-                            "Show event markers"
-                        })
-                        .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Sm)
-                        .on_click(move |_, _, cx| {
-                            e_ev.update(cx, |this, cx| {
-                                this.show_events = !this.show_events;
-                                cx.notify();
-                            });
-                        }),
-                ),
-            )
-            .child(chart);
+                            "Hide event markers"
+                        }
+                    } else if locale == Locale::ZhCn {
+                        "显示事件标注"
+                    } else {
+                        "Show event markers"
+                    })
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .on_click(move |_, _, cx| {
+                        e_ev.update(cx, |this, cx| {
+                            this.show_events = !this.show_events;
+                            cx.notify();
+                        });
+                    }),
+            ),
+        );
 
-        ComponentDocPage::new(&BRUSH_CHART_DOC, preview).into_any_element()
+        ComponentDocPage::new(&BRUSH_CHART_DOC, chart)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

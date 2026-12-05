@@ -4,8 +4,8 @@
 use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing};
 use arc_ui::{ElasticSlider, ElasticSliderMark};
 use gpui_kit::{
-    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, assets::IconName,
-    div,
+    Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString, Styled,
+    TestSupportExt as _, Window, assets::IconName, div, px,
 };
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
@@ -262,7 +262,13 @@ impl Render for ElasticSliderStory {
         let colors = cx.arc_theme().colors;
         let locale = cx.arc_locale();
 
+        // 给演示一个明确宽度：不写宽度时滑块的 w_full 会退回内容宽度，
+        // 三条控件被挤成一列窄条。
         let preview = div()
+            .id("elastic-slider-demo")
+            .test_support()
+            .w_full()
+            .max_w(px(460.0))
             .flex()
             .flex_col()
             .gap(Spacing::S6)

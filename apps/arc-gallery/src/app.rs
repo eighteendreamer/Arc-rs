@@ -15,15 +15,18 @@ use arc_ui::{
 use gpui_kit::component::input::InputEvent;
 use gpui_kit::{
     Context, Entity, Focusable as _, IntoElement, ParentElement, Render, ScrollEvent, ScrollHandle,
-    Styled, TestSupportExt as _, Window, base::StyledExt as _, div, point, prelude::*, px,
+    Styled, TestSupportExt as _, Window, assets::IconName, base::StyledExt as _, div, point,
+    prelude::*, px,
 };
 
 use crate::stories::{
     SidebarGroup, StoryId,
     accordion::AccordionStory,
+    accordion_gallery::AccordionGalleryStory,
     action_button::ActionButtonStory,
     action_swap::ActionSwapStory,
     activity_heatmap::ActivityHeatmapStory,
+    ai_orb::AiOrbStory,
     alert::AlertStory,
     animated_counter::AnimatedCounterStory,
     announcement_bar::AnnouncementBarStory,
@@ -33,6 +36,7 @@ use crate::stories::{
     bar_chart::BarChartStory,
     billing_toggle::BillingToggleStory,
     bottom_sheet::BottomSheetStory,
+    branched_menu::BranchedMenuStory,
     breadcrumb::BreadcrumbStory,
     brush_chart::BrushChartStory,
     button::ButtonStory,
@@ -49,6 +53,7 @@ use crate::stories::{
     combobox::ComboboxStory,
     command_palette::CommandPaletteStory,
     comment_thread::CommentThreadStory,
+    commit::CommitStory,
     confirm_morph::ConfirmMorphStory,
     context_menu::ContextMenuStory,
     cookie_consent::CookieConsentStory,
@@ -70,6 +75,9 @@ use crate::stories::{
     filter_toolbar::FilterToolbarStory,
     floating_button_group::FloatingButtonGroupStory,
     flow_canvas::FlowCanvasStory,
+    fold_text::FoldTextStory,
+    folder::FolderStory,
+    folder_float::FolderFloatStory,
     gauge::GaugeStory,
     graph_canvas::GraphCanvasStory,
     hold_to_confirm::HoldToConfirmStory,
@@ -80,14 +88,17 @@ use crate::stories::{
     inline_edit::InlineEditStory,
     input::InputStory,
     json_viewer::JsonViewerStory,
+    lattice_loader::LatticeLoaderStory,
     line_chart::LineChartStory,
     mention_input::MentionInputStory,
     metric_card::MetricCardStory,
     money_input::MoneyInputStory,
     morph_select::MorphSelectStory,
     multi_select::MultiSelectStory,
+    music_player::MusicPlayerStory,
     number_field::NumberFieldStory,
     onboarding_checklist::OnboardingChecklistStory,
+    option_wheel::OptionWheelStory,
     p0_motion::P0MotionStory,
     p7_blocks::{P7Block, P7BlockStory},
     pagination::PaginationStory,
@@ -96,11 +107,13 @@ use crate::stories::{
     phone_input::PhoneInputStory,
     popover::PopoverStory,
     progress::ProgressStory,
+    pulse_heart::PulseHeartStory,
     radio_cards::RadioCardsStory,
     radio_group::RadioGroupStory,
     range_histogram_slider::RangeHistogramSliderStory,
     rating::RatingStory,
     reactions::ReactionsStory,
+    reflective_card::ReflectiveCardStory,
     reorderable_list::ReorderableListStory,
     resizable_panels::ResizablePanelsStory,
     rich_text_editor::RichTextEditorStory,
@@ -114,15 +127,19 @@ use crate::stories::{
     shortcut_recorder::ShortcutRecorderStory,
     signature_pad::SignaturePadStory,
     skeleton::SkeletonStory,
+    slide_commit::SlideCommitStory,
     slider::SliderStory,
     slope_chart::SlopeChartStory,
     slot_text::SlotTextStory,
     sortable_data_table::SortableDataTableStory,
     sparkline::SparklineStory,
     split_button::SplitButtonStory,
+    spring_check::SpringCheckStory,
     stepper::StepperStory,
     streamgraph::StreamgraphStory,
+    stroke_text::StrokeTextStory,
     swipe_actions::SwipeActionsStory,
+    swipe_row::SwipeRowStory,
     switch::SwitchStory,
     tabs::TabsStory,
     tag_input::TagInputStory,
@@ -157,6 +174,7 @@ pub struct GalleryApp {
     pub switch_story: Entity<SwitchStory>,
     pub tabs_story: Entity<TabsStory>,
     pub elastic_slider_story: Entity<ElasticSliderStory>,
+    pub music_player_story: Entity<MusicPlayerStory>,
     pub toast_stack_story: Entity<ToastStackStory>,
     pub button_story: Entity<ButtonStory>,
     pub action_button_story: Entity<ActionButtonStory>,
@@ -188,6 +206,9 @@ pub struct GalleryApp {
     pub text_reveal_story: Entity<TextRevealStory>,
     pub text_shimmer_story: Entity<TextShimmerStory>,
     pub text_morph_story: Entity<TextMorphStory>,
+    pub stroke_text_story: Entity<StrokeTextStory>,
+    pub fold_text_story: Entity<FoldTextStory>,
+    pub folder_float_story: Entity<FolderFloatStory>,
     pub in_view_title_story: Entity<InViewTitleStory>,
     pub flow_canvas_story: Option<Entity<FlowCanvasStory>>,
     pub graph_canvas_story: Option<Entity<GraphCanvasStory>>,
@@ -239,14 +260,21 @@ pub struct GalleryApp {
     pub rich_text_editor_story: Entity<RichTextEditorStory>,
     pub hold_to_confirm_story: Entity<HoldToConfirmStory>,
     pub swipe_actions_story: Entity<SwipeActionsStory>,
+    pub swipe_row_story: Entity<SwipeRowStory>,
+    pub slide_commit_story: Entity<SlideCommitStory>,
     pub reactions_story: Entity<ReactionsStory>,
     pub confirm_morph_story: Entity<ConfirmMorphStory>,
     pub stepper_story: Entity<StepperStory>,
     pub countdown_story: Entity<CountdownStory>,
+    pub lattice_loader_story: Entity<LatticeLoaderStory>,
     pub usage_meter_story: Entity<UsageMeterStory>,
     pub onboarding_checklist_story: Entity<OnboardingChecklistStory>,
     pub announcement_bar_story: Entity<AnnouncementBarStory>,
     pub cookie_consent_story: Entity<CookieConsentStory>,
+    pub pulse_heart_story: Entity<PulseHeartStory>,
+    pub spring_check_story: Entity<SpringCheckStory>,
+    pub ai_orb_story: Entity<AiOrbStory>,
+    pub folder_story: Entity<FolderStory>,
     pub card_story: Entity<CardStory>,
     pub metric_card_story: Entity<MetricCardStory>,
     pub empty_state_story: Entity<EmptyStateStory>,
@@ -257,9 +285,14 @@ pub struct GalleryApp {
     pub reorderable_list_story: Entity<ReorderableListStory>,
     pub timeline_story: Entity<TimelineStory>,
     pub code_block_story: Entity<CodeBlockStory>,
+    pub commit_story: Entity<CommitStory>,
     pub json_viewer_story: Entity<JsonViewerStory>,
     pub image_compare_story: Entity<ImageCompareStory>,
     pub carousel_story: Entity<CarouselStory>,
+    pub accordion_gallery_story: Entity<AccordionGalleryStory>,
+    pub option_wheel_story: Entity<OptionWheelStory>,
+    pub reflective_card_story: Entity<ReflectiveCardStory>,
+    pub branched_menu_story: Entity<BranchedMenuStory>,
     pub card_stack_story: Entity<CardStackStory>,
     pub chat_thread_story: Entity<ChatThreadStory>,
     pub comment_thread_story: Entity<CommentThreadStory>,
@@ -347,6 +380,7 @@ impl GalleryApp {
             switch_story: cx.new(|_| SwitchStory::new()),
             tabs_story: cx.new(|_| TabsStory::new()),
             elastic_slider_story: cx.new(|_| ElasticSliderStory::new()),
+            music_player_story: cx.new(|_| MusicPlayerStory::new()),
             toast_stack_story: cx.new(ToastStackStory::new),
             button_story: cx.new(|_| ButtonStory::new()),
             action_button_story: cx.new(|_| ActionButtonStory::new()),
@@ -378,6 +412,9 @@ impl GalleryApp {
             text_reveal_story: cx.new(|_| TextRevealStory::new()),
             text_shimmer_story: cx.new(|_| TextShimmerStory::new()),
             text_morph_story: cx.new(|_| TextMorphStory::new()),
+            stroke_text_story: cx.new(|cx| StrokeTextStory::new(window, cx)),
+            fold_text_story: cx.new(|cx| FoldTextStory::new(window, cx)),
+            folder_float_story: cx.new(|cx| FolderFloatStory::new(window, cx)),
             in_view_title_story: cx.new(|_| InViewTitleStory::new()),
             flow_canvas_story: None,
             graph_canvas_story: None,
@@ -429,14 +466,21 @@ impl GalleryApp {
             rich_text_editor_story: cx.new(|_| RichTextEditorStory::new()),
             hold_to_confirm_story: cx.new(|_| HoldToConfirmStory::new()),
             swipe_actions_story: cx.new(|_| SwipeActionsStory::new()),
+            swipe_row_story: cx.new(|_| SwipeRowStory::new()),
+            slide_commit_story: cx.new(|_| SlideCommitStory::new()),
             reactions_story: cx.new(|_| ReactionsStory::new()),
             confirm_morph_story: cx.new(|_| ConfirmMorphStory::new()),
             stepper_story: cx.new(|_| StepperStory::new()),
             countdown_story: cx.new(|_| CountdownStory::new()),
+            lattice_loader_story: cx.new(|_| LatticeLoaderStory::new()),
             usage_meter_story: cx.new(|_| UsageMeterStory::new()),
             onboarding_checklist_story: cx.new(OnboardingChecklistStory::new),
             announcement_bar_story: cx.new(AnnouncementBarStory::new),
             cookie_consent_story: cx.new(CookieConsentStory::new),
+            pulse_heart_story: cx.new(|_| PulseHeartStory::new()),
+            spring_check_story: cx.new(|_| SpringCheckStory::new()),
+            ai_orb_story: cx.new(|_| AiOrbStory::new()),
+            folder_story: cx.new(|cx| FolderStory::new(window, cx)),
             card_story: cx.new(CardStory::new),
             metric_card_story: cx.new(MetricCardStory::new),
             empty_state_story: cx.new(EmptyStateStory::new),
@@ -447,9 +491,14 @@ impl GalleryApp {
             reorderable_list_story: cx.new(ReorderableListStory::new),
             timeline_story: cx.new(TimelineStory::new),
             code_block_story: cx.new(CodeBlockStory::new),
+            commit_story: cx.new(|_| CommitStory::new()),
             json_viewer_story: cx.new(JsonViewerStory::new),
             image_compare_story: cx.new(ImageCompareStory::new),
             carousel_story: cx.new(CarouselStory::new),
+            accordion_gallery_story: cx.new(|_| AccordionGalleryStory::new()),
+            option_wheel_story: cx.new(|_| OptionWheelStory::new()),
+            reflective_card_story: cx.new(|_| ReflectiveCardStory::new()),
+            branched_menu_story: cx.new(|_| BranchedMenuStory::new()),
             card_stack_story: cx.new(CardStackStory::new),
             chat_thread_story: cx.new(ChatThreadStory::new),
             comment_thread_story: cx.new(CommentThreadStory::new),
@@ -665,8 +714,10 @@ impl GalleryApp {
         div()
             .id(id)
             .test_support()
+            .flex()
+            .items_center()
+            .h(px(28.0))
             .px(Spacing::S3)
-            .py(Spacing::S1)
             .rounded(Radii::PILL)
             .border_1()
             .border_color(if active { colors.accent } else { colors.border })
@@ -688,6 +739,40 @@ impl GalleryApp {
             .into_any_element()
     }
 
+    /// 强调色色点：颜色本身就是标签，当前色由外圈描边表示。
+    fn render_accent_dot(
+        accent: Accent,
+        active: bool,
+        id: &'static str,
+        mode: ThemeMode,
+        cx: &mut Context<Self>,
+    ) -> gpui_kit::AnyElement {
+        let colors = cx.arc_theme().colors;
+        // 色点使用该强调色在「当前模式」下的实色，切换主题后仍然准确。
+        let swatch = arc_tokens::ArcColors::resolve(mode, accent).accent_strong;
+        let hover_bg = colors.surface_muted;
+        div()
+            .id(id)
+            .test_support()
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(24.0))
+            .flex_none()
+            .rounded(Radii::PILL)
+            .border_1()
+            .border_color(if active {
+                colors.foreground
+            } else {
+                gpui_kit::Hsla::transparent_black()
+            })
+            .hover(move |s| s.bg(hover_bg))
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| this.set_accent(accent, cx)))
+            .child(div().size(px(12.0)).rounded(Radii::PILL).bg(swatch))
+            .into_any_element()
+    }
+
     fn accent_label(accent: Accent, locale: Locale) -> &'static str {
         match accent {
             Accent::Neutral => locale.text("中性", "neutral"),
@@ -706,17 +791,22 @@ impl GalleryApp {
         val: impl Into<gpui_kit::SharedString>,
         colors: arc_tokens::ArcColors,
     ) -> gpui_kit::AnyElement {
+        // 键值行靠间距分组，不再每行描一条线：六条横线把窄面板切成了表格，
+        // 反而比内容更显眼。
         div()
             .w_full()
             .flex()
             .items_center()
             .justify_between()
-            .py(Spacing::S1)
-            .border_b_1()
-            .border_color(colors.border_subtle)
+            .gap(Spacing::S3)
             .text_size(Typography::TEXT_XS)
-            .child(div().text_color(colors.text_muted).child(key))
-            .child(div().text_color(colors.foreground).child(val.into()))
+            .child(div().flex_none().text_color(colors.text_muted).child(key))
+            .child(
+                div()
+                    .min_w_0()
+                    .text_color(colors.foreground)
+                    .child(val.into()),
+            )
             .into_any_element()
     }
 }
@@ -726,9 +816,21 @@ impl Render for GalleryApp {
         self.sync_page_resources(window, cx);
         let page_progress = self.sample_page_transition(window, cx);
         self.update_fps();
+        // 组件演示（如主题切换器）会直接安装全局主题；工具栏与检查器
+        // 以主题令牌为准同步，避免标签还写着“浅色”而界面已经变暗。
+        self.mode = cx.arc_theme().mode;
         let colors = cx.arc_theme().colors;
         let locale = self.locale;
         let active_story = self.active_story;
+        // 窄窗口先收起参数面板、再收窄侧栏：三栏硬挤会把文档压成一列
+        // 200px 宽的字条，滚动和点击都变得难受。
+        let window_width = f32::from(window.viewport_size().width);
+        let show_inspector = active_story != StoryId::Home && window_width >= 1120.0;
+        let sidebar_width = if window_width < 1000.0 {
+            px(208.0)
+        } else {
+            px(244.0)
+        };
 
         let matched = Self::matching_stories(&self.sidebar_query.read(cx).value());
         let searching = !self.sidebar_query.read(cx).value().trim().is_empty();
@@ -747,8 +849,6 @@ impl Render for GalleryApp {
                 }
             })
             .bg(colors.surface_muted)
-            .border_r_1()
-            .border_color(colors.border)
             .child(
                 div()
                     .w_full()
@@ -756,7 +856,11 @@ impl Render for GalleryApp {
                     .flex()
                     .flex_col()
                     .gap(Spacing::S1)
-                    .p(Spacing::S4)
+                    // 顶部不再重新加 16px：首页行已经用同一内边距收口，
+                    // 两段留白叠在一起会让搜索区与列表之间空出一个小洞。
+                    .px(Spacing::S4)
+                    .pt(Spacing::S2)
+                    .pb(Spacing::S6)
                     .when(matched.is_empty(), |this| {
                         this.child(
                             div()
@@ -808,17 +912,16 @@ impl Render for GalleryApp {
                                                     .test_support()
                                                     .w_full()
                                                     .flex_none()
+                                                    .flex()
+                                                    .items_center()
+                                                    .h(px(34.0))
                                                     .px(Spacing::S3)
-                                                    .py(Spacing::S2)
                                                     .rounded(Radii::CONTROL)
+                                                    // 选中用强调色淡底，悬停用白色底：
+                                                    // 两者不再共用同一个颜色，扫一眼就能分清
+                                                    // “我点过它”和“鼠标在这里”。
                                                     .bg(if selected {
-                                                        colors.surface
-                                                    } else {
-                                                        gpui_kit::Hsla::transparent_black()
-                                                    })
-                                                    .border_1()
-                                                    .border_color(if selected {
-                                                        colors.border
+                                                        colors.accent_subtle
                                                     } else {
                                                         gpui_kit::Hsla::transparent_black()
                                                     })
@@ -831,6 +934,7 @@ impl Render for GalleryApp {
                                                     } else {
                                                         colors.text_secondary
                                                     })
+                                                    .when(selected, |this| this.font_medium())
                                                     .cursor_pointer()
                                                     .on_click(cx.listener(move |this, _, _, cx| {
                                                         this.active_story = story;
@@ -846,9 +950,13 @@ impl Render for GalleryApp {
         let sidebar = div()
             .id("gallery-sidebar")
             .test_support()
-            .w(px(244.0))
+            .w(sidebar_width)
             .flex_none()
             .h_full()
+            // 分隔线放在整个侧栏上，而不是只放滚动列表：否则品牌与搜索区
+            // 旁边缺一条线，看上去像侧栏在这半截“断开”了。
+            .border_r_1()
+            .border_color(colors.border)
             .flex()
             .flex_col()
             .bg(colors.surface_muted)
@@ -857,8 +965,9 @@ impl Render for GalleryApp {
                     .id("gallery-search-header")
                     .test_support()
                     .flex_none()
-                    .p(Spacing::S4)
-                    .pb(Spacing::S2)
+                    .px(Spacing::S4)
+                    .pt(Spacing::S4)
+                    .pb(Spacing::S3)
                     .flex()
                     .flex_col()
                     .gap(Spacing::S2)
@@ -876,40 +985,76 @@ impl Render for GalleryApp {
                             .text_color(colors.foreground)
                             .child(locale.text("Arc-rs 组件画廊", "Arc-rs Gallery")),
                     )
+                    // 标签与快捷键同一行：原来“搜索组件”在输入框上方、
+                    // “Ctrl/⌘ K”在下方，两条提示夹着一个控件，读起来很散。
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .text_size(Typography::TEXT_XS)
+                            .text_color(colors.text_muted)
+                            .child(locale.text("搜索组件", "Search components"))
+                            .child("Ctrl/⌘ K"),
+                    )
                     .child(
                         SearchField::new(
                             "gallery-component-search",
-                            locale.text("搜索组件", "Search components"),
+                            locale.text("中文 / English / ID", "Chinese / English / ID"),
                             &self.sidebar_query,
                         )
                         .clear_label(locale.text("清空组件搜索", "Clear component search")),
                     )
-                    .child(
-                        div()
-                            .text_size(Typography::TEXT_XS)
-                            .text_color(colors.text_muted)
-                            .child(if searching {
-                                format!(
+                    .when(searching, |this| {
+                        this.child(
+                            div()
+                                .text_size(Typography::TEXT_XS)
+                                .text_color(colors.text_muted)
+                                .child(format!(
                                     "{} {}",
                                     matched.len(),
                                     locale.text("个结果 · Enter 打开", "results · Enter to open")
-                                )
-                            } else {
-                                locale
-                                    .text("Ctrl/⌘ K 快速搜索", "Ctrl/⌘ K to search")
-                                    .to_owned()
-                            }),
-                    ),
+                                )),
+                        )
+                    }),
             )
             .child(
-                arc_ui::Button::new("gallery-home-nav")
-                    .label(locale.text("首页", "Home"))
-                    .variant(arc_ui::ButtonVariant::Ghost)
-                    .selected(active_story == StoryId::Home)
-                    .on_click(cx.listener(|app, _, _, cx| {
-                        app.active_story = StoryId::Home;
-                        cx.notify();
-                    })),
+                div().flex_none().px(Spacing::S4).pb(Spacing::S2).child(
+                    // 首页与组件条目使用同一行度量，避免它看起来像一个
+                    // 混进导航列表里的按钮。
+                    div()
+                        .id("gallery-home-nav")
+                        .test_support()
+                        .w_full()
+                        .flex()
+                        .items_center()
+                        .gap(Spacing::S2)
+                        .h(px(34.0))
+                        .px(Spacing::S3)
+                        .rounded(Radii::CONTROL)
+                        .bg(if active_story == StoryId::Home {
+                            colors.accent_subtle
+                        } else {
+                            gpui_kit::Hsla::transparent_black()
+                        })
+                        .when(active_story != StoryId::Home, |this| {
+                            this.hover(move |s| s.bg(colors.surface))
+                        })
+                        .text_size(Typography::TEXT_SM)
+                        .text_color(if active_story == StoryId::Home {
+                            colors.accent_strong
+                        } else {
+                            colors.text_secondary
+                        })
+                        .when(active_story == StoryId::Home, |this| this.font_medium())
+                        .cursor_pointer()
+                        .on_click(cx.listener(|app, _, _, cx| {
+                            app.active_story = StoryId::Home;
+                            cx.notify();
+                        }))
+                        .child(gpui_kit::component::Icon::new(IconName::House).text_size(px(16.0)))
+                        .child(locale.text("首页", "Home")),
+                ),
             )
             .child(sidebar_list);
 
@@ -930,7 +1075,9 @@ impl Render for GalleryApp {
             )],
         )
         .storage_id("gallery-sponsor")
-        .tone(AnnouncementBarTone::Inverted)
+        // 浅底细条：公告是背景信息，不该比页面内容更抢眼；深色反白条会让
+        // 窗口顶部出现一条比标题栏还重的黑带。
+        .tone(AnnouncementBarTone::Neutral)
         .controls(true);
 
         // 首页是顶层产品入口，不进入组件画廊的三栏壳层。
@@ -944,16 +1091,20 @@ impl Render for GalleryApp {
             .id("gallery-debug-toolbar")
             .test_support()
             .w_full()
+            .flex_none()
             .flex()
             .flex_wrap()
             .items_center()
             .justify_between()
             .gap(Spacing::S3)
             .px(Spacing::S6)
-            .py(Spacing::S3)
+            .py(px(6.0))
             .bg(colors.surface)
             .border_b_1()
             .border_color(colors.border)
+            // 左：界面状态（语言 / 主题 / 动效）。主题与语言是「值切换」，
+            // 状态写在标签上，不再高亮成一片胶囊；慢放与减弱动画是「开关」，
+            // 才使用强调色激活态，避免整条工具栏都在抢注意力。
             .child(
                 div()
                     .flex()
@@ -963,18 +1114,18 @@ impl Render for GalleryApp {
                     .child(Self::render_pill_button(
                         "toggle-locale",
                         locale.toggle_label(),
-                        true,
+                        false,
                         |this, _, cx| this.toggle_locale(cx),
                         cx,
                     ))
                     .child(Self::render_pill_button(
                         "toggle-theme",
                         if self.mode.is_dark() {
-                            locale.text("深色主题", "Dark")
+                            locale.text("深色", "Dark")
                         } else {
-                            locale.text("浅色主题", "Light")
+                            locale.text("浅色", "Light")
                         },
-                        self.mode.is_dark(),
+                        false,
                         |this, _, cx| {
                             let next = if this.mode.is_dark() {
                                 ThemeMode::Light
@@ -998,38 +1149,51 @@ impl Render for GalleryApp {
                     ))
                     .child(Self::render_pill_button(
                         "toggle-reduced-motion",
-                        if self.reduced_motion {
-                            locale.text("减弱动画：开", "Reduce Motion: ON")
-                        } else {
-                            locale.text("减弱动画：关", "Reduce Motion: OFF")
-                        },
+                        locale.text("减弱动画", "Reduce Motion"),
                         self.reduced_motion,
                         |this, _, cx| this.set_reduced_motion(!this.reduced_motion, cx),
                         cx,
                     )),
             )
+            // 右：强调色。色点比八个颜色名更好扫读，当前色名放在组标签里，
+            // 既保留语义又不把工具栏撑成两行。
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_center()
-                    .gap(Spacing::S1)
-                    .children(Accent::ALL.iter().copied().map(|accent| {
-                        let active = accent == self.accent;
-                        Self::render_pill_button(
-                            accent.name(),
-                            Self::accent_label(accent, locale),
-                            active,
-                            move |this, _, cx| this.set_accent(accent, cx),
-                            cx,
-                        )
-                    }))
+                    .gap(Spacing::S2)
                     .child(
                         div()
-                            .pl(Spacing::S3)
+                            .flex()
+                            .items_center()
+                            .gap(px(5.0))
                             .text_size(Typography::TEXT_XS)
                             .text_color(colors.text_muted)
-                            .child(format!("{:.0} FPS", self.fps_ema)),
+                            .child(locale.text("强调色", "Accent"))
+                            .child(
+                                div()
+                                    .text_color(colors.foreground)
+                                    .child(Self::accent_label(self.accent, locale)),
+                            ),
+                    )
+                    .child(div().flex().items_center().gap(px(2.0)).children(
+                        Accent::ALL.iter().copied().map(|accent| {
+                            let active = accent == self.accent;
+                            Self::render_accent_dot(accent, active, accent.name(), self.mode, cx)
+                        }),
+                    ))
+                    .when(
+                        cfg!(debug_assertions) && std::env::var_os("ARC_GALLERY_FPS_LOG").is_some(),
+                        |this| {
+                            this.child(
+                                div()
+                                    .pl(Spacing::S2)
+                                    .text_size(Typography::TEXT_XS)
+                                    .text_color(colors.text_muted)
+                                    .child(format!("{:.0} FPS", self.fps_ema)),
+                            )
+                        },
                     ),
             );
 
@@ -1053,6 +1217,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.tabs_story.clone()),
+            StoryId::MusicPlayer => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.music_player_story.clone()),
             StoryId::ElasticSlider => div()
                 .w_full()
                 .max_w(px(880.0))
@@ -1245,6 +1415,24 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.text_morph_story.clone()),
+            StoryId::FolderFloat => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.folder_float_story.clone()),
+            StoryId::FoldText => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.fold_text_story.clone()),
+            StoryId::StrokeText => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.stroke_text_story.clone()),
             StoryId::InViewTitle => div()
                 .w_full()
                 .max_w(px(880.0))
@@ -1545,6 +1733,13 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.hold_to_confirm_story.clone()),
+            StoryId::SwipeRow => div().w_full().min_w_0().child(self.swipe_row_story.clone()),
+            StoryId::SlideCommit => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.slide_commit_story.clone()),
             StoryId::SwipeActions => div()
                 .w_full()
                 .max_w(px(880.0))
@@ -1575,6 +1770,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.countdown_story.clone()),
+            StoryId::LatticeLoader => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.lattice_loader_story.clone()),
             StoryId::UsageMeter => div()
                 .w_full()
                 .max_w(px(880.0))
@@ -1599,6 +1800,30 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.cookie_consent_story.clone()),
+            StoryId::PulseHeart => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.pulse_heart_story.clone()),
+            StoryId::SpringCheck => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.spring_check_story.clone()),
+            StoryId::AiOrb => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.ai_orb_story.clone()),
+            StoryId::Folder => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.folder_story.clone()),
             StoryId::Card => div()
                 .w_full()
                 .max_w(px(880.0))
@@ -1659,6 +1884,12 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.code_block_story.clone()),
+            StoryId::Commit => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.commit_story.clone()),
             StoryId::JsonViewer => div()
                 .w_full()
                 .max_w(px(880.0))
@@ -1671,6 +1902,28 @@ impl Render for GalleryApp {
                 .mx_auto()
                 .pb(Spacing::S12)
                 .child(self.image_compare_story.clone()),
+            StoryId::AccordionGallery => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.accordion_gallery_story.clone()),
+            StoryId::OptionWheel => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.option_wheel_story.clone()),
+            StoryId::ReflectiveCard => div()
+                .w_full()
+                .max_w(px(880.0))
+                .mx_auto()
+                .pb(Spacing::S12)
+                .child(self.reflective_card_story.clone()),
+            StoryId::BranchedMenu => div()
+                .w_full()
+                .min_w_0()
+                .child(self.branched_menu_story.clone()),
             StoryId::Carousel => div()
                 .w_full()
                 .max_w(px(880.0))
@@ -1909,35 +2162,41 @@ impl Render for GalleryApp {
                             .gap(Spacing::S2)
                             .child(
                                 div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
                                     .text_size(Typography::TEXT_XS)
                                     .font_semibold()
                                     .text_color(colors.text_muted)
-                                    .child(locale.text("本页目录", "On this page")),
+                                    .child(locale.text("页面结构", "Page structure"))
+                                    .child(format!("{}", toc_items.len())),
                             )
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap(px(4.0))
-                                    .pl(Spacing::S2)
-                                    .border_l_1()
-                                    .border_color(colors.border)
-                                    .children(toc_items.into_iter().map(|label| {
-                                        div()
-                                            .text_size(Typography::TEXT_XS)
-                                            .text_color(colors.text_secondary)
-                                            .child(label)
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .p(Spacing::S3)
-                            .rounded(Radii::CONTROL)
-                            .bg(colors.surface_muted)
-                            .text_size(Typography::TEXT_XS)
-                            .text_color(colors.text_secondary)
-                            .child(active_story.summary(locale)),
+                            // 静态结构概览：编号 + 文字，不再画一条左侧导轨——
+                            // 那看起来像可点击的目录，点下去却没有反应。
+                            .child(div().flex().flex_col().gap(px(5.0)).children(
+                                toc_items.into_iter().enumerate().map(|(index, label)| {
+                                    div()
+                                        .flex()
+                                        .items_baseline()
+                                        .gap(Spacing::S2)
+                                        .child(
+                                            div()
+                                                .w(px(16.0))
+                                                .flex_none()
+                                                .text_size(px(10.0))
+                                                .text_color(colors.border_strong)
+                                                .child(format!("{:02}", index + 1)),
+                                        )
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .text_size(Typography::TEXT_XS)
+                                                .text_color(colors.text_secondary)
+                                                .child(label),
+                                        )
+                                }),
+                            )),
                     ),
             );
 
@@ -1969,62 +2228,73 @@ impl Render for GalleryApp {
             )
             .size_full()
             .flex()
-            .flex_row()
+            .flex_col()
             .bg(colors.background)
             .text_color(colors.foreground)
-            .child(sidebar)
+            // 公告条横跨整个窗口，而不是只压在内容区上：宽度不一致会在
+            // 侧栏与内容之间切出一道断口，看起来像两条不同的顶栏拼在一起。
+            .child(
+                div()
+                    .id("gallery-announcement-region")
+                    .test_support()
+                    .flex_none()
+                    .w_full()
+                    .child(announcement),
+            )
             .child(
                 div()
                     .flex_1()
-                    .min_w_0()
-                    .h_full()
+                    .min_h_0()
+                    .w_full()
                     .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .id("gallery-announcement-region")
-                            .test_support()
-                            .flex_none()
-                            .child(announcement),
-                    )
-                    .child(toolbar.flex_none())
+                    .flex_row()
+                    .child(sidebar)
                     .child(
                         div()
                             .flex_1()
-                            .min_h_0()
+                            .min_w_0()
+                            .h_full()
                             .flex()
-                            .flex_row()
+                            .flex_col()
+                            .child(toolbar.flex_none())
                             .child(
                                 div()
-                                    .id("gallery-stage-scroll")
                                     .flex_1()
-                                    .min_w_0()
-                                    .h_full()
-                                    .track_scroll(&self.stage_scroll_handle)
-                                    .overflow_scroll()
-                                    .on_scroll(move |event: &ScrollEvent, window, cx| {
-                                        if Self::apply_shift_horizontal_scroll(
-                                            &stage_scroll,
-                                            event,
-                                            window,
-                                        ) {
-                                            cx.stop_propagation();
-                                            window.refresh();
-                                        }
-                                    })
+                                    .min_h_0()
+                                    .flex()
+                                    .flex_row()
                                     .child(
-                                        div().min_w_full().p(Spacing::S6).child(
-                                            div()
-                                                .id("gallery-page-transition")
-                                                .test_support()
-                                                .relative()
-                                                .top(Spacing::S3 * (1.0 - page_progress))
-                                                .opacity(page_progress)
-                                                .child(stage),
-                                        ),
-                                    ),
-                            )
-                            .when(active_story != StoryId::Home, |s| s.child(inspector)),
+                                        div()
+                                            .id("gallery-stage-scroll")
+                                            .flex_1()
+                                            .min_w_0()
+                                            .h_full()
+                                            .track_scroll(&self.stage_scroll_handle)
+                                            .overflow_scroll()
+                                            .on_scroll(move |event: &ScrollEvent, window, cx| {
+                                                if Self::apply_shift_horizontal_scroll(
+                                                    &stage_scroll,
+                                                    event,
+                                                    window,
+                                                ) {
+                                                    cx.stop_propagation();
+                                                    window.refresh();
+                                                }
+                                            })
+                                            .child(
+                                                div().min_w_full().p(Spacing::S6).child(
+                                                    div()
+                                                        .id("gallery-page-transition")
+                                                        .test_support()
+                                                        .relative()
+                                                        .top(Spacing::S3 * (1.0 - page_progress))
+                                                        .opacity(page_progress)
+                                                        .child(stage),
+                                                ),
+                                            ),
+                                    )
+                                    .when(show_inspector, |s| s.child(inspector)),
+                            ),
                     ),
             )
             .into_any_element()
@@ -2395,6 +2665,63 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn reported_pages_do_not_keep_animating_initial_layout(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1400.0), px(1100.0)));
+        for mode in [ThemeMode::Light, ThemeMode::Dark] {
+            for (story, id) in [
+                (StoryId::MultiSelect, "story-multi-select-features"),
+                (StoryId::MorphSelect, "story-morph-select-status"),
+                (StoryId::TagInput, "story-tag-input-topics"),
+                (StoryId::ChipGroup, "story-chip-group-topics"),
+                (StoryId::MoneyInput, "story-money-input-pledge"),
+                (StoryId::PhoneInput, "story-phone-input-main"),
+                (StoryId::DatePicker, "story-date-picker"),
+                (StoryId::AnnouncementBar, "story-announcement-bar-main"),
+            ] {
+                view.update(cx, |app, cx| {
+                    app.active_story = story;
+                    app.set_mode(mode, cx);
+                    app.set_reduced_motion(false, cx);
+                    cx.notify();
+                });
+                // 允许自然尺寸测量落位，但不推进时钟。只比较相对预览位置，排除宿主导航位移。
+                let first = cx.update(|w, cx| {
+                    w.render_frame(cx);
+                    w.render_frame(cx);
+                    w.render_frame(cx);
+                    let b = w.find(id).bounds();
+                    (
+                        b.size,
+                        b.origin - w.find("gallery-page-transition").bounds().origin,
+                    )
+                });
+                for _ in 0..24 {
+                    cx.executor()
+                        .advance_clock(std::time::Duration::from_millis(16));
+                    cx.update(|w, cx| {
+                        w.render_frame(cx);
+                        let b = w.find(id).bounds();
+                        assert_eq!(
+                            (
+                                b.size,
+                                b.origin - w.find("gallery-page-transition").bounds().origin
+                            ),
+                            first,
+                            "{story:?} 挂载后不应继续追逐估算尺寸"
+                        );
+                    });
+                }
+            }
+        }
+    }
+
+    #[gpui_kit::test]
     fn page_transition_enters_restarts_and_preserves_story_state(cx: &mut TestAppContext) {
         use std::time::Duration;
 
@@ -2504,10 +2831,8 @@ mod tests {
             "elastic_slider",
             "弹性 slider",
         ] {
-            assert_eq!(
-                GalleryApp::matching_stories(query),
-                vec![StoryId::ElasticSlider]
-            );
+            let expected = vec![StoryId::ElasticSlider];
+            assert_eq!(GalleryApp::matching_stories(query), expected);
         }
         assert!(GalleryApp::matching_stories("slider").len() >= 3);
         assert!(GalleryApp::matching_stories("不存在的组件xyz").is_empty());
@@ -2582,6 +2907,69 @@ mod tests {
         });
     }
 
+    #[gpui_kit::test]
+    fn command_palette_sidebar_navigation_open_select_and_return(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+            arc_ui::install_overlay_layer(cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        for mode in [ThemeMode::Light, ThemeMode::Dark] {
+            cx.update(|window, cx| {
+                install_arc_theme(mode, Accent::Neutral, cx);
+                view.update(cx, |app, cx| {
+                    app.active_story = StoryId::Tooltip;
+                    cx.notify();
+                });
+                window.render_frame(cx);
+                let query = view.read(cx).sidebar_query.clone();
+                query.update(cx, |input, cx| input.set_value("命令面板", window, cx));
+                window.render_frame(cx);
+                window.click(StoryId::CommandPalette.id(), cx);
+                window.render_frame(cx);
+                window.simulate_next_frame(cx);
+                window.render_frame(cx);
+                assert_eq!(view.read(cx).active_story, StoryId::CommandPalette);
+                window.click("open-command-palette", cx);
+                window.render_frame(cx);
+                window.simulate_next_frame(cx);
+                window.render_frame(cx);
+            });
+            cx.executor()
+                .advance_clock(std::time::Duration::from_millis(700));
+            cx.update(|window, cx| {
+                window.render_frame(cx);
+                window.input("settings", cx);
+                window.render_frame(cx);
+            });
+            cx.executor()
+                .advance_clock(std::time::Duration::from_millis(700));
+            cx.update(|window, cx| {
+                window.render_frame(cx);
+                window.press("enter", cx);
+                window.render_frame(cx);
+                // 命令只回传选择，不关闭宿主画廊。
+                assert_eq!(view.read(cx).active_story, StoryId::CommandPalette);
+            });
+            cx.executor()
+                .advance_clock(std::time::Duration::from_millis(400));
+            cx.update(|window, cx| {
+                window.render_frame(cx);
+                window.click("open-command-palette", cx);
+                window.render_frame(cx);
+                window.simulate_next_frame(cx);
+                window.render_frame(cx);
+                window.press("escape", cx);
+                window.render_frame(cx);
+            });
+            cx.executor()
+                .advance_clock(std::time::Duration::from_millis(400));
+            cx.update(|window, cx| window.render_frame(cx));
+        }
+    }
+
     #[test]
     fn sidebar_registry_has_unique_localized_entries_in_functional_groups() {
         let mut seen = std::collections::HashSet::new();
@@ -2639,6 +3027,246 @@ mod tests {
             window.render_frame(cx);
             window.click(StoryId::EmptyStates.id(), cx);
             assert_eq!(view.read(cx).active_story, StoryId::EmptyStates);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn gallery_chrome_spans_window_and_accent_dots_switch_palette(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1200.0), px(900.0)));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            // 首页没有调试工具条，先进画廊。
+            window.click("home-explore", cx);
+            window.render_frame(cx);
+            window.render_frame(cx);
+
+            // 公告条必须横跨整个窗口，并且压在侧栏上方，而不是只盖住内容区。
+            let banner = window.find("gallery-announcement-region").bounds();
+            let root = window.find("gallery-root").bounds();
+            assert!(
+                (banner.size.width - root.size.width).abs() <= px(1.0),
+                "公告条应铺满窗口：banner={banner:?} root={root:?}"
+            );
+            let sidebar = window.find("gallery-sidebar").bounds();
+            assert!(banner.bottom() <= sidebar.top());
+
+            // 工具条在 1200 宽下保持单行，强调色色点全部落在工具条内。
+            let toolbar = window.find("gallery-debug-toolbar").bounds();
+            assert!(
+                toolbar.size.height <= px(56.0),
+                "工具条不应换行：{toolbar:?}"
+            );
+            for accent in Accent::ALL {
+                let dot = window.find(SharedString::from(accent.name())).bounds();
+                assert!(
+                    dot.top() >= toolbar.top() && dot.bottom() <= toolbar.bottom(),
+                    "{accent:?} 色点应位于工具条内：{dot:?}"
+                );
+            }
+
+            // 色点就是强调色开关。
+            window.click("violet", cx);
+            window.render_frame(cx);
+        });
+        cx.read(|cx| assert_eq!(view.read(cx).accent, Accent::Violet));
+
+        // 窄窗口先收起参数面板、缩窄侧栏，把宽度留给文档本身。
+        cx.simulate_resize(gpui_kit::size(px(760.0), px(900.0)));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert!(
+                window.try_find("gallery-inspector-scroll").is_none(),
+                "窄窗口应收起参数面板"
+            );
+            assert_eq!(
+                window.find("gallery-sidebar").bounds().size.width,
+                px(208.0)
+            );
+            let frame = window.find("doc-preview-frame-button").bounds();
+            assert!(
+                frame.size.width >= px(400.0),
+                "文档区不应被三栏挤成窄条：{frame:?}"
+            );
+        });
+    }
+
+    #[gpui_kit::test]
+    fn graph_page_shows_one_canvas_and_stress_levels_render(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::GraphCanvas;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            assert!(
+                window.try_find("graph-canvas-container").is_some(),
+                "图谱页应有主画布容器"
+            );
+            assert!(
+                window.try_find("graph-gpu-container").is_none(),
+                "GPU 对照面板默认不显示，避免出现第二个空容器"
+            );
+            // 画布必须完整落在固定预览框内，不能像之前那样被裁成一条空带。
+            let frame = window.find("doc-preview-frame-graph-canvas").bounds();
+            let canvas = window.find("graph-canvas-container").bounds();
+            assert!(
+                canvas.bottom() <= frame.bottom() && canvas.top() >= frame.top(),
+                "主画布应完整位于预览框内：canvas={canvas:?} frame={frame:?}"
+            );
+            // 三档压力图逐级切换并渲染，确保布局线程与画布重建不崩。
+            for _ in 0..2 {
+                window.click("story-graph-stress", cx);
+                window.render_frame(cx);
+                window.render_frame(cx);
+                let canvas = window.find("graph-canvas-container").bounds();
+                assert!(
+                    canvas.bottom() <= frame.bottom(),
+                    "切换压力图后画布仍应完整"
+                );
+            }
+            window.click("story-graph-stress", cx);
+            window.render_frame(cx);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn action_swap_page_renders_all_three_pills_inside_preview(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::ActionSwap;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let frame = window.find("doc-preview-frame-action-swap").bounds();
+            for id in ["story-swap-fold", "story-swap-labelled", "story-swap-quiet"] {
+                let bounds = window.find(id).bounds();
+                assert!(
+                    bounds.size.width > px(40.0) && bounds.size.height > px(20.0),
+                    "{id} 应有可见尺寸：{bounds:?}"
+                );
+                assert!(
+                    bounds.top() >= frame.top() && bounds.bottom() <= frame.bottom(),
+                    "{id} 应位于预览框内：{bounds:?} frame={frame:?}"
+                );
+            }
+        });
+    }
+
+    #[gpui_kit::test]
+    fn elastic_slider_demo_has_room_to_breathe(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::ElasticSlider;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let frame = window.find("doc-preview-frame-elastic-slider").bounds();
+            assert_eq!(frame.size.height, px(560.0), "弹性滑块应使用 Large 档");
+            let demo = window.find("elastic-slider-demo").bounds();
+            assert!(demo.size.width >= px(400.0), "滑块不应被压成窄条：{demo:?}");
+            assert!(
+                demo.top() >= frame.top() && demo.bottom() <= frame.bottom(),
+                "演示卡应完整落在预览框内：{demo:?} frame={frame:?}"
+            );
+        });
+    }
+
+    #[gpui_kit::test]
+    fn toast_stack_demo_uses_one_surface_for_controls_and_toasts(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::ToastStack;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            assert!(
+                window
+                    .try_find("doc-preview-controls-toast-stack")
+                    .is_none(),
+                "控制区不应再单独占一条"
+            );
+            let surface = window.find("toast-stack-surface").bounds();
+            let frame = window.find("doc-preview-frame-toast-stack").bounds();
+            assert!(
+                surface.top() >= frame.top() && surface.bottom() <= frame.bottom(),
+                "展示容器应在预览框内：{surface:?} frame={frame:?}"
+            );
+            // 操作按钮必须落在展示容器里，而不是另一条独立的控制条。
+            let button = window.find("toast-push-success").bounds();
+            assert!(
+                button.top() >= surface.top()
+                    && button.bottom() <= surface.bottom()
+                    && button.left() >= surface.left()
+                    && button.right() <= surface.right(),
+                "操作按钮应与通知区同处一个容器：{button:?} surface={surface:?}"
+            );
+        });
+    }
+
+    #[gpui_kit::test]
+    fn theme_switch_demo_switches_the_gallery_theme(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::ThemeSwitch;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            // 演示开关必须切换整个画廊的主题，而不是只翻自己的图标。
+            window.click("story-ts-theme-switch", cx);
+            window.render_frame(cx);
+            window.render_frame(cx);
+            assert_eq!(cx.arc_theme().mode, ThemeMode::Dark);
+            assert_eq!(
+                view.read(cx).mode,
+                ThemeMode::Dark,
+                "工具栏主题标签应跟随全局主题"
+            );
+            // 图标按钮同样作用于全局主题。
+            window.click("story-ts-icon-only", cx);
+            window.render_frame(cx);
+            window.render_frame(cx);
+            assert_eq!(cx.arc_theme().mode, ThemeMode::Light);
         });
     }
 
@@ -2701,6 +3329,703 @@ mod tests {
                     });
                     cx.update(|w, cx| w.render_frame(cx));
                 }
+            }
+        }
+    }
+
+    #[gpui_kit::test]
+    fn all_document_previews_keep_fixed_bounds_across_sizes_themes_and_locales(
+        cx: &mut TestAppContext,
+    ) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        for (width, mode, locale) in [
+            (1200.0, ThemeMode::Light, Locale::ZhCn),
+            (760.0, ThemeMode::Dark, Locale::EnUs),
+            (1200.0, ThemeMode::Light, Locale::ZhCn),
+        ] {
+            cx.simulate_resize(gpui_kit::size(px(width), px(1100.0)));
+            for story in StoryId::ALL
+                .iter()
+                .copied()
+                .filter(|s| !matches!(s, StoryId::Viewport3d | StoryId::Home))
+            {
+                cx.update(|window, cx| {
+                    view.update(cx, |app, cx| {
+                        app.active_story = story;
+                        app.set_mode(mode, cx);
+                        app.set_reduced_motion(true, cx);
+                        set_locale(locale, cx);
+                        app.stage_scroll_handle.set_offset(point(px(0.0), px(0.0)));
+                        cx.notify();
+                    });
+                    window.render_frame(cx);
+                    window.render_frame(cx);
+                    // Story 标识与文档标识并非逐字一致：`story-date_picker` 对应
+                    // `date-picker`，`story-flow-canvas-page` 对应 `flow-canvas`。
+                    let id = story
+                        .id()
+                        .strip_prefix("story-")
+                        .unwrap()
+                        .trim_end_matches("-page")
+                        .replace('_', "-");
+                    let frame_id = SharedString::from(format!("doc-preview-frame-{id}"));
+                    let bounds = window.find(frame_id.clone()).bounds();
+                    assert!(
+                        [px(360.0), px(560.0), px(720.0)].contains(&bounds.size.height),
+                        "{story:?}: {bounds:?}"
+                    );
+                    assert!(
+                        bounds.size.width > px(0.0) && bounds.size.width <= px(width),
+                        "{story:?}: {bounds:?}"
+                    );
+                    window.render_frame(cx);
+                    assert_eq!(
+                        window.find(frame_id).bounds(),
+                        bounds,
+                        "静止帧不应改变 {story:?} 的展示区域"
+                    );
+                });
+            }
+        }
+    }
+
+    /// 固定预览框必须能在真实外壳里独立上下滚动：滚轮落在框内只移动框内内容，
+    /// 展示框与整页文档都不跟着动，超出的内容也不能被永久裁掉。
+    /// 折纸文字的参数同样多：预览框尺寸不变，面板在框下方且与框同宽。
+    #[gpui_kit::test]
+    fn fold_text_page_keeps_config_panel_below_the_fixed_preview(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1400.0), px(900.0)));
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::FoldText;
+                app.set_reduced_motion(true, cx);
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+
+            let frame = window.find("doc-preview-frame-fold-text").bounds();
+            let panel = window.find("fold-text-panel").bounds();
+            let wordmark = window.find("fold-text-wordmark").bounds();
+            assert!(
+                frame.size.height >= px(500.0),
+                "预览框应保持 Large 档位：{frame:?}"
+            );
+            assert!(
+                panel.top() >= frame.bottom(),
+                "配置面板必须位于预览框下方：frame={frame:?} panel={panel:?}"
+            );
+            assert!(
+                wordmark.size.width > px(200.0) && wordmark.size.height > px(60.0),
+                "预览内应为文字留出可折叠的空间：{wordmark:?}"
+            );
+            assert!(
+                wordmark.top() >= frame.top() && wordmark.bottom() <= frame.bottom(),
+                "文字不得被挤出预览框：frame={frame:?} wordmark={wordmark:?}"
+            );
+            assert!(
+                panel.right() <= frame.right() + px(1.0)
+                    && panel.right() >= frame.right() - px(1.0),
+                "面板应与预览框同宽：frame={frame:?} panel={panel:?}"
+            );
+        });
+    }
+
+    #[gpui_kit::test]
+    fn swipe_row_panel_below_preview_and_three_columns(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1400.0), px(900.0)));
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::SwipeRow;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let frame = window.find("doc-preview-frame-swipe-row").bounds();
+            let panel = window.find("swipe-row-panel").bounds();
+            assert!(panel.top() >= frame.bottom());
+            assert!((panel.right() - frame.right()).abs() <= px(1.0));
+            let a = window.find("sr-config-radius").bounds();
+            let b = window.find("sr-config-action_width").bounds();
+            let c = window.find("sr-direction").bounds();
+            assert!((a.top() - b.top()).abs() < px(2.0));
+            assert!(a.left() < b.left() && b.left() < c.left());
+            assert!(c.right() <= panel.right());
+            for query in ["侧滑操作行", "swipe row", "swipe-row", "swipe_row"] {
+                assert_eq!(GalleryApp::matching_stories(query), vec![StoryId::SwipeRow]);
+            }
+            install_arc_theme(ThemeMode::Dark, Accent::Neutral, cx);
+            window.render_frame(cx);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn branched_menu_panel_below_preview_and_three_columns(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1400.0), px(900.0)));
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::BranchedMenu;
+                app.set_reduced_motion(true, cx);
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let frame = window.find("doc-preview-frame-branched-menu").bounds();
+            let panel = window.find("branched-menu-panel").bounds();
+            assert!(panel.top() >= frame.bottom());
+            assert!((panel.right() - frame.right()).abs() <= px(1.0));
+            let a = window.find("bm-config-width").bounds();
+            let b = window.find("bm-config-row_height").bounds();
+            let c = window.find("bm-config-font_size").bounds();
+            assert!((a.top() - b.top()).abs() < px(2.0));
+            assert!(a.left() < b.left() && b.left() < c.left());
+            assert!(c.right() <= panel.right());
+            for query in [
+                "分支菜单",
+                "branched menu",
+                "branched-menu",
+                "branched_menu",
+            ] {
+                assert_eq!(
+                    GalleryApp::matching_stories(query),
+                    vec![StoryId::BranchedMenu]
+                );
+            }
+            install_arc_theme(ThemeMode::Dark, Accent::Neutral, cx);
+            window.render_frame(cx);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn lattice_loader_panel_below_preview_and_three_columns(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1400.0), px(900.0)));
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::LatticeLoader;
+                app.set_reduced_motion(true, cx);
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let frame = window.find("doc-preview-frame-lattice-loader").bounds();
+            let panel = window.find("lattice-panel").bounds();
+            assert!(panel.top() >= frame.bottom());
+            assert!((panel.right() - frame.right()).abs() <= px(1.0));
+            let a = window.find("ll-cell_size").bounds();
+            let b = window.find("ll-gap").bounds();
+            let c = window.find("ll-font_size").bounds();
+            assert!((a.top() - b.top()).abs() < px(2.0));
+            assert!(a.left() < b.left() && b.left() < c.left());
+            assert!(c.right() <= panel.right());
+            for query in [
+                "点阵加载",
+                "lattice loader",
+                "lattice-loader",
+                "lattice_loader",
+            ] {
+                assert_eq!(
+                    GalleryApp::matching_stories(query),
+                    vec![StoryId::LatticeLoader]
+                );
+            }
+            install_arc_theme(ThemeMode::Dark, Accent::Neutral, cx);
+            window.render_frame(cx);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn reflective_card_panel_below_preview_and_three_columns(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1400.0), px(900.0)));
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::ReflectiveCard;
+                app.set_reduced_motion(true, cx);
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let frame = window.find("doc-preview-frame-reflective-card").bounds();
+            let panel = window.find("reflective-card-panel").bounds();
+            assert!(panel.top() >= frame.bottom());
+            assert!((panel.right() - frame.right()).abs() <= px(1.0));
+            let a = window.find("rc-config-roughness").bounds();
+            let b = window.find("rc-config-blur_strength").bounds();
+            let c = window.find("rc-config-grayscale").bounds();
+            assert!((a.top() - b.top()).abs() < px(2.0));
+            assert!(a.left() < b.left() && b.left() < c.left());
+            assert!(c.right() <= panel.right());
+            for query in [
+                "金属反光卡片",
+                "reflective card",
+                "reflective-card",
+                "reflective_card",
+            ] {
+                assert_eq!(
+                    GalleryApp::matching_stories(query),
+                    vec![StoryId::ReflectiveCard]
+                );
+            }
+            install_arc_theme(ThemeMode::Dark, Accent::Neutral, cx);
+            window.render_frame(cx);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn option_wheel_panel_below_preview_and_three_columns(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1400.0), px(900.0)));
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::OptionWheel;
+                app.set_reduced_motion(true, cx);
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let frame = window.find("doc-preview-frame-option-wheel").bounds();
+            let panel = window.find("option-wheel-panel").bounds();
+            assert!(panel.top() >= frame.bottom());
+            assert!((panel.right() - frame.right()).abs() <= px(1.0));
+            let a = window.find("ow-config-font_size").bounds();
+            let b = window.find("ow-config-spacing").bounds();
+            let c = window.find("ow-config-curve").bounds();
+            assert!((a.top() - b.top()).abs() < px(2.0));
+            assert!(a.left() < b.left() && b.left() < c.left());
+            assert!(c.right() <= panel.right());
+            for query in ["选项滚轮", "option wheel", "option-wheel", "option_wheel"] {
+                assert_eq!(
+                    GalleryApp::matching_stories(query),
+                    vec![StoryId::OptionWheel]
+                );
+            }
+            view.read(cx)
+                .stage_scroll_handle
+                .set_offset(point(px(0.0), px(-650.0)));
+            window.refresh();
+            window.render_frame(cx);
+            window.click("ow-loop", cx);
+            window.render_frame(cx);
+            window.click("ow-draggable", cx);
+            window.render_frame(cx);
+            assert_eq!(
+                window.find("option-wheel-demo").role(),
+                Some(gpui_kit::Role::ListBox)
+            );
+            install_arc_theme(ThemeMode::Dark, Accent::Neutral, cx);
+            window.render_frame(cx);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn accordion_gallery_panel_below_preview_and_three_columns(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1400.0), px(900.0)));
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::AccordionGallery;
+                app.set_reduced_motion(true, cx);
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let frame = window.find("doc-preview-frame-accordion-gallery").bounds();
+            let panel = window.find("accordion-gallery-panel").bounds();
+            assert!(panel.top() >= frame.bottom());
+            assert!((panel.right() - frame.right()).abs() <= px(1.0));
+            let parallax = window.find("ag-config-parallax").bounds();
+            let tilt = window.find("ag-config-tilt").bounds();
+            let stagger = window.find("ag-config-stagger").bounds();
+            assert!((parallax.top() - tilt.top()).abs() < px(2.0));
+            assert!(parallax.left() < tilt.left() && tilt.left() < stagger.left());
+            assert!(stagger.right() <= panel.right());
+            assert!(
+                GalleryApp::matching_stories("accordion gallery")
+                    .contains(&StoryId::AccordionGallery)
+            );
+            install_arc_theme(ThemeMode::Dark, Accent::Neutral, cx);
+            window.render_frame(cx);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn music_player_is_independent_and_panel_has_three_columns(cx: &mut TestAppContext) {
+        use gpui_kit::test::TestQueryExt as _;
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1400.0), px(900.0)));
+        cx.update(|window, cx| {
+            let old = view.read(cx).elastic_slider_story.clone();
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::MusicPlayer;
+                app.set_reduced_motion(true, cx);
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let frame = window.find("doc-preview-frame-music-player").bounds();
+            let panel = window.find("music-player-panel").bounds();
+            assert!(panel.top() >= frame.bottom());
+            assert!((panel.right() - frame.right()).abs() <= px(1.0));
+            let stretch = window.find("rb-config-max_stretch").bounds();
+            let bounce = window.find("rb-config-bounce").bounds();
+            let disabled = window.find("music-player-disabled").bounds();
+            assert!((stretch.top() - bounce.top()).abs() < px(2.0));
+            assert!(stretch.left() < bounce.left() && bounce.left() < disabled.left());
+            assert!(disabled.right() <= panel.right());
+            assert!(
+                window.try_find("rb-demo").is_none(),
+                "播放器不再提供滑块模式"
+            );
+            assert!(window.find_by_label("播放").bounds().size.width > px(0.0));
+            assert!(window.find_by_label("上一首").bounds().size.width > px(0.0));
+            assert!(window.find_by_label("下一首").bounds().size.width > px(0.0));
+            assert!(window.find_by_label("播放进度").bounds().size.width > px(0.0));
+            assert!(window.try_find("elastic-slider-demo").is_none());
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::ElasticSlider;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            assert!(window.try_find("elastic-slider-demo").is_some());
+            assert_eq!(view.read(cx).elastic_slider_story, old);
+            for query in ["音乐播放器", "music player", "music-player", "music_player"] {
+                assert_eq!(
+                    GalleryApp::matching_stories(query),
+                    vec![StoryId::MusicPlayer]
+                );
+            }
+        });
+    }
+
+    #[gpui_kit::test]
+    fn folder_float_page_keeps_controls_below_fixed_preview(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1400.0), px(900.0)));
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::FolderFloat;
+                app.set_reduced_motion(true, cx);
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let frame = window.find("doc-preview-frame-folder-float").bounds();
+            let panel = window.find("folder-float-panel").bounds();
+            assert!(frame.size.height >= px(500.0));
+            assert!(panel.top() >= frame.bottom());
+            assert!((panel.right() - frame.right()).abs() <= px(1.0));
+            let width = window.find("folder-config-width").bounds();
+            let height = window.find("folder-config-height").bounds();
+            assert!((width.top() - height.top()).abs() < px(2.0));
+            assert!(height.left() > width.left());
+        });
+    }
+
+    /// 描边文字的配置项多，必须留在固定预览框之外：预览不被挤压，面板也不越界。
+    #[gpui_kit::test]
+    fn stroke_text_page_keeps_config_panel_below_the_fixed_preview(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1400.0), px(900.0)));
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::StrokeText;
+                app.set_reduced_motion(true, cx);
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+
+            let frame = window.find("doc-preview-frame-stroke-text").bounds();
+            let panel = window.find("stroke-text-panel").bounds();
+            let wordmark = window.find("stroke-text-wordmark").bounds();
+            assert!(
+                frame.size.height >= px(500.0),
+                "预览框应保持 Large 档位：{frame:?}"
+            );
+            assert!(
+                panel.top() >= frame.bottom(),
+                "配置面板必须位于预览框下方：frame={frame:?} panel={panel:?}"
+            );
+            assert!(
+                wordmark.size.width > px(200.0) && wordmark.size.height > px(120.0),
+                "预览内应渲染出字标：{wordmark:?}"
+            );
+            assert!(
+                wordmark.top() >= frame.top() && wordmark.bottom() <= frame.bottom(),
+                "字标不得被挤出预览框：frame={frame:?} wordmark={wordmark:?}"
+            );
+            // 三列布局：面板宽度应与内容列一致，不出现被单个控件撑爆的情况。
+            assert!(
+                panel.right() <= frame.right() + px(1.0)
+                    && panel.right() >= frame.right() - px(1.0),
+                "面板应与预览框同宽：frame={frame:?} panel={panel:?}"
+            );
+        });
+    }
+
+    #[gpui_kit::test]
+    fn chat_preview_nested_wheel_does_not_scroll_document(cx: &mut TestAppContext) {
+        use gpui_kit::{
+            InputEvent as _, ScrollDelta, ScrollEvent, TouchPhase, test::TestEventExt as _,
+        };
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, window) = cx.add_window_view(GalleryApp::new);
+        window.simulate_resize(gpui_kit::size(px(1400.0), px(1000.0)));
+        window.update(|w, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::ChatThread;
+                app.set_reduced_motion(true, cx);
+                cx.notify();
+            });
+            w.render_frame(cx);
+            w.render_frame(cx);
+            let log = ElementId::Name(
+                format!(
+                    "arc-chat-thread-log-{:?}",
+                    ElementId::from("story-chat-thread-demo")
+                )
+                .into(),
+            );
+            let bounds = w.find(log).bounds();
+            let position = bounds.center();
+            w.pointer_move(position, None, cx);
+            let wheel = |dy| ScrollEvent {
+                position,
+                delta: ScrollDelta::Pixels(point(px(0.0), px(dy))),
+                modifiers: Default::default(),
+                touch_phase: TouchPhase::Moved,
+                source: Default::default(),
+            };
+            let stage = view.read(cx).stage_scroll_handle.clone();
+            let frame = w.find("doc-preview-frame-chat-thread").bounds();
+            for dy in [-30.0, -10000.0] {
+                w.dispatch_event(wheel(dy).to_platform_input(), cx);
+                w.render_frame(cx);
+                assert_eq!(stage.offset().y, px(0.0), "聊天列表滚动不能带走文档");
+                assert_eq!(w.find("doc-preview-frame-chat-thread").bounds(), frame);
+            }
+            // 两级内层都到底后，后续事件才允许交给文档。
+            w.dispatch_event(wheel(-60.0).to_platform_input(), cx);
+            w.render_frame(cx);
+            assert!(stage.offset().y < px(0.0), "聊天列表到底后应交还滚动链");
+        });
+    }
+
+    #[gpui_kit::test]
+    fn doc_preview_frame_scrolls_vertically_inside_the_app_shell(cx: &mut TestAppContext) {
+        use gpui_kit::{
+            InputEvent as _, ScrollDelta, ScrollEvent, TouchPhase, point, test::TestEventExt as _,
+        };
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        cx.simulate_resize(gpui_kit::size(px(1400.0), px(900.0)));
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.active_story = StoryId::Stepper;
+                app.set_reduced_motion(true, cx);
+                app.stage_scroll_handle.set_offset(point(px(0.0), px(0.0)));
+                cx.notify();
+            });
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let frame = window.find("doc-preview-frame-stepper").bounds();
+            let content_id = ElementId::NamedChild(
+                ElementId::Name("doc-preview-frame-stepper".into()).into(),
+                "content".into(),
+            );
+            let content_before = window.find(content_id.clone()).bounds();
+            // 内容确实高于可视区，才有“必须支持滚动”的前提。
+            assert!(
+                content_before.size.height > frame.size.height,
+                "Stepper 预览内容应溢出展示框：frame={frame:?} content={content_before:?}"
+            );
+            // 首屏内容必须从框顶开始排，而不是被居中后顶掉上半截。
+            assert!(
+                content_before.top() >= frame.top(),
+                "预览内容顶部被裁掉：frame={frame:?} content={content_before:?}"
+            );
+
+            window.pointer_move(frame.center(), None, cx);
+            window.dispatch_event(
+                ScrollEvent {
+                    position: frame.center(),
+                    delta: ScrollDelta::Pixels(point(px(0.0), px(-240.0))),
+                    modifiers: Default::default(),
+                    touch_phase: TouchPhase::Moved,
+                    source: Default::default(),
+                }
+                .to_platform_input(),
+                cx,
+            );
+            window.render_frame(cx);
+
+            let content_after = window.find(content_id).bounds();
+            let frame_after = window.find("doc-preview-frame-stepper").bounds();
+            let inside_before = content_before.top() - frame.top();
+            let inside_after = content_after.top() - frame_after.top();
+            assert_eq!(
+                inside_after,
+                inside_before - px(240.0),
+                "滚轮应滚动框内内容：frame {frame:?} -> {frame_after:?}, content {content_before:?} -> {content_after:?}"
+            );
+            assert_eq!(frame_after, frame, "预览框滚动时外框不应移动");
+
+            // 滚到框内底部后不再拦截：滚动链回落到文档页，预览不会变成"死区"。
+            window.dispatch_event(
+                ScrollEvent {
+                    position: frame.center(),
+                    delta: ScrollDelta::Pixels(point(px(0.0), px(-400.0))),
+                    modifiers: Default::default(),
+                    touch_phase: TouchPhase::Moved,
+                    source: Default::default(),
+                }
+                .to_platform_input(),
+                cx,
+            );
+            window.render_frame(cx);
+            let at_bottom = window
+                .find(ElementId::NamedChild(
+                    ElementId::Name("doc-preview-frame-stepper".into()).into(),
+                    "content".into(),
+                ))
+                .bounds();
+            assert!(at_bottom.top() < frame.top(), "内容应已滚到框内底部");
+
+            window.dispatch_event(
+                ScrollEvent {
+                    position: frame.center(),
+                    delta: ScrollDelta::Pixels(point(px(0.0), px(-120.0))),
+                    modifiers: Default::default(),
+                    touch_phase: TouchPhase::Moved,
+                    source: Default::default(),
+                }
+                .to_platform_input(),
+                cx,
+            );
+            window.render_frame(cx);
+            assert!(
+                window.find("doc-preview-frame-stepper").bounds().top() < frame.top(),
+                "框内到底后滚轮应继续滚动文档页"
+            );
+        });
+    }
+
+    /// 这三页把演示控制条移到了固定预览之外：控制按钮必须整体位于展示框上方，
+    /// 且展示框高度仍为标准档位，避免“移出去”只是视觉遮挡。
+    #[gpui_kit::test]
+    fn toolbar_pages_keep_demo_controls_outside_the_fixed_preview(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (view, cx) = cx.add_window_view(GalleryApp::new);
+        for width in [1200.0, 760.0] {
+            cx.simulate_resize(gpui_kit::size(px(width), px(1100.0)));
+            for (story, doc_id, control_id) in [
+                (
+                    StoryId::AnnouncementBar,
+                    "announcement-bar",
+                    "story-ann-tone-btn",
+                ),
+                (
+                    StoryId::CookieConsent,
+                    "cookie-consent",
+                    "story-cc-pos-center",
+                ),
+                (
+                    StoryId::OnboardingChecklist,
+                    "onboarding-checklist",
+                    "onboarding-sim-err-btn",
+                ),
+            ] {
+                cx.update(|window, cx| {
+                    view.update(cx, |app, cx| {
+                        app.active_story = story;
+                        cx.notify();
+                    });
+                    window.render_frame(cx);
+                    window.render_frame(cx);
+                    let frame = window
+                        .find(SharedString::from(format!("doc-preview-frame-{doc_id}")))
+                        .bounds();
+                    let control = window.find(control_id).bounds();
+                    assert!(
+                        [px(360.0), px(560.0), px(720.0)].contains(&frame.size.height),
+                        "{story:?} 应使用固定档位：{frame:?}"
+                    );
+                    assert!(
+                        control.bottom() <= frame.top(),
+                        "{story:?} 的控制条应位于展示框之外：control={control:?} frame={frame:?}"
+                    );
+                });
             }
         }
     }

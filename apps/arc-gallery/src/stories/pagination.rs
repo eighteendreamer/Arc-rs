@@ -163,11 +163,13 @@ impl Render for PaginationStory {
                             }),
                         ),
                     ),
-            )
+            );
+        let controls = div()
             .child(
                 div()
                     .flex()
                     .flex_row()
+                    .flex_wrap()
                     .items_center()
                     .gap(Spacing::S3)
                     .child(
@@ -218,6 +220,6 @@ impl Render for PaginationStory {
                     .child(Pagination::new("story-pagination-empty", 1, 0)),
             );
 
-        ComponentDocPage::new(&PAGINATION_DOC, preview)
+        ComponentDocPage::new(&PAGINATION_DOC, preview).preview_controls(controls)
     }
 }

@@ -10,8 +10,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use arc_motion::{
-    ArcPresence, BlurFallback, Transform2D, TransformOrigin, arc_spring_with_options,
-    is_reduced_motion, spring::SpringOptions,
+    ArcPresence, BlurFallback, arc_spring_with_options, is_reduced_motion, spring::SpringOptions,
 };
 use arc_tokens::{
     ActiveArcTheme as _, CommandPaletteTokens, ControlHeights, Radii, Shadows, Spacing, Typography,
@@ -354,27 +353,26 @@ fn command_row_content(
     item: &CommandItem,
     ranges: &[MatchRange],
     narrow: bool,
-    scale: f32,
     cx: &App,
 ) -> gpui_kit::Div {
     let colors = cx.arc_theme().colors;
     let mut copy = div()
         .flex()
         .items_center()
-        .gap(Spacing::S2 * scale)
+        .gap(Spacing::S2)
         .min_w_0()
         .flex_1()
         .child(
             div()
                 .min_w_0()
                 .truncate()
-                .text_size(Typography::TEXT_SM * scale)
+                .text_size(Typography::TEXT_SM)
                 .child(label_with_highlight(item.label.as_ref(), ranges)),
         );
     if let Some(description) = &item.description {
         copy = copy.child(
             div()
-                .text_size(Typography::TEXT_XS * scale)
+                .text_size(Typography::TEXT_XS)
                 .text_color(colors.text_muted)
                 .truncate()
                 .child(description.clone()),
@@ -384,10 +382,10 @@ fn command_row_content(
         .flex()
         .items_center()
         .w_full()
-        .gap(Spacing::S2 * scale)
+        .gap(Spacing::S2)
         .child(
             Icon::new(item.icon.unwrap_or(IconName::Command))
-                .text_size(CommandPaletteTokens::ICON * scale)
+                .text_size(CommandPaletteTokens::ICON)
                 .text_color(if item.icon.is_some() {
                     colors.text_secondary
                 } else {
@@ -406,18 +404,18 @@ fn command_row_content(
                         ))
                         .test_support()
                         .flex()
-                        .gap(Spacing::S1 * scale)
+                        .gap(Spacing::S1)
                         .children(
                             command_palette_shortcut_keys(shortcut)
                                 .into_iter()
                                 .map(|key| {
                                     div()
-                                        .min_w(CommandPaletteTokens::KEYCAP * scale)
-                                        .h(CommandPaletteTokens::KEYCAP * scale)
-                                        .px(Spacing::S1 * scale)
-                                        .rounded(Radii::CONTROL * scale)
+                                        .min_w(CommandPaletteTokens::KEYCAP)
+                                        .h(CommandPaletteTokens::KEYCAP)
+                                        .px(Spacing::S1)
+                                        .rounded(Radii::CONTROL)
                                         .bg(colors.surface_muted)
-                                        .text_size(Typography::TEXT_XS * scale)
+                                        .text_size(Typography::TEXT_XS)
                                         .text_color(colors.text_secondary)
                                         .flex()
                                         .items_center()
@@ -436,10 +434,16 @@ type CommandCloseHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 #[derive(Clone)]
 struct CommandPaletteInternal {
     query_input: Entity<InputState>,
+    // 键盘事件作用域独立于输入框焦点；同一 handle 不能绑定两个可访问节点。
+    keyboard_scope: FocusHandle,
     focus_handle: FocusHandle,
     last_query: SharedString,
     placeholder: SharedString,
+    // 键盘目标单独保留；鼠标离开后不把不可见的末项当作 Enter 目标。
     active_index: i64,
+    pointer_item: Option<SharedString>,
+    pointer_navigation: bool,
+    highlight_top: f32,
     last_pointer: Rc<RefCell<Option<(f32, f32)>>>,
     scroll: ScrollHandle,
     width: Rc<RefCell<f32>>,
@@ -489,10 +493,14 @@ impl CommandPaletteInternal {
         }
         Self {
             query_input,
+            keyboard_scope: cx.focus_handle(),
             focus_handle,
             last_query: "".into(),
             placeholder,
             active_index: 0,
+            pointer_item: None,
+            pointer_navigation: false,
+            highlight_top: 0.0,
             last_pointer: Rc::new(RefCell::new(None)),
             scroll: ScrollHandle::new(),
             width: Rc::new(RefCell::new(f32::from(CommandPaletteTokens::MAX_WIDTH))),
@@ -519,6 +527,7 @@ pub struct CommandPalette {
     placeholder: SharedString,
     label: SharedString,
     auto_focus: bool,
+    animate_entry: bool,
     on_select: Option<CommandSelectHandler>,
     on_close: Option<CommandCloseHandler>,
 }
@@ -531,6 +540,7 @@ impl CommandPalette {
             placeholder: "Search commands".into(),
             label: "Command palette".into(),
             auto_focus: false,
+            animate_entry: true,
             on_select: None,
             on_close: None,
         }
@@ -556,6 +566,12 @@ impl CommandPalette {
 
     pub fn auto_focus(mut self, value: bool) -> Self {
         self.auto_focus = value;
+        self
+    }
+
+    /// 由 Dialog 等宿主负责入场时关闭，避免嵌套入场动画。布局尺寸始终不参与入场。
+    pub fn animate_entry(mut self, value: bool) -> Self {
+        self.animate_entry = value;
         self
     }
 
@@ -586,17 +602,7 @@ impl RenderOnce for CommandPalette {
         });
         let snapshot = internal.read(cx).clone();
         let motion = cx.arc_theme().motion;
-        // 上游 .palette 的 transform-origin 为 top center，缩放与 y 共用 smooth 弹簧。
-        let panel_scale = arc_spring_with_options(
-            (self.id.clone(), "enter-scale"),
-            1.0,
-            SpringOptions::new(motion.spring.smooth)
-                .with_initial_value(CommandPaletteTokens::ENTER_SCALE)
-                .with_travel(!reduced),
-            window,
-            cx,
-        )
-        .value;
+        // 无原生子树缩放时只降级为定时淡入/位移，不再用尺寸插值驱动二级布局弹簧。
         let raw_query = snapshot.query_input.read(cx).value();
         let query = raw_query.trim().to_owned();
         if snapshot.placeholder != self.placeholder {
@@ -626,10 +632,14 @@ impl RenderOnce for CommandPalette {
         internal.update(cx, |state, _| {
             state.last_query = raw_query.clone();
             state.active_index = active_index;
+            if query_changed {
+                state.pointer_navigation = false;
+                state.pointer_item = None;
+            }
         });
         let narrow = *snapshot.width.borrow() < f32::from(CommandPaletteTokens::NARROW_WIDTH);
-        let row_h = f32::from(CommandPaletteTokens::ROW) * panel_scale;
-        let heading_h = f32::from(CommandPaletteTokens::HEADING) * panel_scale;
+        let row_h = f32::from(CommandPaletteTokens::ROW);
+        let heading_h = f32::from(CommandPaletteTokens::HEADING);
         let mut positions = std::collections::HashMap::new();
         let mut content_height = 0.0;
         for (_, items) in &groups {
@@ -665,12 +675,22 @@ impl RenderOnce for CommandPalette {
                 snapshot.glide
             };
         internal.update(cx, |state, _| state.glide = glide);
-        let active_id = (active_index >= 0).then(|| visual_items[active_index as usize].id.clone());
-        if query_changed || active_id != snapshot.previous_active {
+        let pointer_navigation = snapshot.pointer_navigation && !query_changed;
+        let active_id = if pointer_navigation {
+            snapshot
+                .pointer_item
+                .clone()
+                .filter(|id| positions.contains_key(id))
+        } else {
+            (active_index >= 0).then(|| visual_items[active_index as usize].id.clone())
+        };
+        // 鼠标只是悬停，不自动滚动；键盘导航才把目标带入视口。
+        if !pointer_navigation && (query_changed || active_id != snapshot.previous_active) {
             let scroll = snapshot.scroll.clone();
             let target = active_id.as_ref().map(|id| positions[id]);
-            let viewport =
-                content_height.min(f32::from(CommandPaletteTokens::MAX_RESULTS) * panel_scale);
+            let viewport = content_height.min(f32::from(
+                CommandPaletteTokens::MAX_RESULTS - CommandPaletteTokens::RESULTS_INSET * 2.0,
+            ));
             window.on_next_frame(move |window, _| {
                 let offset = scroll.offset();
                 let mut y = f32::from(offset.y);
@@ -698,9 +718,9 @@ impl RenderOnce for CommandPalette {
                 "input".into(),
             ))
             .appearance(false)
-            .h(ControlHeights::MD * panel_scale)
+            .h(ControlHeights::MD)
             .w_full()
-            .text_size(Typography::TEXT_SM * panel_scale)
+            .text_size(Typography::TEXT_SM)
             .role(Role::ComboBox)
             .aria_label(self.label.clone());
 
@@ -717,6 +737,8 @@ impl RenderOnce for CommandPalette {
         let home_listener = move |_: &MoveHome, window: &mut Window, cx: &mut App| {
             home_state.update(cx, |state, _| {
                 state.active_index = 0;
+                state.pointer_navigation = false;
+                state.pointer_item = None;
             });
             cx.stop_propagation();
             window.refresh();
@@ -724,6 +746,8 @@ impl RenderOnce for CommandPalette {
         let end_listener = move |_: &MoveEnd, window: &mut Window, cx: &mut App| {
             end_state.update(cx, |state, _| {
                 state.active_index = end_index;
+                state.pointer_navigation = false;
+                state.pointer_item = None;
             });
             cx.stop_propagation();
             window.refresh();
@@ -737,6 +761,15 @@ impl RenderOnce for CommandPalette {
                 return;
             }
             let len = key_items.len() as i64;
+            if matches!(
+                key,
+                "down" | "arrowdown" | "up" | "arrowup" | "home" | "end"
+            ) {
+                key_state.update(cx, |state, _| {
+                    state.pointer_navigation = false;
+                    state.pointer_item = None;
+                });
+            }
             match key {
                 "down" | "arrowdown" | "up" | "arrowup" | "home" | "end" | "enter" if len == 0 => {}
                 "down" | "arrowdown" if len > 0 => {
@@ -756,8 +789,16 @@ impl RenderOnce for CommandPalette {
                     state.active_index = len - 1;
                 }),
                 "enter" if len > 0 => {
-                    let index = key_state.read(cx).active_index.clamp(0, len - 1) as usize;
-                    if let Some(item) = key_items.get(index) {
+                    let state = key_state.read(cx);
+                    let target = if state.pointer_navigation {
+                        state
+                            .pointer_item
+                            .as_ref()
+                            .and_then(|id| key_items.iter().find(|item| &item.id == id))
+                    } else {
+                        key_items.get(state.active_index.clamp(0, len - 1) as usize)
+                    };
+                    if let Some(item) = target {
                         if let Some(handler) = &select {
                             handler(item, window, cx);
                         }
@@ -768,6 +809,8 @@ impl RenderOnce for CommandPalette {
                         key_state.update(cx, |state, _| {
                             state.last_query = "".into();
                             state.active_index = 0;
+                            state.pointer_navigation = false;
+                            state.pointer_item = None;
                         });
                     }
                 }
@@ -777,6 +820,8 @@ impl RenderOnce for CommandPalette {
                         key_state.update(cx, |state, _| {
                             state.last_query = "".into();
                             state.active_index = 0;
+                            state.pointer_navigation = false;
+                            state.pointer_item = None;
                         });
                     } else if let Some(handler) = &key_close {
                         handler(window, cx);
@@ -788,17 +833,22 @@ impl RenderOnce for CommandPalette {
             window.refresh();
         };
 
-        let highlight_y = active_id.as_ref().map(|id| positions[id]).unwrap_or(0.0);
+        // 离开时在最后的实际绘制位置淡出，不能一边消失一边滑回首行。
+        let highlight_target = active_id
+            .as_ref()
+            .map(|id| positions[id])
+            .unwrap_or(snapshot.highlight_top);
         let highlight_y = arc_spring_with_options(
             (self.id.clone(), "highlight-y"),
-            highlight_y,
+            highlight_target,
             SpringOptions::new(motion.spring.snappy)
-                .with_initial_value(highlight_y)
-                .with_travel(!reduced && snapshot.previous_active.is_some()),
+                .with_initial_value(highlight_target)
+                .with_travel(!reduced && active_id.is_some() && snapshot.previous_active.is_some()),
             window,
             cx,
         )
         .value;
+        internal.update(cx, |state, _| state.highlight_top = highlight_y);
         let highlight_opacity =
             ArcPresence::new((self.id.clone(), "highlight-opacity"), active_id.is_some())
                 .enter(CommandPaletteTokens::HIGHLIGHT_ENTER, motion.ease.enter)
@@ -930,10 +980,10 @@ impl RenderOnce for CommandPalette {
                     .child(
                         div()
                             .h(px(heading_h))
-                            .px(Spacing::S3 * panel_scale)
+                            .px(Spacing::S3)
                             .flex()
                             .items_center()
-                            .text_size(Typography::TEXT_XS * panel_scale)
+                            .text_size(Typography::TEXT_XS)
                             .text_color(colors.text_muted)
                             .font_medium()
                             .child(group.name.clone()),
@@ -946,7 +996,7 @@ impl RenderOnce for CommandPalette {
                             .left_0()
                             .right_0()
                             .h(px(row_h))
-                            .px(Spacing::S3 * panel_scale)
+                            .px(Spacing::S3)
                             .flex()
                             .items_center()
                             .child(command_row_content(
@@ -954,7 +1004,6 @@ impl RenderOnce for CommandPalette {
                                 &row.item,
                                 &row.ranges,
                                 narrow,
-                                panel_scale,
                                 cx,
                             )),
                     );
@@ -1022,7 +1071,7 @@ impl RenderOnce for CommandPalette {
                         .left_0()
                         .right_0()
                         .h(px(row_h))
-                        .px(Spacing::S3 * panel_scale)
+                        .px(Spacing::S3)
                         .flex()
                         .items_center()
                         .opacity(sample.progress)
@@ -1031,7 +1080,6 @@ impl RenderOnce for CommandPalette {
                             &row.item,
                             &row.ranges,
                             narrow,
-                            panel_scale,
                             cx,
                         ))
                         .into_any_element(),
@@ -1069,10 +1117,10 @@ impl RenderOnce for CommandPalette {
             let measured_group = group_name.clone();
             let heading = div()
                 .h(px(heading_h))
-                .px(Spacing::S3 * panel_scale)
+                .px(Spacing::S3)
                 .flex()
                 .items_center()
-                .text_size(Typography::TEXT_XS * panel_scale)
+                .text_size(Typography::TEXT_XS)
                 .text_color(colors.text_muted)
                 .font_medium()
                 .child(group_name.clone());
@@ -1080,9 +1128,12 @@ impl RenderOnce for CommandPalette {
             for entry in entries {
                 let row_index = flat_index;
                 flat_index += 1;
-                let active = interactive_results && row_index == active_index as usize;
+                let active = interactive_results && active_id.as_ref() == Some(&entry.id);
                 let item_id = entry.id.clone();
                 let pointer_state = internal.clone();
+                let leave_state = internal.clone();
+                let pointer_id = entry.id.clone();
+                let leave_id = entry.id.clone();
                 let item_for_click = entry.clone();
                 let click_select = click_select_handler.clone();
                 let click_state = internal.clone();
@@ -1140,7 +1191,7 @@ impl RenderOnce for CommandPalette {
                     .h(px(row_h))
                     .flex_shrink_0()
                     .top(px(row_y))
-                    .px(Spacing::S3 * panel_scale)
+                    .px(Spacing::S3)
                     .gap(Spacing::S2)
                     .rounded(Radii::CONTROL)
                     .flex()
@@ -1166,9 +1217,21 @@ impl RenderOnce for CommandPalette {
                         }
                         *pointer.borrow_mut() = Some(current);
                         pointer_state.update(cx, |state, _| {
-                            state.active_index = row_index as i64;
+                            state.pointer_navigation = true;
+                            state.pointer_item = Some(pointer_id.clone());
                         });
                         window.refresh();
+                    })
+                    .on_hover(move |hovered, window, cx| {
+                        if !*hovered {
+                            leave_state.update(cx, |state, _| {
+                                if state.pointer_item.as_ref() == Some(&leave_id) {
+                                    state.pointer_item = None;
+                                    *state.last_pointer.borrow_mut() = None;
+                                }
+                            });
+                            window.refresh();
+                        }
                     })
                     .on_mouse_down(gpui_kit::MouseButton::Left, |_, window, _| {
                         window.prevent_default()
@@ -1187,19 +1250,14 @@ impl RenderOnce for CommandPalette {
                         click_state.update(cx, |state, _| {
                             state.last_query = "".into();
                             state.active_index = 0;
+                            state.pointer_navigation = false;
+                            state.pointer_item = None;
                         });
                         window.refresh();
                     });
                 rows.push(
-                    row.child(command_row_content(
-                        &self.id,
-                        &entry,
-                        &ranges,
-                        narrow,
-                        panel_scale,
-                        cx,
-                    ))
-                    .into_any_element(),
+                    row.child(command_row_content(&self.id, &entry, &ranges, narrow, cx))
+                        .into_any_element(),
                 );
             }
             result_rows.push(
@@ -1264,7 +1322,7 @@ impl RenderOnce for CommandPalette {
                         }) * (1.0 - empty_presence.progress)
                     })
                     .opacity(empty_presence.progress * blur.opacity_multiplier)
-                    .h(CommandPaletteTokens::EMPTY_HEIGHT * panel_scale)
+                    .h(CommandPaletteTokens::EMPTY_HEIGHT)
                     .flex()
                     .flex_col()
                     .items_center()
@@ -1284,21 +1342,25 @@ impl RenderOnce for CommandPalette {
                             }
                         )
                     })
-                    .child(div().text_size(Typography::TEXT_XS * panel_scale).child(
-                        if query.is_empty() {
-                            "Add commands to this palette."
-                        } else {
-                            "Try a different word or clear the search."
-                        },
-                    ))
+                    .child(
+                        div()
+                            .text_size(Typography::TEXT_XS)
+                            .child(if query.is_empty() {
+                                "Add commands to this palette."
+                            } else {
+                                "Try a different word or clear the search."
+                            }),
+                    )
                     .into_any_element(),
             );
         }
 
         let target_height = if showing_results {
-            displayed_height.min(f32::from(CommandPaletteTokens::MAX_RESULTS) * panel_scale)
+            displayed_height.min(f32::from(
+                CommandPaletteTokens::MAX_RESULTS - CommandPaletteTokens::RESULTS_INSET * 2.0,
+            ))
         } else {
-            f32::from(CommandPaletteTokens::EMPTY_HEIGHT) * panel_scale
+            f32::from(CommandPaletteTokens::EMPTY_HEIGHT)
         };
         let list_height = arc_spring_with_options(
             (self.id.clone(), "results-height"),
@@ -1311,19 +1373,15 @@ impl RenderOnce for CommandPalette {
         )
         .value;
         let presence = ArcPresence::new((self.id.clone(), "presence"), true)
+            .animate_initial(self.animate_entry)
             .enter(motion.duration.fast, motion.ease.enter)
             .sample(window, cx);
         let panel_opacity = presence.progress;
-        let panel_y = arc_spring_with_options(
-            (self.id.clone(), "enter-y"),
-            0.0,
-            SpringOptions::new(motion.spring.smooth)
-                .with_initial_value(f32::from(CommandPaletteTokens::ENTER_Y))
-                .with_travel(!reduced),
-            window,
-            cx,
-        )
-        .value;
+        let panel_y = if reduced {
+            px(0.0)
+        } else {
+            CommandPaletteTokens::ENTER_Y * (1.0 - presence.progress)
+        };
         let clear_presence =
             ArcPresence::new((self.id.clone(), "clear-presence"), !raw_query.is_empty())
                 .animate_initial(false)
@@ -1349,7 +1407,7 @@ impl RenderOnce for CommandPalette {
         let width_ref = snapshot.width.clone();
         let width_probe = canvas(
             move |bounds, window, _| {
-                let measured = f32::from(bounds.size.width) / panel_scale;
+                let measured = f32::from(bounds.size.width);
                 let was_narrow =
                     *width_ref.borrow() < f32::from(CommandPaletteTokens::NARROW_WIDTH);
                 let is_narrow = measured < f32::from(CommandPaletteTokens::NARROW_WIDTH);
@@ -1399,6 +1457,8 @@ impl RenderOnce for CommandPalette {
                         clear_state.update(cx, |state, _| {
                             state.last_query = "".into();
                             state.active_index = 0;
+                            state.pointer_navigation = false;
+                            state.pointer_item = None;
                         });
                         window.refresh();
                     })
@@ -1406,12 +1466,6 @@ impl RenderOnce for CommandPalette {
             )
         };
 
-        // P0 统一盒模型降级：顶部居中缩放尺寸与字号，不引入第二套渲染器。
-        let panel_transform = Transform2D::IDENTITY
-            .scale(panel_scale)
-            .origin(TransformOrigin::TOP_CENTER);
-        let base = gpui_kit::bounds(point(px(0.0), px(0.0)), gpui_kit::size(px(1.0), px(1.0)));
-        let scaled = panel_transform.apply_bounds(base);
         // GPUI 的 overflow 裁剪是纯矩形（ContentMask 无圆角），子元素铺满白底会从面板
         // 圆角切口漏出，形成"方角"残影。上游 `.searchRow:focus-within` 走 surface_muted，
         // 这里改为：常态无背景（面板自身圆角白底即视觉底色），聚焦时顶部按面板圆角收口。
@@ -1425,20 +1479,19 @@ impl RenderOnce for CommandPalette {
                     .id(self.id.clone())
                     .test_support()
                     .relative()
-                    .w(gpui_kit::relative(f32::from(scaled.size.width)))
-                    .left(gpui_kit::relative(f32::from(scaled.origin.x)))
-                    .top(px(panel_y))
-                    .rounded(px(26.0))
+                    .w_full()
+                    .top(panel_y)
+                    .rounded(CommandPaletteTokens::PANEL_RADIUS)
                     .border_1()
                     .border_color(colors.border)
                     .bg(colors.surface)
                     .shadow(Shadows::floating(cx.arc_theme().mode))
                     .overflow_hidden()
-                    .text_size(Typography::TEXT_SM * panel_scale)
+                    .text_size(Typography::TEXT_SM)
                     .text_color(colors.foreground)
                     .flex()
                     .flex_col()
-                    .track_focus(&snapshot.focus_handle)
+                    .track_focus(&snapshot.keyboard_scope)
                     .capture_action(home_listener)
                     .capture_action(end_listener)
                     .capture_key_down(key_listener)
@@ -1451,20 +1504,20 @@ impl RenderOnce for CommandPalette {
                             .id(shell_id)
                             .test_support()
                             .relative()
-                            .h(ControlHeights::MD * panel_scale)
+                            .h(ControlHeights::MD)
                             .w_full()
                             .border_b_1()
                             .border_color(colors.border_subtle)
                             .when(search_focused, |row| {
-                                row.rounded_tl(px(26.0))
-                                    .rounded_tr(px(26.0))
+                                row.rounded_tl(CommandPaletteTokens::PANEL_RADIUS)
+                                    .rounded_tr(CommandPaletteTokens::PANEL_RADIUS)
                                     .bg(colors.surface_muted)
                             })
                             .flex()
                             .flex_row()
                             .items_center()
                             .gap(Spacing::S2)
-                            .px(Spacing::S3 * panel_scale)
+                            .px(Spacing::S3)
                             .child(
                                 Icon::new(IconName::Search)
                                     .text_size(CommandPaletteTokens::ICON)
@@ -1487,7 +1540,7 @@ impl RenderOnce for CommandPalette {
                                         .rounded(Radii::CONTROL)
                                         .cursor_pointer()
                                         .flex_shrink_0()
-                                        .text_size(Typography::TEXT_XS * panel_scale)
+                                        .text_size(Typography::TEXT_XS)
                                         .text_color(colors.text_muted)
                                         .on_click(move |_, window, cx| handler(window, cx))
                                         .child("Esc"),
@@ -1497,7 +1550,7 @@ impl RenderOnce for CommandPalette {
                                 d.child(
                                     div()
                                         .flex_shrink_0()
-                                        .text_size(Typography::TEXT_XS * panel_scale)
+                                        .text_size(Typography::TEXT_XS)
                                         .text_color(colors.text_muted)
                                         .child(if cfg!(target_os = "macos") {
                                             "⌘ K"
@@ -1509,48 +1562,65 @@ impl RenderOnce for CommandPalette {
                     )
                     .child(
                         div()
-                            .id(list_id)
+                            .id(ElementId::NamedChild(
+                                self.id.clone().into(),
+                                "results-frame".into(),
+                            ))
                             .test_support()
-                            .relative()
-                            .h(px(list_height))
-                            .flex_shrink_0()
-                            .track_scroll(&snapshot.scroll)
-                            .max_h(CommandPaletteTokens::MAX_RESULTS * panel_scale)
-                            .overflow_y_scroll()
-                            .role(Role::ListBox)
-                            .aria_label("Command results")
+                            .p(CommandPaletteTokens::RESULTS_INSET)
                             .child(
                                 div()
-                                    .on_prepaint(move |bounds, _, _| {
-                                        content_origin.set(f32::from(bounds.origin.y))
-                                    })
+                                    .id(list_id)
+                                    .test_support()
                                     .relative()
-                                    .h(px(if showing_results {
-                                        displayed_height
-                                    } else {
-                                        f32::from(CommandPaletteTokens::EMPTY_HEIGHT) * panel_scale
-                                    }))
-                                    .opacity(if showing_results {
-                                        content_presence.progress
-                                    } else {
-                                        1.0
-                                    })
-                                    .when(showing_results && highlight_opacity > 0.0, |d| {
-                                        d.child(
-                                            div()
-                                                .absolute()
-                                                .left_0()
-                                                .right_0()
-                                                .top(px(highlight_y))
-                                                .h(px(row_h))
-                                                .rounded(Radii::CONTROL)
-                                                .bg(colors.surface_muted)
-                                                .opacity(highlight_opacity),
-                                        )
-                                    })
-                                    .children(result_rows)
-                                    .children(exit_rows)
-                                    .children(exit_groups),
+                                    .h(px(list_height))
+                                    .flex_shrink_0()
+                                    .track_scroll(&snapshot.scroll)
+                                    .max_h(
+                                        CommandPaletteTokens::MAX_RESULTS
+                                            - CommandPaletteTokens::RESULTS_INSET * 2.0,
+                                    )
+                                    .overflow_y_scroll()
+                                    .role(Role::ListBox)
+                                    .aria_label("Command results")
+                                    .child(
+                                        div()
+                                            .on_prepaint(move |bounds, _, _| {
+                                                content_origin.set(f32::from(bounds.origin.y))
+                                            })
+                                            .relative()
+                                            .h(px(if showing_results {
+                                                displayed_height
+                                            } else {
+                                                f32::from(CommandPaletteTokens::EMPTY_HEIGHT)
+                                            }))
+                                            .opacity(if showing_results {
+                                                content_presence.progress
+                                            } else {
+                                                1.0
+                                            })
+                                            .when(showing_results && highlight_opacity > 0.0, |d| {
+                                                d.child(
+                                                    div()
+                                                        .id(ElementId::NamedChild(
+                                                            self.id.clone().into(),
+                                                            "highlight".into(),
+                                                        ))
+                                                        .test_support()
+                                                        .absolute()
+                                                        .left_0()
+                                                        .right_0()
+                                                        .top(px(highlight_y))
+                                                        .h(px(row_h))
+                                                        .rounded(Radii::CONTROL)
+                                                        .bg(colors.surface_muted)
+                                                        .opacity(highlight_opacity),
+                                                )
+                                            })
+                                            .children(result_rows)
+                                            .children(exit_rows)
+                                            .children(exit_groups),
+                                    ),
                             ),
                     )
                     .child(
@@ -1757,6 +1827,217 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn pointer_leave_clears_only_pointer_target_and_keyboard_restores_selection(
+        cx: &mut TestAppContext,
+    ) {
+        use gpui_kit::test::TestEventExt as _;
+        setup(cx, ThemeMode::Dark);
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let (_, cx) = cx.add_window_view(|_, _| PaletteHost {
+            selected: events.clone(),
+            closed: Rc::new(RefCell::new(0)),
+            commands: items(),
+            show: true,
+            width: 560.0,
+            auto_focus: false,
+        });
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            w.press("ctrl-k", cx);
+            w.press("down", cx);
+            assert_eq!(w.find(element("item-c")).selected(), Some(true));
+            let last = w.find(element("item-b")).bounds().center();
+            w.pointer_move(last, None, cx);
+            w.render_frame(cx);
+            assert_eq!(w.find(element("item-b")).selected(), Some(true));
+            let panel = w.find("palette-test").bounds();
+            w.pointer_move(point(panel.center().x, panel.bottom() + px(10.0)), None, cx);
+            w.render_frame(cx);
+            for id in ["a", "b", "c"] {
+                assert_eq!(
+                    w.find(element(&format!("item-{id}"))).selected(),
+                    Some(false)
+                );
+            }
+            assert!(w.try_find(element("highlight")).is_none());
+            w.press("enter", cx);
+            assert!(events.borrow().is_empty(), "不得执行已经不可见的鼠标目标");
+            w.press("down", cx);
+            assert_eq!(w.find(element("item-b")).selected(), Some(true));
+            // 键盘激活不随鼠标移出消失。
+            w.pointer_move(point(px(1.0), px(1.0)), None, cx);
+            w.render_frame(cx);
+            assert_eq!(w.find(element("item-b")).selected(), Some(true));
+            w.press("enter", cx);
+            assert_eq!(events.borrow().as_slice(), &["b"]);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn pointer_highlight_fades_in_place_and_reentry_reverses(cx: &mut TestAppContext) {
+        use gpui_kit::test::TestEventExt as _;
+        setup(cx, ThemeMode::Dark);
+        cx.update(|cx| arc_motion::set_reduced_motion(arc_motion::ReducedMotionChoice::Allow, cx));
+        let (_, cx) = cx.add_window_view(|_, _| PaletteHost {
+            selected: Rc::new(RefCell::new(Vec::new())),
+            closed: Rc::new(RefCell::new(0)),
+            commands: items(),
+            show: true,
+            width: 560.0,
+            auto_focus: false,
+        });
+        cx.update(|w, cx| w.render_frame(cx));
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(500));
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            let p = w.find(element("item-b")).bounds().center();
+            w.pointer_move(p, None, cx);
+            w.render_frame(cx);
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(500));
+        let before = cx.update(|w, cx| {
+            w.render_frame(cx);
+            let before = w.find(element("highlight")).bounds();
+            let p = w.find("palette-test").bounds();
+            w.pointer_move(point(p.center().x, p.bottom() + px(10.0)), None, cx);
+            w.render_frame(cx);
+            assert_eq!(w.find(element("highlight")).bounds(), before);
+            before
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(40));
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            assert_eq!(
+                w.find(element("highlight")).bounds(),
+                before,
+                "淡出中不得回滑"
+            );
+            let p = w.find(element("item-b")).bounds().center();
+            w.pointer_move(p, None, cx);
+            w.render_frame(cx);
+            assert_eq!(w.find(element("item-b")).selected(), Some(true));
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(120));
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            assert!(w.try_find(element("highlight")).is_some());
+            let p = w.find("palette-test").bounds();
+            w.pointer_move(point(p.center().x, p.bottom() + px(10.0)), None, cx);
+            w.render_frame(cx);
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(120));
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            assert!(w.try_find(element("highlight")).is_none());
+        });
+    }
+
+    #[gpui_kit::test]
+    fn results_clip_rectangle_stays_inside_panel_corners_even_when_scrolled(
+        cx: &mut TestAppContext,
+    ) {
+        use gpui_kit::{
+            InputEvent as _, ScrollDelta, ScrollEvent, TouchPhase, test::TestEventExt as _,
+        };
+        setup(cx, ThemeMode::Light);
+        let (view, cx) = cx.add_window_view(|_, _| PaletteHost {
+            selected: Rc::new(RefCell::new(Vec::new())),
+            closed: Rc::new(RefCell::new(0)),
+            commands: (0..30)
+                .map(|i| CommandItem::new(format!("r{i}"), format!("Row {i}")))
+                .collect(),
+            show: true,
+            width: 560.0,
+            auto_focus: false,
+        });
+        cx.update(|w, cx| {
+            for mode in [ThemeMode::Light, ThemeMode::Dark] {
+                install_arc_theme(mode, Accent::Violet, cx);
+                for width in [560.0, 360.0] {
+                    view.update(cx, |host, cx| {
+                        host.width = width;
+                        cx.notify();
+                    });
+                    w.render_frame(cx);
+                    let panel = w.find("palette-test").bounds();
+                    let list = w.find(element("results")).bounds();
+                    let radius = f32::from(CommandPaletteTokens::PANEL_RADIUS);
+                    let dx = f32::from(list.left() - panel.left());
+                    let dy = f32::from(panel.bottom() - list.bottom());
+                    assert!(
+                        (radius - dx).powi(2) + (radius - dy).powi(2) <= radius.powi(2),
+                        "矩形裁剪角须位于面板圆角内"
+                    );
+                    assert!(list.right() < panel.right());
+                    assert!(list.size.height <= CommandPaletteTokens::MAX_RESULTS);
+                    w.press("ctrl-k", cx);
+                    w.press("end", cx);
+                    w.simulate_next_frame(cx);
+                    w.render_frame(cx);
+                    let row = w.find(element("item-r29")).bounds();
+                    assert!(row.bottom() <= list.bottom());
+                    let hi = w.find(element("highlight")).bounds();
+                    assert!(hi.left() >= list.left() && hi.right() <= list.right());
+                    w.pointer_move(list.center(), None, cx);
+                    for delta in [60.0, 60.0, -30.0, -2000.0] {
+                        w.dispatch_event(
+                            ScrollEvent {
+                                position: list.center(),
+                                delta: ScrollDelta::Pixels(point(px(0.0), px(delta))),
+                                modifiers: Default::default(),
+                                touch_phase: TouchPhase::Moved,
+                                source: Default::default(),
+                            }
+                            .to_platform_input(),
+                            cx,
+                        );
+                        w.render_frame(cx);
+                        assert_eq!(w.find(element("results")).bounds(), list);
+                    }
+                }
+            }
+        });
+    }
+
+    #[gpui_kit::test]
+    fn keyboard_scope_does_not_reuse_the_search_input_focus(cx: &mut TestAppContext) {
+        setup(cx, ThemeMode::Light);
+        let (_, cx) = cx.add_window_view(|_, _| PaletteHost {
+            selected: Rc::new(RefCell::new(Vec::new())),
+            closed: Rc::new(RefCell::new(0)),
+            commands: items(),
+            show: true,
+            width: 560.0,
+            auto_focus: false,
+        });
+        cx.update(|w, cx| {
+            w.render_frame(cx);
+            w.press("ctrl-k", cx);
+            // 独立的父级 scope 仍必须接收输入框的捕获阶段键盘事件。
+            w.press("down", cx);
+            assert_eq!(w.find(element("item-c")).selected(), Some(true));
+            w.input("settings", cx);
+            w.press("enter", cx);
+            // 放在交互之后，避免额外构造的 state 的 Ctrl+K 订阅干扰真实面板。
+            let state = cx.new(|cx| CommandPaletteInternal::new("Search".into(), false, w, cx));
+            let state = state.read(cx);
+            assert_ne!(
+                state.keyboard_scope, state.focus_handle,
+                "父级事件作用域不能重复声明输入焦点"
+            );
+            assert_eq!(
+                state.query_input.read(cx).focus_handle(cx),
+                state.focus_handle
+            );
+        });
+    }
+
+    #[gpui_kit::test]
     fn filtered_rows_pop_out_without_stale_selection_and_expire(cx: &mut TestAppContext) {
         setup(cx, ThemeMode::Light);
         cx.update(|cx| arc_motion::set_reduced_motion(arc_motion::ReducedMotionChoice::Allow, cx));
@@ -1814,7 +2095,7 @@ mod tests {
         cx.executor()
             .advance_clock(std::time::Duration::from_millis(700));
         cx.update(|w, cx| w.render_frame(cx));
-        // 测试时钟跳跃不自动绘帧；先采样 scale 的终值，再让组布局弹簧收敛。
+        // 测试时钟跳跃不自动绘帧；显式推进帧以完成先前的 presence。
         cx.executor()
             .advance_clock(std::time::Duration::from_millis(700));
         let before = cx.update(|w, cx| {
@@ -1926,7 +2207,7 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn panel_scale_is_top_centered_and_settles(cx: &mut TestAppContext) {
+    fn entry_keeps_final_layout_size_without_trailing_growth(cx: &mut TestAppContext) {
         setup(cx, ThemeMode::Light);
         cx.update(|cx| arc_motion::set_reduced_motion(arc_motion::ReducedMotionChoice::Allow, cx));
         let (_, cx) = cx.add_window_view(|_, _| PaletteHost {
@@ -1949,11 +2230,7 @@ mod tests {
         cx.update(|w, cx| {
             w.render_frame(cx);
             let settled = w.find("palette-test").bounds();
-            assert!(
-                ((first.0.size.width / settled.size.width) - CommandPaletteTokens::ENTER_SCALE)
-                    .abs()
-                    < 0.001
-            );
+            assert_eq!(first.0.size, settled.size, "入场不得改变面板布局尺寸");
             assert!((f32::from(first.0.center().x - settled.center().x)).abs() < 0.1);
             assert!(
                 (f32::from(first.0.origin.y - settled.origin.y)
@@ -1961,12 +2238,12 @@ mod tests {
                 .abs()
                     < 0.1
             );
-            assert!(first.1.size.height < w.find(element("item-a")).bounds().size.height);
+            assert_eq!(first.1.size, w.find(element("item-a")).bounds().size);
         });
     }
 
     #[gpui_kit::test]
-    fn reduced_motion_skips_group_exits_and_panel_scale(cx: &mut TestAppContext) {
+    fn reduced_motion_skips_group_exits_and_entry_motion(cx: &mut TestAppContext) {
         setup(cx, ThemeMode::Dark);
         let (_, cx) = cx.add_window_view(|_, _| PaletteHost {
             selected: Rc::new(RefCell::new(Vec::new())),

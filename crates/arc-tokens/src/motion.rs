@@ -111,6 +111,41 @@ impl SpringSpec {
         }
     }
 
+    /// Motion 的 `duration`（非 visualDuration）+ bounce，单位秒。
+    /// 调用方须在指定时长结束时落到目标；该类弹簧从静止开始。
+    pub fn duration(duration_secs: f32, bounce: f32) -> Self {
+        let t = if duration_secs.is_finite() {
+            duration_secs.clamp(0.01, 10.0)
+        } else {
+            0.3
+        } as f64;
+        let bounce = if bounce.is_finite() {
+            bounce.clamp(-0.95, 0.95)
+        } else {
+            0.0
+        };
+        let z = bounce_to_damping_ratio(f64::from(bounce));
+        let mut w = 5.0 / t;
+        // Motion findSpring: 从零速度求包络达到0.001的频率，11次Newton迭代。
+        for _ in 1..ROOT_ITERATIONS {
+            let decay = (-w * z.min(1.0) * t).exp();
+            let (envelope, derivative) = if z < 1.0 {
+                let root = (1.0 - z * z).sqrt();
+                let env = 0.001 - z / root * decay;
+                (env, z * z * t * decay / root)
+            } else {
+                let decay = (-w * t).exp();
+                (-0.001 + decay * (w * t + 1.0), -w * t * t * decay)
+            };
+            w -= envelope / derivative;
+        }
+        w *= overdamped_freq_scale(z, w * t);
+        if !w.is_finite() || w <= 0.0 {
+            return Self::physics(100.0, 10.0);
+        }
+        Self::physics((w * w) as f32, (2.0 * z * w) as f32)
+    }
+
     /// Convert to explicit physics while keeping `is_time_defined = false` so callers
     /// can hand off gesture velocity (matching `elastic-slider`'s `physical(...)` helper).
     pub fn as_physical(self) -> Self {
@@ -373,6 +408,25 @@ impl Default for ArcMotionTokens {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn duration_springs_match_motion_envelope_not_visual_duration() {
+        for duration in [0.2, 0.3, 0.4, 1.0] {
+            let p = SpringSpec::duration(duration, 0.).resolve();
+            let w = f64::from(p.stiffness).sqrt();
+            let t = f64::from(duration);
+            assert!(((-w * t).exp() * (1. + w * t) - 0.001).abs() < 1e-7);
+            assert!((p.damping_ratio() - 1.).abs() < 1e-5);
+            for bounce in [0.2, 0.55, 0.8] {
+                let p = SpringSpec::duration(duration, bounce).resolve();
+                let z = 1. - f64::from(bounce);
+                let w = f64::from(p.stiffness).sqrt();
+                assert!((z / (1. - z * z).sqrt() * (-w * z * t).exp() - 0.001).abs() < 1e-7);
+            }
+        }
+        let p = SpringSpec::duration(f32::NAN, f32::NAN).resolve();
+        assert!(p.stiffness.is_finite() && p.damping.is_finite());
+    }
 
     #[test]
     fn visual_duration_zero_bounce_matches_motion_formula() {

@@ -162,87 +162,84 @@ impl Render for BarChartStory {
             (all_14, "Sep 8–21, 2026")
         };
 
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .flex_wrap()
-                    .gap(Spacing::S2)
-                    .child(
-                        Button::new("story-bar-7d")
-                            .label(if locale == Locale::ZhCn {
-                                "近 7 天"
+        let controls = div().flex().flex_wrap().gap(Spacing::S4).child(
+            div()
+                .flex()
+                .items_center()
+                .flex_wrap()
+                .gap(Spacing::S2)
+                .child(
+                    Button::new("story-bar-7d")
+                        .label(if locale == Locale::ZhCn {
+                            "近 7 天"
+                        } else {
+                            "7 days"
+                        })
+                        .variant(if self.range_days == 7 {
+                            ButtonVariant::Primary
+                        } else {
+                            ButtonVariant::Secondary
+                        })
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_7.update(cx, |this, cx| {
+                                this.range_days = 7;
+                                cx.notify();
+                            });
+                        }),
+                )
+                .child(
+                    Button::new("story-bar-14d")
+                        .label(if locale == Locale::ZhCn {
+                            "近 14 天"
+                        } else {
+                            "14 days"
+                        })
+                        .variant(if self.range_days == 14 {
+                            ButtonVariant::Primary
+                        } else {
+                            ButtonVariant::Secondary
+                        })
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_14.update(cx, |this, cx| {
+                                this.range_days = 14;
+                                cx.notify();
+                            });
+                        }),
+                )
+                .child(
+                    Button::new("story-bar-avg")
+                        .label(if self.show_average {
+                            if locale == Locale::ZhCn {
+                                "隐藏均值线"
                             } else {
-                                "7 days"
-                            })
-                            .variant(if self.range_days == 7 {
-                                ButtonVariant::Primary
-                            } else {
-                                ButtonVariant::Secondary
-                            })
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_7.update(cx, |this, cx| {
-                                    this.range_days = 7;
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        Button::new("story-bar-14d")
-                            .label(if locale == Locale::ZhCn {
-                                "近 14 天"
-                            } else {
-                                "14 days"
-                            })
-                            .variant(if self.range_days == 14 {
-                                ButtonVariant::Primary
-                            } else {
-                                ButtonVariant::Secondary
-                            })
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_14.update(cx, |this, cx| {
-                                    this.range_days = 14;
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        Button::new("story-bar-avg")
-                            .label(if self.show_average {
-                                if locale == Locale::ZhCn {
-                                    "隐藏均值线"
-                                } else {
-                                    "Hide average"
-                                }
-                            } else if locale == Locale::ZhCn {
-                                "显示均值线"
-                            } else {
-                                "Show average"
-                            })
-                            .variant(ButtonVariant::Ghost)
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_avg.update(cx, |this, cx| {
-                                    this.show_average = !this.show_average;
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .child(
-                BarChart::new("story-bar-chart-demo", "Active minutes", period, data)
-                    .unit("min")
-                    .show_average(self.show_average)
-                    .height(188.0),
-            );
+                                "Hide average"
+                            }
+                        } else if locale == Locale::ZhCn {
+                            "显示均值线"
+                        } else {
+                            "Show average"
+                        })
+                        .variant(ButtonVariant::Ghost)
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_avg.update(cx, |this, cx| {
+                                this.show_average = !this.show_average;
+                                cx.notify();
+                            });
+                        }),
+                ),
+        );
+        let preview = div().w_full().child(
+            BarChart::new("story-bar-chart-demo", "Active minutes", period, data)
+                .unit("min")
+                .show_average(self.show_average)
+                .height(188.0),
+        );
 
-        ComponentDocPage::new(&BAR_CHART_DOC, preview).into_any_element()
+        ComponentDocPage::new(&BAR_CHART_DOC, preview)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

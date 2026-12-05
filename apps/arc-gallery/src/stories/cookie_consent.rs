@@ -160,7 +160,11 @@ impl CookieConsentStory {
         }
     }
 
-    fn render_playground(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> gpui_kit::Div {
+    fn render_playground(
+        &mut self,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (gpui_kit::Div, gpui_kit::Div) {
         let theme = cx.arc_theme();
         let colors = theme.colors;
         let locale = cx.arc_locale();
@@ -256,102 +260,90 @@ impl CookieConsentStory {
                 });
             });
 
-        div()
+        let controls = div()
+            .w_full()
+            .p(Spacing::S4)
+            .rounded(Radii::PANEL)
+            .border_1()
+            .border_color(colors.border)
+            .bg(colors.surface_muted)
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap(Spacing::S3)
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(Spacing::S2)
+                    .child(
+                        Button::new("story-cc-pos-center")
+                            .label(locale.text("底部居中", "Bottom"))
+                            .size(ButtonSize::Sm)
+                            .variant(if self.position == CookieConsentPosition::Bottom {
+                                ButtonVariant::Primary
+                            } else {
+                                ButtonVariant::Secondary
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.position = CookieConsentPosition::Bottom;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("story-cc-pos-left")
+                            .label(locale.text("左下角", "Bottom-left"))
+                            .size(ButtonSize::Sm)
+                            .variant(if self.position == CookieConsentPosition::BottomLeft {
+                                ButtonVariant::Primary
+                            } else {
+                                ButtonVariant::Secondary
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.position = CookieConsentPosition::BottomLeft;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("story-cc-pos-right")
+                            .label(locale.text("右下角", "Bottom-right"))
+                            .size(ButtonSize::Sm)
+                            .variant(if self.position == CookieConsentPosition::BottomRight {
+                                ButtonVariant::Primary
+                            } else {
+                                ButtonVariant::Secondary
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.position = CookieConsentPosition::BottomRight;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("story-cc-reset")
+                            .label(locale.text("重置授权状态", "Reset Consent"))
+                            .size(ButtonSize::Sm)
+                            .variant(ButtonVariant::Ghost)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                clear_cookie_consent("story-cookie-consent-demo");
+                                this.saved_value = None;
+                                this.preferences_open = false;
+                                this.last_action = "Reset".into();
+                                this.epoch += 1;
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(div().flex().items_center().gap(Spacing::S2).child(
+                Badge::new("story-cc-action-badge", self.last_action.clone()).tone(BadgeTone::Info),
+            ));
+
+        let preview = div()
             .w_full()
             .flex()
             .flex_col()
             .gap(Spacing::S5)
-            .child(
-                div()
-                    .w_full()
-                    .p(Spacing::S4)
-                    .rounded(Radii::PANEL)
-                    .border_1()
-                    .border_color(colors.border)
-                    .bg(colors.surface_muted)
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .justify_between()
-                    .gap(Spacing::S3)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .items_center()
-                            .gap(Spacing::S2)
-                            .child(
-                                Button::new("story-cc-pos-center")
-                                    .label(locale.text("底部居中", "Bottom"))
-                                    .size(ButtonSize::Sm)
-                                    .variant(if self.position == CookieConsentPosition::Bottom {
-                                        ButtonVariant::Primary
-                                    } else {
-                                        ButtonVariant::Secondary
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.position = CookieConsentPosition::Bottom;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-cc-pos-left")
-                                    .label(locale.text("左下角", "Bottom-left"))
-                                    .size(ButtonSize::Sm)
-                                    .variant(
-                                        if self.position == CookieConsentPosition::BottomLeft {
-                                            ButtonVariant::Primary
-                                        } else {
-                                            ButtonVariant::Secondary
-                                        },
-                                    )
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.position = CookieConsentPosition::BottomLeft;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-cc-pos-right")
-                                    .label(locale.text("右下角", "Bottom-right"))
-                                    .size(ButtonSize::Sm)
-                                    .variant(
-                                        if self.position == CookieConsentPosition::BottomRight {
-                                            ButtonVariant::Primary
-                                        } else {
-                                            ButtonVariant::Secondary
-                                        },
-                                    )
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.position = CookieConsentPosition::BottomRight;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("story-cc-reset")
-                                    .label(locale.text("重置授权状态", "Reset Consent"))
-                                    .size(ButtonSize::Sm)
-                                    .variant(ButtonVariant::Ghost)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        clear_cookie_consent("story-cookie-consent-demo");
-                                        this.saved_value = None;
-                                        this.preferences_open = false;
-                                        this.last_action = "Reset".into();
-                                        this.epoch += 1;
-                                        cx.notify();
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(Spacing::S2)
-                            .child(
-                                Badge::new("story-cc-action-badge", self.last_action.clone())
-                                    .tone(BadgeTone::Info),
-                            ),
-                    ),
-            )
             .child(
                 div()
                     .w_full()
@@ -388,12 +380,15 @@ impl CookieConsentStory {
                     )
                     .child(consent_widget),
             )
+        ;
+
+        (controls, preview)
     }
 }
 
 impl Render for CookieConsentStory {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let playground = self.render_playground(window, cx);
-        ComponentDocPage::new(&COOKIE_CONSENT_DOC, playground)
+        let (controls, preview) = self.render_playground(window, cx);
+        ComponentDocPage::new(&COOKIE_CONSENT_DOC, preview).preview_controls(controls)
     }
 }

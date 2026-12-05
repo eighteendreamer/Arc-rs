@@ -1,10 +1,11 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
 //! Gallery story & 15-section `uiarc.dev`-style doc page for P3 `dropdown-menu`.
 
-use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Radii, Spacing, Typography};
+use arc_tokens::{ActiveArcLocale as _, ActiveArcTheme as _, Spacing, Typography};
 use arc_ui::{Button, ButtonSize, ButtonVariant, DropdownItem, DropdownMenu};
 use gpui_kit::{
-    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, assets::IconName,
+    div,
 };
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
@@ -145,15 +146,11 @@ impl Render for DropdownMenuStory {
         ];
         let current_label = trigger_labels[self.label_idx % trigger_labels.len()];
 
-        let preview = div()
+        let controls = div()
             .flex()
-            .flex_col()
-            .gap(Spacing::S5)
-            .p(Spacing::S5)
-            .rounded(Radii::PANEL)
-            .bg(colors.surface_raised)
-            .border_1()
-            .border_color(colors.border)
+            .flex_row()
+            .items_center()
+            .gap(Spacing::S2)
             .child(
                 div()
                     .flex()
@@ -181,40 +178,44 @@ impl Render for DropdownMenuStory {
                                         cx.notify();
                                     })),
                             ),
-                    )
-                    .child(
-                        DropdownMenu::new("story-dropdown-main", current_label).items([
-                            DropdownItem::new(locale.text("编辑详情", "Edit details")).on_select(
-                                cx.listener(|this, _, _, cx| {
-                                    this.last_action = "Edit details".into();
-                                    cx.notify();
-                                }),
-                            ),
-                            DropdownItem::new(locale.text("创建副本", "Duplicate")).on_select(
-                                cx.listener(|this, _, _, cx| {
-                                    this.last_action = "Duplicate".into();
-                                    cx.notify();
-                                }),
-                            ),
-                            DropdownItem::new(locale.text("复制链接", "Copy link")).on_select(
-                                cx.listener(|this, _, _, cx| {
-                                    this.last_action = "Copy link".into();
-                                    cx.notify();
-                                }),
-                            ),
-                            DropdownItem::new(
-                                locale.text("归档项目（禁用）", "Archive (disabled)"),
-                            )
-                            .disabled(true),
-                            DropdownItem::new(locale.text("删除项目", "Delete project"))
-                                .separator_before(true)
-                                .destructive(true)
-                                .on_select(cx.listener(|this, _, _, cx| {
-                                    this.last_action = "Delete project".into();
-                                    cx.notify();
-                                })),
-                        ]),
                     ),
+            );
+        let preview = div()
+            .flex()
+            .flex_col()
+            .gap(Spacing::S4)
+            .child(
+                DropdownMenu::new("story-dropdown-main", current_label).items([
+                    DropdownItem::new(locale.text("编辑详情", "Edit details"))
+                        .icon(IconName::Pencil)
+                        .on_select(cx.listener(|this, _, _, cx| {
+                            this.last_action = "Edit details".into();
+                            cx.notify();
+                        })),
+                    DropdownItem::new(locale.text("创建副本", "Duplicate"))
+                        .icon(IconName::Copy)
+                        .on_select(cx.listener(|this, _, _, cx| {
+                            this.last_action = "Duplicate".into();
+                            cx.notify();
+                        })),
+                    DropdownItem::new(locale.text("复制链接", "Copy link"))
+                        .icon(IconName::Link)
+                        .on_select(cx.listener(|this, _, _, cx| {
+                            this.last_action = "Copy link".into();
+                            cx.notify();
+                        })),
+                    DropdownItem::new(locale.text("归档项目（禁用）", "Archive (disabled)"))
+                        .icon(IconName::Archive)
+                        .disabled(true),
+                    DropdownItem::new(locale.text("删除项目", "Delete project"))
+                        .icon(IconName::Trash)
+                        .separator_before(true)
+                        .destructive(true)
+                        .on_select(cx.listener(|this, _, _, cx| {
+                            this.last_action = "Delete project".into();
+                            cx.notify();
+                        })),
+                ]),
             )
             .child(
                 div()
@@ -225,9 +226,8 @@ impl Render for DropdownMenuStory {
                         locale.text("最近触发", "Last selected"),
                         self.last_action
                     )),
-            )
-            .child(div().h(px(230.0)));
+            );
 
-        ComponentDocPage::new(&DROPDOWN_MENU_DOC, preview)
+        ComponentDocPage::new(&DROPDOWN_MENU_DOC, preview).preview_controls(controls)
     }
 }

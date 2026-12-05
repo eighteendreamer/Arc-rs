@@ -31,11 +31,16 @@ const DRAG_ORBIT_SPEED: f32 = 0.008;
 /// 俯仰夹取（±77°），避免越顶翻转。
 const PITCH_LIMIT: f32 = 1.35;
 
-/// 轨道相机 + 场景实例的共享状态：paint 闭包持锁渲染。
+type FrameKey = (u32, u32, Camera3d, u64);
+
+/// 轨道相机 + 场景实例的共享状态；设备和首帧在后台准备。
 struct ViewportState {
     viewport: Option<Viewport3d>,
     attempted: bool,
-    frames: arc_ui::render_cache::ImageFrameCache<(u32, u32, Camera3d, u64)>,
+    loading: bool,
+    gpu_generation: u64,
+    prepared_frame: Option<(FrameKey, Arc<RenderImage>)>,
+    frames: arc_ui::render_cache::ImageFrameCache<FrameKey>,
     scene_revision: u64,
     yaw: f32,
     pitch: f32,
@@ -47,6 +52,8 @@ struct ViewportState {
     names: Vec<String>,
     originals: Vec<SceneObject>,
     model_scene: bool,
+    /// 显式加载的本地预览模型名；不内嵌或分发第三方模型。
+    resource_name: Option<String>,
     resource_error: Option<String>,
     selected: Option<usize>,
     dirty: bool,
@@ -193,7 +200,9 @@ impl ViewportState {
         self.originals = objects.clone();
         self.objects = objects;
         self.model_scene = !self.model_scene;
+        self.resource_name = None;
         self.resource_error = None;
+        self.object_drag = None;
         self.selected = None;
         self.dirty = true;
         self.edit(Edit3d::FrameAll, aspect);
@@ -351,6 +360,9 @@ impl ViewportState {
         Self {
             viewport: None,
             attempted: false,
+            loading: false,
+            gpu_generation: 0,
+            prepared_frame: None,
             frames: Default::default(),
             scene_revision: 0,
             yaw: INITIAL_YAW,
@@ -363,6 +375,7 @@ impl ViewportState {
             names: (1..=4).map(|i| format!("Cube {i}")).collect(),
             originals: scene_objects(),
             model_scene: false,
+            resource_name: None,
             resource_error: None,
             selected: None,
             dirty: true,
@@ -370,21 +383,92 @@ impl ViewportState {
         }
     }
 
-    /// 首次真正需要显示三维内容时才创建 GPU 视口并上传场景。
-    fn ensure_viewport(&mut self) {
-        if self.attempted {
-            return;
+    /// 外部模型使用统一显示尺度，避免扫描模型的米制尺寸与编辑步长不匹配。
+    /// 仅做整体居中和等比缩放，不减面、不改法线和拓扑。
+    fn load_obj_source(&mut self, source: &str, name: String, aspect: f32) -> Result<(), String> {
+        let parts = parse_obj(source).map_err(|error| error.to_string())?;
+        let bounds = parts
+            .iter()
+            .filter_map(|part| part.mesh.local_bounds())
+            .reduce(|a, b| a.union(b))
+            .ok_or("模型没有有效包围盒")?;
+        let center = bounds.center();
+        let extent = (0..3)
+            .map(|axis| bounds.max[axis] - bounds.min[axis])
+            .fold(0.0, f32::max);
+        if !extent.is_finite() || extent <= 0.0 {
+            return Err("模型尺寸无效".into());
         }
-        self.attempted = true;
-        let Some(mut viewport) = Viewport3d::new(640, 480, &self.meshes[0], self.objects.len())
-        else {
-            return;
+        let scale = 2.5 / extent;
+        let mut names = Vec::new();
+        let meshes: Vec<_> = parts
+            .into_iter()
+            .map(|part| {
+                names.push(part.name);
+                let vertices = part
+                    .mesh
+                    .vertices
+                    .into_iter()
+                    .map(|mut vertex| {
+                        vertex.position = std::array::from_fn(|axis| {
+                            (vertex.position[axis] - center[axis]) * scale
+                        });
+                        vertex
+                    })
+                    .collect();
+                Mesh3d::indexed(vertices, part.mesh.indices)
+            })
+            .collect();
+        let objects = vec![
+            SceneObject {
+                position: [0.0; 3],
+                yaw: 0.0,
+                pitch: 0.0,
+                scale: [1.0; 3],
+                color: [0.72, 0.78, 0.88, 1.0],
+            };
+            meshes.len()
+        ];
+        let scene = Scene3d {
+            objects: objects
+                .iter()
+                .enumerate()
+                .map(|(index, object)| Object3d {
+                    name: names[index].clone(),
+                    mesh_index: index,
+                    instance: object.instance(),
+                })
+                .collect(),
+            meshes,
         };
-        if let Err(error) = viewport.set_scene(&self.scene(false)) {
-            self.resource_error = Some(error.to_string());
+        scene.validate()?;
+        if let Some(viewport) = &mut self.viewport {
+            viewport.set_scene(&scene)?;
         }
-        self.viewport = Some(viewport);
+        self.mesh_indices = (0..scene.meshes.len()).collect();
+        self.meshes = scene.meshes;
+        self.names = names;
+        self.originals = objects.clone();
+        self.objects = objects;
+        self.model_scene = true;
+        self.resource_name = Some(name);
+        self.resource_error = None;
+        self.selected = None;
+        self.object_drag = None;
+        self.yaw = 0.0;
+        self.pitch = 0.15;
         self.dirty = true;
+        self.edit(Edit3d::FrameAll, aspect);
+        Ok(())
+    }
+
+    /// 离页使后台结果失效，重新进入时可发起新一轮准备。
+    fn invalidate_gpu(&mut self) {
+        self.gpu_generation = self.gpu_generation.wrapping_add(1);
+        self.viewport = None;
+        self.prepared_frame = None;
+        self.loading = false;
+        self.attempted = false;
     }
 }
 
@@ -447,14 +531,41 @@ impl Viewport3dStory {
         self.panel.update(cx, |panel, _| {
             let mut state = panel.state.lock().unwrap();
             let _ = state.frames.clear(window);
-            state.viewport = None;
-            state.attempted = false;
+            state.invalidate_gpu();
         });
     }
 
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self {
-            panel: cx.new(|_| Viewport3dPanel::new("viewport3d-panel")),
+            panel: cx.new(|_| {
+                let panel = Viewport3dPanel::new("viewport3d-panel");
+                // 仅显式指定路径时加载；默认启动行为不变，不把模型编译进应用。
+                if let Some(path) = std::env::var_os("ARC_GALLERY_OBJ_PATH") {
+                    let path = std::path::PathBuf::from(path);
+                    let result = (|| -> Result<(), String> {
+                        if std::fs::metadata(&path).map_err(|e| e.to_string())?.len()
+                            > 16 * 1024 * 1024
+                        {
+                            return Err("OBJ 输入超过 16MiB".into());
+                        }
+                        let source = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+                        let name = path
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .into_owned();
+                        panel
+                            .state
+                            .lock()
+                            .unwrap()
+                            .load_obj_source(&source, name, 1.5)
+                    })();
+                    if let Err(error) = result {
+                        panel.state.lock().unwrap().resource_error = Some(error);
+                    }
+                }
+                panel
+            }),
             #[cfg(debug_assertions)]
             smoke_started: false,
         }
@@ -528,13 +639,86 @@ impl Viewport3dPanel {
         }
     }
 
-    /// 面板是否成功拿到 GPU 渲染器；首次调用时才真正创建（按需初始化）。
+    /// 只查询状态，绝不能在 render 或测试查询中同步创建设备。
     pub fn gpu_available(&self) -> bool {
-        let Ok(mut state) = self.state.lock() else {
-            return false;
+        self.state
+            .lock()
+            .is_ok_and(|state| state.viewport.is_some())
+    }
+
+    fn prepare_gpu(
+        &mut self,
+        width: u32,
+        height: u32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (generation, scene, camera, revision) = {
+            let mut state = self.state.lock().unwrap();
+            if state.attempted {
+                return;
+            }
+            state.attempted = true;
+            state.loading = true;
+            (
+                state.gpu_generation,
+                state.scene(true),
+                state.camera(),
+                state.scene_revision.wrapping_add(u64::from(state.dirty)),
+            )
         };
-        state.ensure_viewport();
-        state.viewport.is_some()
+        let weak = cx.entity().downgrade();
+        window.spawn(cx, async move |cx| {
+            let result = cx.background_executor().spawn(async move {
+                let start = Instant::now();
+                let mut viewport = Viewport3d::new(width, height, &scene.meshes[0], scene.objects.len())
+                    .ok_or_else(|| "本机无可用 GPU adapter / device".to_string())?;
+                let device_ms = start.elapsed().as_secs_f64() * 1000.0;
+                viewport.set_scene(&scene)?;
+                let frame = viewport.render_bgra_frame(camera, DirectionalLight::default(), None);
+                if std::env::var_os("ARC_GALLERY_3D_DEBUG").is_some() {
+                    eprintln!("viewport3d background device_ms={device_ms:.2} first_frame_total_ms={:.2}", start.elapsed().as_secs_f64() * 1000.0);
+                }
+                Ok::<_, String>((viewport, Arc::new(RenderImage::new(vec![frame]))))
+            }).await;
+            let _ = cx.update(|window, cx| {
+                let Some(panel) = weak.upgrade() else { return; };
+                panel.update(cx, |panel, cx| {
+                    panel.apply_gpu_result(
+                        generation,
+                        result,
+                        (width, height, camera, revision),
+                        window,
+                        cx,
+                    );
+                });
+            });
+        }).detach();
+    }
+
+    /// 后台准备结果的唯一写入口：generation 不匹配就丢弃，保证离页后旧任务不会污染新页面。
+    fn apply_gpu_result(
+        &mut self,
+        generation: u64,
+        result: Result<(Viewport3d, Arc<RenderImage>), String>,
+        key: FrameKey,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut state = self.state.lock().unwrap();
+        if state.gpu_generation != generation {
+            return;
+        }
+        state.loading = false;
+        match result {
+            Ok((viewport, frame)) => {
+                state.viewport = Some(viewport);
+                state.prepared_frame = Some((key, frame));
+            }
+            Err(error) => state.resource_error = Some(error),
+        }
+        cx.notify();
+        window.refresh();
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, _window: &mut Window, cx: &mut Context<Self>) {
@@ -688,47 +872,52 @@ impl Viewport3dPanel {
 
 impl Render for Viewport3dPanel {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if !self.gpu_available() {
-            let muted = cx.arc_theme().colors.text_muted;
-            return div()
-                .flex()
-                .items_center()
-                .justify_center()
-                .size_full()
-                .text_color(muted)
-                .child(cx.arc_locale().text(
-                    "本机无可用 GPU adapter，3D 视口不可用",
-                    "No GPU adapter available; the 3D viewport is disabled",
-                ))
-                .into_any();
-        }
-
+        let ready = self.gpu_available();
+        let preparing = {
+            let state = self.state.lock().unwrap();
+            !state.attempted || state.loading
+        };
+        let weak = cx.entity().downgrade();
         let state = self.state.clone();
         let frame_us = self.last_frame_us.clone();
         let bounds_cell = self.bounds_cell.clone();
         let id = ElementId::Name(self.id.clone());
 
-        let paint = move |bounds: Bounds<Pixels>, _: (), window: &mut Window, _: &mut App| {
+        let paint = move |bounds: Bounds<Pixels>, _: (), window: &mut Window, cx: &mut App| {
             if let Ok(mut b) = bounds_cell.lock() {
                 *b = Some(bounds);
+            }
+            let w = f32::from(bounds.size.width).max(1.0) as u32;
+            let h = f32::from(bounds.size.height).max(1.0) as u32;
+            if let Some(panel) = weak.upgrade() {
+                panel.update(cx, |panel, cx| panel.prepare_gpu(w, h, window, cx));
             }
             let Ok(mut st) = state.lock() else {
                 return;
             };
+            if st.viewport.is_none() {
+                return;
+            }
             let camera = st.camera();
             let objects = st.dirty.then(|| st.scene_objects(true));
             if st.dirty {
                 st.scene_revision = st.scene_revision.wrapping_add(1);
             }
             st.dirty = false;
-            let w = (f32::from(bounds.size.width).max(1.0)) as u32;
-            let h = (f32::from(bounds.size.height).max(1.0)) as u32;
             let key = (w, h, camera, st.scene_revision);
+            let prepared = st
+                .prepared_frame
+                .take()
+                .filter(|(previous, _)| *previous == key)
+                .map(|(_, frame)| frame);
             let ViewportState {
                 viewport, frames, ..
             } = &mut *st;
             let Some(vp) = viewport.as_mut() else { return };
             let painted = frames.paint(key, bounds, window, || {
+                if let Some(frame) = prepared {
+                    return frame;
+                }
                 vp.resize(w, h);
                 let t0 = Instant::now();
                 if let Some(objects) = objects {
@@ -781,7 +970,7 @@ impl Render for Viewport3dPanel {
             format!(
                 "{} · {} {} · {} {} · {} {}{}",
                 if model_scene {
-                    "demo-model.obj"
+                    state.resource_name.as_deref().unwrap_or("demo-model.obj")
                 } else {
                     locale.text("内建立方体", "Built-in cubes")
                 },
@@ -792,7 +981,7 @@ impl Render for Viewport3dPanel {
                 state
                     .meshes
                     .iter()
-                    .map(|m| m.vertices.len() / 3)
+                    .map(Mesh3d::triangle_count)
                     .sum::<usize>(),
                 locale.text("三角形", "triangles"),
                 if model_scene {
@@ -850,7 +1039,9 @@ impl Render for Viewport3dPanel {
                             .label(locale.text(zh, en))
                             .size(ButtonSize::Sm)
                             .variant(ButtonVariant::Secondary)
-                            .disabled(selected.is_none() && !matches!(edit, Edit3d::FrameAll))
+                            .disabled(
+                                !ready || (selected.is_none() && !matches!(edit, Edit3d::FrameAll)),
+                            )
                             .on_click(cx.listener(move |this, _, _, cx| this.edit(edit, cx))),
                     ),
             );
@@ -874,7 +1065,27 @@ impl Render for Viewport3dPanel {
                     .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
                     .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
                     // canvas 本身必须撑满，避免 auto 高度塌缩。
-                    .child(canvas(|_, _, _| (), paint).size_full()),
+                    .child(canvas(|_, _, _| (), paint).size_full())
+                    .when(!ready, |el| {
+                        el.child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_size(Typography::TEXT_XS)
+                                .text_color(colors.text_muted)
+                                .child(if preparing {
+                                    locale.text("正在准备三维视口…", "Preparing 3D viewport…")
+                                } else {
+                                    locale.text(
+                                        "三维视口初始化失败",
+                                        "3D viewport initialization failed",
+                                    )
+                                }),
+                        )
+                    }),
             )
             .child(
                 div()
@@ -1236,6 +1447,94 @@ fn start_native_smoke(
 mod tests {
     use super::*;
 
+    /// 后台 GPU 准备完成后再绘制一帧；不同测试对 VisualTestContext 的命名不一致，用宏内联。
+    macro_rules! wait_for_gpu {
+        ($cx:expr) => {{
+            $cx.run_until_parked();
+            $cx.update(|window, cx| window.render_frame(cx));
+        }};
+    }
+
+    /// 入场只发起后台准备；快速离页后，旧 generation 的结果不得写回。
+    #[gpui_kit::test]
+    fn viewport_entry_defers_gpu_work_and_discards_stale_result(cx: &mut gpui_kit::TestAppContext) {
+        use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
+        use gpui_kit::test::TestWindowExt as _;
+
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            set_locale(Locale::ZhCn, cx);
+            install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
+        });
+        let (story, vcx) = cx.add_window_view(|_, cx| Viewport3dStory::new(cx));
+        let panel = story.read_with(vcx, |s, _| s.panel.clone());
+
+        vcx.update(|window, cx| window.render_frame(cx));
+        assert!(
+            panel.read_with(vcx, |p, _| p.state.lock().unwrap().attempted),
+            "首帧必须发起后台准备"
+        );
+
+        // 离页使 generation 递增；随后用旧 generation 直接调用结果写入口，
+        // 不依赖后台线程时序即可验证过期结果被丢弃。
+        vcx.update(|window, cx| story.update(cx, |s, cx| s.release_gpu(window, cx)));
+        let (stale_generation, generation) = panel.read_with(vcx, |p, _| {
+            let state = p.state.lock().unwrap();
+            assert!(!state.attempted && !state.loading && state.viewport.is_none());
+            (state.gpu_generation.wrapping_sub(1), state.gpu_generation)
+        });
+
+        vcx.update(|window, cx| {
+            let camera = panel.read_with(cx, |p, _| p.state.lock().unwrap().camera());
+            panel.update(cx, |p, cx| {
+                p.apply_gpu_result(
+                    stale_generation,
+                    Err("过期任务的错误".into()),
+                    (640, 480, camera, 1),
+                    window,
+                    cx,
+                );
+            });
+        });
+        panel.read_with(vcx, |p, _| {
+            let state = p.state.lock().unwrap();
+            assert!(state.resource_error.is_none(), "过期错误不得写回新配置");
+            assert!(state.viewport.is_none(), "过期 GPU 结果不得写回新配置");
+            assert!(!state.loading, "过期任务不得改变新的加载状态");
+            assert_eq!(state.gpu_generation, generation);
+        });
+    }
+
+    #[test]
+    fn external_obj_preview_normalizes_frames_and_preserves_scene_on_error() {
+        let mut state = ViewportState::new();
+        state
+            .load_obj_source(
+                "v 10 20 30\nv 10.1 20 30\nv 10 20.1 30\nf 1 2 3",
+                "external.obj".into(),
+                1.5,
+            )
+            .unwrap();
+        assert!(state.model_scene);
+        assert_eq!(state.resource_name.as_deref(), Some("external.obj"));
+        assert_eq!(state.meshes[0].triangle_count(), 1);
+        let bounds = state.scene(false).bounds(None).unwrap();
+        assert!(bounds.center().iter().all(|value| value.abs() < 1e-4));
+        assert!((bounds.max[0] - bounds.min[0] - 2.5).abs() < 1e-3);
+        assert!(state.distance > 1.0);
+        assert!(
+            state
+                .load_obj_source("broken", "bad.obj".into(), 1.5)
+                .is_err()
+        );
+        assert_eq!(state.resource_name.as_deref(), Some("external.obj"));
+        assert_eq!(state.meshes[0].triangle_count(), 1);
+        state.switch_scene(1.5);
+        assert!(!state.model_scene);
+        assert!(state.resource_name.is_none());
+        assert_eq!(state.objects.len(), 4);
+    }
+
     #[gpui_kit::test]
     fn viewport_canvas_fills_panel_instead_of_collapsing(cx: &mut gpui_kit::TestAppContext) {
         use arc_tokens::{Accent, Locale, ThemeMode, install_arc_theme, set_locale};
@@ -1247,8 +1546,9 @@ mod tests {
             install_arc_theme(ThemeMode::Light, Accent::Neutral, cx);
         });
         let (story, cx) = cx.add_window_view(|_, cx| Viewport3dStory::new(cx));
-        cx.update(|window, cx| {
-            window.render_frame(cx);
+        cx.update(|window, cx| window.render_frame(cx));
+        wait_for_gpu!(cx);
+        cx.update(|_, cx| {
             let panel = story.read(cx).panel.read(cx);
             if !panel.gpu_available() {
                 eprintln!("跳过画布绘制验收：无可用 GPU 适配器");
@@ -1273,6 +1573,7 @@ mod tests {
         let (story, vcx) = cx.add_window_view(|_, cx| Viewport3dStory::new(cx));
         let panel = story.read_with(vcx, |s, _| s.panel.clone());
         vcx.update(|window, cx| window.render_frame(cx));
+        wait_for_gpu!(vcx);
         if !panel.read_with(vcx, |p, _| p.gpu_available()) {
             return;
         }
@@ -1396,6 +1697,7 @@ mod tests {
         let (story, vcx) = cx.add_window_view(|_, cx| Viewport3dStory::new(cx));
         let panel = story.read_with(vcx, |s, _| s.panel.clone());
         vcx.update(|window, cx| window.render_frame(cx));
+        wait_for_gpu!(vcx);
         if !panel.read_with(vcx, |p, _| p.gpu_available()) {
             return;
         }
@@ -1438,6 +1740,7 @@ mod tests {
         let (story, vcx) = cx.add_window_view(|_, cx| Viewport3dStory::new(cx));
         let panel = story.read_with(vcx, |s, _| s.panel.clone());
         vcx.update(|window, cx| window.render_frame(cx));
+        wait_for_gpu!(vcx);
         if !panel.read_with(vcx, |p, _| p.gpu_available()) {
             return;
         }
@@ -1511,6 +1814,8 @@ mod tests {
         });
         let (story, vcx) = cx.add_window_view(|_, cx| Viewport3dStory::new(cx));
         let panel = story.read_with(vcx, |s, _| s.panel.clone());
+        vcx.update(|window, cx| window.render_frame(cx));
+        wait_for_gpu!(vcx);
         for width in [960.0, 420.0, 280.0] {
             vcx.simulate_resize(size(px(width), px(800.0)));
             for mode in [ThemeMode::Light, ThemeMode::Dark, ThemeMode::Light] {
@@ -1570,6 +1875,7 @@ mod tests {
         let (story, vcx) = cx.add_window_view(|_, cx| Viewport3dStory::new(cx));
         let panel = story.read_with(vcx, |s, _| s.panel.clone());
         vcx.update(|window, cx| window.render_frame(cx));
+        wait_for_gpu!(vcx);
         if !panel.read_with(vcx, |p, _| p.gpu_available()) {
             return;
         }
@@ -1596,6 +1902,7 @@ mod tests {
             assert!((state.objects[0].position[0] - 0.2).abs() < 1e-5);
         });
         vcx.update(|window, cx| window.render_frame(cx));
+        wait_for_gpu!(vcx);
         panel.read_with(vcx, |p, _| {
             let state = p.state.lock().unwrap();
             assert!(state.viewport.is_some());

@@ -523,9 +523,14 @@ impl RenderOnce for MultiSelect {
             let slot_w = if reduced {
                 if is_vis { natural_w } else { 0.0 }
             } else {
-                arc_spring(
+                arc_motion::arc_measured_spring(
                     (self.id.clone(), format!("slot-w-{val}")),
-                    if is_vis { natural_w } else { 0.0 },
+                    if is_vis {
+                        snap.measured_slot_widths.borrow().get(val).copied()
+                    } else {
+                        Some(0.0)
+                    },
+                    natural_w,
                     motion.spring.smooth,
                     window,
                     cx,
@@ -568,7 +573,7 @@ impl RenderOnce for MultiSelect {
                         if w > MULTI_SELECT_CHIP_GAP_PX {
                             let prev = measured_map.borrow().get(&key_for_probe).copied();
                             measured_map.borrow_mut().insert(key_for_probe.clone(), w);
-                            if prev.is_some_and(|p| (p - w).abs() > 0.5) {
+                            if prev.is_none_or(|p| (p - w).abs() > 0.5) {
                                 window.request_animation_frame();
                             }
                         }

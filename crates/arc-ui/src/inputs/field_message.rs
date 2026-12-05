@@ -1,13 +1,14 @@
 //! Ported from Arc (MIT) © 2026 Elia Kuratli
 //! Shared animated helper & error message row for `input`, `textarea`, and `password-field`.
 //!
-//! - Height opens/closes smoothly from a true `0px` on `motion.spring.smooth` (the top spacing
+//! - Initial measured copy settles without entry animation; later height opens/closes smoothly
+//!   from a true `0px` on `motion.spring.smooth` (the top spacing
 //!   lives inside the clipped slot, matching Arc's `.messageSlot`).
 //! - Copy enters with `BlurFallback` (`motion.blur.soft`) + subtle upward settle (`4px -> 0`).
 
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use arc_motion::{BlurFallback, arc_spring, arc_transition, is_reduced_motion};
+use arc_motion::{BlurFallback, arc_transition, is_reduced_motion};
 use arc_tokens::{ActiveArcTheme as _, Spacing, Typography};
 use gpui_kit::{
     AnyElement, App, ElementId, IntoElement, ParentElement, SharedString, Styled, Window, canvas,
@@ -17,7 +18,7 @@ use gpui_kit::{
 #[derive(Clone)]
 struct FieldMessageState {
     last_text: SharedString,
-    measured_height: Rc<RefCell<f32>>,
+    measured_height: Rc<RefCell<Option<f32>>>,
 }
 
 /// Renders an animated field helper or error row that springs open from `0px` height.
@@ -36,7 +37,7 @@ pub(crate) fn render_field_message(
     let state_id = ElementId::NamedChild(id.clone().into(), "__arc-field-msg".into());
     let state = window.use_keyed_state(state_id, cx, |_, _| FieldMessageState {
         last_text: text.clone().unwrap_or_default(),
-        measured_height: Rc::new(RefCell::new(26.0)),
+        measured_height: Rc::new(RefCell::new(None)),
     });
 
     if let Some(ref current) = text
@@ -47,20 +48,16 @@ pub(crate) fn render_field_message(
 
     let snap = state.read(cx).clone();
     let visible = text.as_ref().is_some_and(|t| !t.is_empty());
-    let measured = (*snap.measured_height.borrow()).max(24.0);
-    let target_h = if visible { measured } else { 0.0 };
-
-    let anim_h = if reduced {
-        target_h
-    } else {
-        arc_spring(
-            (id.clone(), "msg-h"),
-            target_h,
-            motion.spring.smooth,
-            window,
-            cx,
-        )
-    };
+    let measured = snap.measured_height.borrow().map(|h| h.max(24.0));
+    let target_h = if visible { measured } else { Some(0.0) };
+    let anim_h = arc_motion::arc_measured_spring(
+        (id.clone(), "msg-h"),
+        target_h,
+        26.0,
+        motion.spring.smooth,
+        window,
+        cx,
+    );
     let progress = arc_transition(
         (id.clone(), "msg-p"),
         if visible { 1.0 } else { 0.0 },
@@ -103,8 +100,8 @@ pub(crate) fn render_field_message(
             let h = f32::from(rect.size.height);
             if h > 1.0 {
                 let prev = *measure_ref.borrow();
-                *measure_ref.borrow_mut() = h;
-                if (h - prev).abs() > 0.5 {
+                *measure_ref.borrow_mut() = Some(h);
+                if prev.is_none_or(|prev| (h - prev).abs() > 0.5) {
                     window.request_animation_frame();
                 }
             }

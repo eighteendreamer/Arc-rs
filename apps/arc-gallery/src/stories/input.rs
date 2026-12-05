@@ -210,23 +210,23 @@ impl Render for InputStory {
                             &self.disabled_field,
                         )
                         .disabled(true),
-                    )
-                    .child(
-                        Button::new("story-input-toggle-error")
-                            .label(if self.show_error {
-                                locale.text("清除校验错误", "Clear validation error")
-                            } else {
-                                locale.text("模拟校验错误", "Simulate validation error")
-                            })
-                            .variant(ButtonVariant::Secondary)
-                            .size(ButtonSize::Sm)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.show_error = !this.show_error;
-                                cx.notify();
-                            })),
                     ),
             );
+        let controls = div().child(
+            Button::new("story-input-toggle-error")
+                .label(if self.show_error {
+                    locale.text("清除校验错误", "Clear validation error")
+                } else {
+                    locale.text("模拟校验错误", "Simulate validation error")
+                })
+                .variant(ButtonVariant::Secondary)
+                .size(ButtonSize::Sm)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.show_error = !this.show_error;
+                    cx.notify();
+                })),
+        );
 
-        ComponentDocPage::new(&INPUT_DOC, preview)
+        ComponentDocPage::new(&INPUT_DOC, preview).preview_controls(controls)
     }
 }

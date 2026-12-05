@@ -122,6 +122,7 @@ pub struct Button {
     id: ElementId,
     variant: ButtonVariant,
     size: ButtonSize,
+    square_size: Option<Pixels>,
     label: Option<SharedString>,
     icon_start: Option<IconName>,
     icon_end: Option<IconName>,
@@ -144,6 +145,7 @@ impl Button {
             id: id.into(),
             variant: ButtonVariant::Primary,
             size: ButtonSize::Md,
+            square_size: None,
             label: None,
             icon_start: None,
             icon_end: None,
@@ -168,6 +170,12 @@ impl Button {
 
     pub fn size(mut self, size: ButtonSize) -> Self {
         self.size = size;
+        self
+    }
+
+    /// 固定正方形图标按钮，复用相同的按压、焦点和键盘行为。
+    pub fn square(mut self, size: Pixels) -> Self {
+        self.square_size = Some(size);
         self
     }
 
@@ -721,6 +729,9 @@ impl RenderOnce for Button {
             .min_h(self.size.min_height())
             .when(is_icon_only, |this| this.min_w(self.size.min_height()))
             .px(pad_x)
+            .when_some(self.square_size, |this, side| {
+                this.w(side).h(side).min_w(side).min_h(side).px_0()
+            })
             .rounded(Radii::CONTROL)
             .text_size(Typography::TEXT_SM)
             .text_color(fg)

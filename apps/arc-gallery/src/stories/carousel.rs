@@ -239,52 +239,48 @@ impl Render for CarouselStory {
             });
         }
 
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(Spacing::S4)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .flex_wrap()
-                    .gap(Spacing::S2)
-                    .child(
-                        Badge::new(
-                            "story-carousel-active-badge",
-                            format!(
-                                "{}: {} / 4",
-                                if locale == Locale::ZhCn {
-                                    "当前幻灯片"
-                                } else {
-                                    "Active slide"
-                                },
-                                idx + 1
-                            ),
-                        )
-                        .tone(BadgeTone::Info),
-                    )
-                    .child(
-                        Button::new("story-carousel-reset")
-                            .label(if locale == Locale::ZhCn {
-                                "回到第 1 页"
+        let controls = div().w_full().child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .flex_wrap()
+                .gap(Spacing::S2)
+                .child(
+                    Badge::new(
+                        "story-carousel-active-badge",
+                        format!(
+                            "{}: {} / 4",
+                            if locale == Locale::ZhCn {
+                                "当前幻灯片"
                             } else {
-                                "Reset to slide 1"
-                            })
-                            .variant(ButtonVariant::Secondary)
-                            .size(ButtonSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                e_reset.update(cx, |this, cx| {
-                                    this.active_index = 0;
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .child(carousel);
+                                "Active slide"
+                            },
+                            idx + 1
+                        ),
+                    )
+                    .tone(BadgeTone::Info),
+                )
+                .child(
+                    Button::new("story-carousel-reset")
+                        .label(if locale == Locale::ZhCn {
+                            "回到第 1 页"
+                        } else {
+                            "Reset to slide 1"
+                        })
+                        .variant(ButtonVariant::Secondary)
+                        .size(ButtonSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            e_reset.update(cx, |this, cx| {
+                                this.active_index = 0;
+                                cx.notify();
+                            });
+                        }),
+                ),
+        );
 
-        ComponentDocPage::new(&CAROUSEL_DOC, preview).into_any_element()
+        ComponentDocPage::new(&CAROUSEL_DOC, carousel)
+            .preview_controls(controls)
+            .into_any_element()
     }
 }

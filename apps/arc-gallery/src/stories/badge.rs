@@ -155,27 +155,13 @@ impl Render for BadgeStory {
                             .child(locale.text("动态状态变形（点击切换）", "Live status morph")),
                     )
                     .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(Spacing::S3)
-                            .child(
-                                Badge::new("story-badge-live", dyn_label)
-                                    .tone(dyn_tone)
-                                    .icon(dyn_icon)
-                                    .outline(true)
-                                    .pill(true),
-                            )
-                            .child(
-                                Button::new("story-badge-cycle")
-                                    .label(locale.text("切换状态", "Cycle status"))
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.step += 1;
-                                        cx.notify();
-                                    })),
-                            ),
+                        div().flex().items_center().gap(Spacing::S3).child(
+                            Badge::new("story-badge-live", dyn_label)
+                                .tone(dyn_tone)
+                                .icon(dyn_icon)
+                                .outline(true)
+                                .pill(true),
+                        ),
                     ),
             )
             .child(
@@ -272,6 +258,14 @@ impl Render for BadgeStory {
                     ),
             );
 
-        ComponentDocPage::new(&BADGE_DOC, preview)
+        let controls = Button::new("story-badge-cycle")
+            .label(locale.text("切换状态", "Cycle status"))
+            .variant(ButtonVariant::Secondary)
+            .size(ButtonSize::Sm)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.step += 1;
+                cx.notify();
+            }));
+        ComponentDocPage::new(&BADGE_DOC, preview).preview_controls(controls)
     }
 }

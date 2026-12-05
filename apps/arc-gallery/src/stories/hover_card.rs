@@ -6,7 +6,7 @@ use arc_ui::{
     ArcHoverCard, Button, ButtonSize, ButtonVariant, HoverCardAlign, HoverCardProfile,
     HoverCardSide, HoverCardStat,
 };
-use gpui_kit::{App, Context, IntoElement, ParentElement, Render, Styled, Window, div, px};
+use gpui_kit::{App, Context, IntoElement, ParentElement, Render, Styled, Window, div};
 
 use crate::doc_page::{ApiPropDoc, Bilingual, ComponentDoc, ComponentDocPage, KeyBindingDoc};
 
@@ -249,7 +249,7 @@ impl Render for HoverCardStory {
                             ),
                     ),
             )
-            .child(div().h(px(230.0)));
+            ;
 
         ComponentDocPage::new(&HOVER_CARD_DOC, preview)
     }

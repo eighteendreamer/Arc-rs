@@ -175,7 +175,7 @@ impl Render for InViewTitleStory {
             );
         }
 
-        let preview = div()
+        let controls = div()
             .flex()
             .flex_col()
             .gap(Spacing::S5)
@@ -215,9 +215,14 @@ impl Render for InViewTitleStory {
                                 cx.notify();
                             })),
                     ),
-            )
-            // A tall spacer pushes the first title below the fold so the scroll trigger is visible.
-            .child(div().h(px(260.0)))
+            );
+        // 保留内部滚动距离，让标题在进入展示区域时触发揭示。
+        let preview = div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(Spacing::S5)
+            .child(div().h(px(260.0)).flex_none())
             .child(list)
             .child(
                 div()
@@ -229,6 +234,6 @@ impl Render for InViewTitleStory {
                     )),
             );
 
-        ComponentDocPage::new(&IN_VIEW_TITLE_DOC, preview)
+        ComponentDocPage::new(&IN_VIEW_TITLE_DOC, preview).preview_controls(controls)
     }
 }

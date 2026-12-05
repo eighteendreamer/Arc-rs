@@ -168,3 +168,166 @@ fn multimesh_gpu_pixels_match_cpu_and_switch_immediately() {
         edited.buffer()
     );
 }
+
+/// 外部 OBJ 实测，不下载、不内嵌第三方资源；由调用方显式提供模型与产物目录。
+/// ARC_GRAPHICS3D_OBJ_PATH=<model.obj> ARC_GRAPHICS3D_RENDER_DIR=<existing-dir>
+/// cargo test -p arc-graphics3d --test resources external_obj_gpu_acceptance -- --ignored --nocapture
+#[test]
+#[ignore = "需要显式提供本地 OBJ 文件和 GPU，仅用于手动验收"]
+fn external_obj_gpu_acceptance() {
+    use std::{fmt::Write as _, path::PathBuf, sync::Arc, time::Instant};
+
+    const WIDTH: u32 = 960;
+    const HEIGHT: u32 = 720;
+    let input = PathBuf::from(std::env::var_os("ARC_GRAPHICS3D_OBJ_PATH").expect("请设置模型路径"));
+    let output =
+        PathBuf::from(std::env::var_os("ARC_GRAPHICS3D_RENDER_DIR").expect("请设置产物目录"));
+    assert!(output.is_dir(), "产物目录必须已存在");
+    let source = std::fs::read_to_string(&input).expect("读取 OBJ");
+    let start = Instant::now();
+    let parts = parse_obj(&source).expect("现有 OBJ 解析器必须能直接解析原始文件");
+    let parse_time = start.elapsed();
+    let objects = parts
+        .iter()
+        .enumerate()
+        .map(|(mesh_index, part)| Object3d {
+            name: part.name.clone(),
+            mesh_index,
+            instance: Instance3d::trs([0.0; 3], 0.0, 0.0, [1.0; 3], [0.72, 0.78, 0.88, 1.0]),
+        })
+        .collect();
+    let scene = Scene3d {
+        meshes: parts.into_iter().map(|part| part.mesh).collect(),
+        objects,
+    };
+    scene.validate().expect("场景几何校验");
+    let triangles: usize = scene.meshes.iter().map(Mesh3d::triangle_count).sum();
+    let vertices: usize = scene.meshes.iter().map(|mesh| mesh.vertices.len()).sum();
+    let source_vertices = source.lines().filter(|line| line.starts_with("v ")).count();
+    let explicit_normals = source
+        .lines()
+        .filter(|line| line.starts_with("vn "))
+        .count();
+    let bounds = scene.bounds(None).expect("模型包围盒");
+    let start = Instant::now();
+    for mesh in &scene.meshes {
+        let _ = mesh.bvh();
+    }
+    let bvh_time = start.elapsed();
+    let start = Instant::now();
+    let mut viewport = Viewport3d::new(WIDTH, HEIGHT, &scene.meshes[0], scene.objects.len())
+        .expect("验收要求真实 GPU 适配器，不允许静默跳过");
+    viewport.set_scene(&scene).expect("上传原始模型");
+    let setup_time = start.elapsed();
+    let light = DirectionalLight::default();
+    let camera_at = |yaw, pitch| {
+        Camera3d::orbit(bounds.center(), yaw, pitch, 1.0)
+            .frame_bounds(bounds, WIDTH as f32 / HEIGHT as f32)
+            .expect("自动取景")
+    };
+    let mut sheet = image::RgbaImage::new(WIDTH * 2, HEIGHT * 2);
+    let mut report = format!(
+        "Input: {}\nBytes: {}\nSource positions: {source_vertices}\nExplicit normals: {explicit_normals}\nMeshes: {}\nTriangles: {triangles}\nIndexed render vertices: {vertices}\nResolution: {WIDTH}x{HEIGHT}\nParse: {:.3} ms\nBVH build: {:.3} ms\nGPU setup and upload: {:.3} ms\n",
+        input.display(),
+        source.len(),
+        scene.meshes.len(),
+        parse_time.as_secs_f64() * 1000.0,
+        bvh_time.as_secs_f64() * 1000.0,
+        setup_time.as_secs_f64() * 1000.0,
+    );
+    for (index, (name, yaw, pitch)) in [
+        ("front", 0.0, 0.12),
+        ("three-quarter", -0.65, 0.22),
+        ("side", -std::f32::consts::FRAC_PI_2, 0.15),
+        ("back", std::f32::consts::PI, 0.18),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let camera = camera_at(yaw, pitch);
+        let start = Instant::now();
+        let frame = viewport.render_bgra_frame(camera, light, None);
+        let elapsed = start.elapsed();
+        let image = frame.buffer();
+        let visible = image.pixels().filter(|pixel| pixel.0[3] > 0).count();
+        assert!(visible > 1000, "{name} 不得为空帧");
+        let mut checked = 0;
+        let pick_start = Instant::now();
+        for y in (12..HEIGHT - 12).step_by(24) {
+            for x in (12..WIDTH - 12).step_by(24) {
+                // 排除轮廓边缘，避免光栅覆盖规则与射线浮点误差影响验收。
+                if [(x, y), (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+                    .iter()
+                    .all(|&(x, y)| image.get_pixel(x, y).0[3] == 255)
+                {
+                    let ray = camera
+                        .screen_ray(
+                            [x as f32 + 0.5, y as f32 + 0.5],
+                            [WIDTH as f32, HEIGHT as f32],
+                        )
+                        .unwrap();
+                    assert!(
+                        scene.pick(ray).is_some(),
+                        "{name} GPU可见像素必须可拾取 ({x},{y})"
+                    );
+                    checked += 1;
+                }
+            }
+        }
+        let pick_time = pick_start.elapsed();
+        assert!(checked > 10, "{name} 拾取样本不足");
+        let rgba = image::RgbaImage::from_fn(WIDTH, HEIGHT, |x, y| {
+            let [b, g, r, a] = image.get_pixel(x, y).0;
+            let background = [19u8, 24, 33];
+            image::Rgba(if a == 0 {
+                [background[0], background[1], background[2], 255]
+            } else {
+                [r, g, b, 255]
+            })
+        });
+        rgba.save(output.join(format!("model-{name}.png")))
+            .expect("保存真实渲染图");
+        image::imageops::replace(
+            &mut sheet,
+            &rgba,
+            (index as i64 % 2) * WIDTH as i64,
+            (index as i64 / 2) * HEIGHT as i64,
+        );
+        writeln!(report, "View {name}: {visible} visible pixels; render+readback+pack {:.3} ms; {checked} visible-pixel picks passed in {:.3} ms",
+            elapsed.as_secs_f64() * 1000.0, pick_time.as_secs_f64() * 1000.0).unwrap();
+    }
+    sheet
+        .save(output.join("model-contact-sheet.png"))
+        .expect("保存四视图");
+
+    // 连续改变相机，测量含同步 GPU 回读的实际通道，而不是静态缓存命中。
+    let mut frame_ms = Vec::new();
+    for frame in 0..48 {
+        let camera = camera_at(frame as f32 * std::f32::consts::TAU / 48.0, 0.18);
+        let start = Instant::now();
+        std::hint::black_box(viewport.render_bgra_frame(camera, light, None));
+        frame_ms.push(start.elapsed().as_secs_f64() * 1000.0);
+    }
+    let mean = frame_ms.iter().sum::<f64>() / frame_ms.len() as f64;
+    frame_ms.sort_by(f64::total_cmp);
+    writeln!(report, "48 changing-camera frames (wall time, GPU+readback+CPU pack, not GPU-only): mean {mean:.3} ms; median {:.3} ms; p95 {:.3} ms; max {:.3} ms",
+        frame_ms[frame_ms.len() / 2], frame_ms[(frame_ms.len() * 95).div_ceil(100) - 1], frame_ms.last().unwrap()).unwrap();
+
+    let camera = camera_at(0.0, 0.12);
+    let first = viewport.render_bgra(camera, light, None).0;
+    let rendered = viewport.rendered_frames();
+    let start = Instant::now();
+    for _ in 0..100 {
+        let cached = viewport.render_bgra(camera, light, None).0;
+        assert!(Arc::ptr_eq(&first, &cached), "静态画面必须复用同一缓存");
+    }
+    assert_eq!(rendered, viewport.rendered_frames(), "缓存命中不得重复渲染");
+    writeln!(
+        report,
+        "100 unchanged frames: same Arc, no extra GPU renders; {:.3} ms total",
+        start.elapsed().as_secs_f64() * 1000.0
+    )
+    .unwrap();
+    std::fs::write(output.join("render-results.txt"), &report).expect("保存实测数据");
+    println!("{report}");
+}
